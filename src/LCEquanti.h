@@ -50,8 +50,8 @@ public:
   virtual ~LCE_QuantiInit ( ) { }
   
   virtual void execute ();
-  void init_trait_value(sex_t SEX, age_t AGE, unsigned int size, unsigned int deme, double *values);
-  void init_allele_freq(sex_t SEX, age_t AGE, unsigned int size, unsigned int deme, double *values, double **all_val);
+  void init_trait_value(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values);
+  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values, double **all_val);
   
   virtual LifeCycleEvent* clone ( ) {return new LCE_QuantiInit();}
   
@@ -85,7 +85,7 @@ public:
   
   virtual void execute ();
 
-  void init_allele_freq(sex_t SEX, age_t AGE, unsigned int size, unsigned int deme, double *values);
+  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values);
   
   virtual LifeCycleEvent* clone ( ) {return new LCE_NtrlInit();}
   
