@@ -182,6 +182,10 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
       
     } else {
       
+      assert(_numLociPerChrmsm == NULL);
+      
+      _numLociPerChrmsm = new unsigned int[_numChromosome];
+      
       for (unsigned int i = 0; i < _numChromosome; ++i)
         _numLociPerChrmsm[i] = _numLoci / _numChromosome;
     }
