@@ -1,10 +1,10 @@
-/** $Id: LCEquanti.cc,v 1.14 2016-03-03 15:23:50 fred Exp $
+/** $Id: LCEquanti.cc,v 1.11 2014-04-08 14:31:35 fred Exp $
  *
  *  @file LCEquanti.cc
  *  Nemo2
  *
  *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -71,8 +71,8 @@ bool LCE_QuantiInit::setParameters ( )
   if(_paramSet->isSet("quanti_init_freq")) {
     
     if (proto->get_allele_model() > 2) {
-      error("allelic model of quanti trait incompatible with initialization by allele frequency.\n");
-      error("allelic model must be di-allelic instead of continuous.\n");
+      error("allelic model of quanti trait incompatible with initialization by allele frequency.");
+      error("allelic model must be di-allelic instead of continous.\n");
       return false;
     }
     _paramSet->getMatrix("quanti_init_freq", &pat_mat);
@@ -204,7 +204,8 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   }
   
 }
-
+// ------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------
 
 //                          LCE_NtrlInit
@@ -231,11 +232,15 @@ bool LCE_NtrlInit::setParameters ( )
   
   _nLoci   = proto->get_locus_num();
   
-  _paramSet->getMatrix("ntrl_init_patch_freq", &pat_mat);
-
-  if( !setSpatialMatrix("ntrl_init_patch_freq", "num of neutral loci", &pat_mat, &_init_freq, _nLoci, patchNbr) )
-	  return false;
-
+  if(_paramSet->isSet("ntrl_init_patch_freq")) {
+    
+    _paramSet->getMatrix("ntrl_init_patch_freq", &pat_mat);
+    
+    if( !setSpatialMatrix("ntrl_init_patch_freq", "num of neutral loci", &pat_mat, &_init_freq, _nLoci, patchNbr) )
+      return false;
+    
+  }
+  
   return true;
 } 
 // ----------------------------------------------------------------------------------------
@@ -247,7 +252,11 @@ void LCE_NtrlInit::execute ( )
   
   unsigned int patchNbr = _popPtr->getPatchNbr();
   
-  double *values = new double[_nLoci];
+  double *values = NULL; 
+  
+  if(values) delete [] values;
+  
+  values = new double[_nLoci];
   
   for (unsigned int i = 0; i < patchNbr ; i++) { 
     
@@ -279,7 +288,7 @@ void LCE_NtrlInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, u
       
       num_A = (unsigned int)(size * values[l]);  //number of '0' allele
       num_a = size - num_A;                      //number of '1' allele
-
+      
       ind_A = new unsigned int [num_A];
       ind_a = new unsigned int [num_a];
       

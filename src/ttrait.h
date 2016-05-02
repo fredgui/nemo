@@ -1,10 +1,10 @@
-/**  $Id: ttrait.h,v 1.10 2016-03-03 15:19:18 fred Exp $
+/**  $Id: ttrait.h,v 1.8 2014-05-12 09:36:42 fred Exp $
 *
 *  @file ttrait.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -70,19 +70,6 @@ public:
     * @param seq the existing sequence pointer
     **/
   virtual   void            set_sequence (void** seq) = 0;
-  /** Called to read one allele value at a particular locus.
-   * @return the allelic value at position 'all' at locus 'loc'
-   * @param loc locus position in the sequence
-   * @param all which allele we want to read the value from
-   **/
-  virtual   double          get_allele_value (int loc, int all) = 0;
-  /** Called to change the allelic value at a particular locus
-    * @param locus the targeted locus
-    * @param alele the targeted allele
-    * @param value the value of the allele inserted
-   **/
-  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value) = 0;
-  
   /**Tells the trait to set its phenotype from genotype, should be used instead of getValue().**/
   virtual   void            set_value () = 0;
   /** Genotype to phenotype mapper.
@@ -97,6 +84,12 @@ public:
 	* @return the sequence pointer
     **/
   virtual   void**          get_sequence () const = 0;
+  /** Called to read one allele value at a particular locus.
+   * @return the allelic value at position 'all' at locus 'loc'
+   * @param loc locus position in the sequence
+   * @param all which allele we want to read the value from
+   **/
+  virtual   void*           get_allele   (int loc, int all) const = 0;
   /** Writes some info to stdout. **/
   virtual   void            show_up  () = 0;
   /** Returns a copy of itself. 

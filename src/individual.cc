@@ -1,10 +1,10 @@
-/**  $Id: individual.cc,v 1.6 2015-07-13 08:52:56 fred Exp $
+/**  $Id: individual.cc,v 1.5 2011-06-23 12:56:00 fred Exp $
 *
 *  @file individual.cc
 *  NEMO
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *

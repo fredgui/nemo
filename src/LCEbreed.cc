@@ -1,10 +1,10 @@
-/**  $Id: LCEbreed.cc,v 1.13 2015-07-13 08:20:26 fred Exp $
+/**  $Id: LCEbreed.cc,v 1.9 2012-05-18 16:11:08 fred Exp $
 *
 *  @file LCEbreed.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -36,26 +36,20 @@
 
 /* _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ */
 
-//                             LCE_Breed_base/
+//                             ******** LCE_Breed_base ********/
 
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_base
 // ----------------------------------------------------------------------------------------
 LCE_Breed_base::LCE_Breed_base ()
 : LifeCycleEvent("", ""),
-_mating_system(0), _mating_proportion(1), _mean_fecundity(0), 
-//_growthRates(0),
-MatingFuncPtr(0),
-DoBreedFuncPtr(0), FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
-//,GetPatchFecundityFuncPtr(0)
+  _mating_system(0), _mating_proportion(1), _mean_fecundity(0), MatingFuncPtr(0)
 {
   ParamUpdater<LCE_Breed_base> * updater = new ParamUpdater<LCE_Breed_base> (&LCE_Breed_base::setMatingSystem);
   
   add_parameter("mating_system",INT,true,true,1,6, updater);
   add_parameter("mating_proportion",DBL,false,true,0,1,updater);
   add_parameter("mating_males",INT,false,false,0,0, updater);
-//  add_parameter("growth_model", INT, false, true, 1, 7, updater);
-//  add_parameter("growth_rate", DBL, false, false, 0, 0, updater);
   
   updater = new ParamUpdater< LCE_Breed_base > (&LCE_Breed_base::setFecundity);
   add_parameter("mean_fecundity",DBL,false,false,0,0, updater);
@@ -161,81 +155,6 @@ bool LCE_Breed_base::setMatingSystem ()
     }
       
   }
-  
-  //Growth model
-//  unsigned int model;
-//  if(_paramSet->isSet("growth_model"))
-//    model = get_parameter_value("growth_model");
-//  else 
-//    model = 1;
-//  
-//  switch (model) {
-//    case 1:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::instantGrowth;
-//      break;
-//    case 2:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::logisticGrowth;
-//      break;
-//    case 3:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::stochasticLogisticGrowth;
-//      break;
-//    case 4:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::conditionalLogisticGrowth;
-//      break;
-//    case 5:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::conditionalStochasticLogisticGrowth;
-//      break;
-//    case 6:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::fixedFecundityGrowth;
-//      break;
-//    case 7:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::stochasticFecundityGrowth;
-//      break;
-//    default:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::instantGrowth;
-//      break;
-//  }
-//  
-//  //growth rate
-//  if (model > 1 && model < 6) {
-//    
-//    if(!_paramSet->isSet("growth_rate")) {
-//      error("parameter \"growth_rate\" needs to be set\n");
-//      return false;
-//    }
-//    
-//    if(_growthRates) delete [] _growthRates;
-//    _growthRates = new double [ _popPtr->getPatchNbr() ];
-//    
-//    if(_paramSet->isMatrix("growth_rate")) {
-//      
-//      TMatrix tmp;
-//      
-//      _paramSet->getMatrix("growth_rate", &tmp);
-//      
-//      if(tmp.getNbCols() != _popPtr->getPatchNbr()){
-//        error("matrix argument to \"growth_rate\" has wrong number of elements,\
-//              must equal the number of patches.\n");
-//        return false;
-//      }
-//      
-//      for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
-//        _growthRates[i] = tmp.get(0, i);
-//      }
-//      
-//      
-//    } else { //not a matrix
-//      
-//      _growthRates[0] = get_parameter_value("growth_rate");
-//      
-//      for (unsigned int i = 1; i < _popPtr->getPatchNbr(); i++) {
-//        _growthRates[i] = _growthRates[0];
-//      }
-//    }
-//    
-//    
-//  }
-  
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -277,41 +196,7 @@ bool LCE_Breed_base::setSexRatio ()
 bool LCE_Breed_base::setFecundity ()
 {
   // FECUNDITY
-  if (_mean_fecundity) delete _mean_fecundity;
-  
-  _mean_fecundity = new TMatrix();
-  
-  if (get_parameter("mean_fecundity")->isMatrix()) {
-    
-    get_parameter("mean_fecundity")->getMatrix(_mean_fecundity);
-    
-    if(_mean_fecundity->getNbRows() != 1) {
-      error("\"mean_fecundity\" accepts a single number or a single array with patch-specific values.\n");
-      return false;
-    }
-    
-    if(_mean_fecundity->getNbCols() > _popPtr->getPatchNbr()) {
-      error("\"mean_fecundity\" accepts an array of max num patches in length.\n");
-      return false;
-    }
-    else if (_mean_fecundity->getNbCols() < _popPtr->getPatchNbr()) 
-    {
-      unsigned int npat = _mean_fecundity->getNbCols();
-      
-      TMatrix tmp(*_mean_fecundity);
-      
-      _mean_fecundity->reset(1, _popPtr->getPatchNbr());
-      
-      for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
-        _mean_fecundity->set(0, i, tmp.get(0 , i % npat));
-      }
-    }
-  } else {
-    _mean_fecundity->reset(1, _popPtr->getPatchNbr()); //single array
-    _mean_fecundity->assign(get_parameter_value("mean_fecundity"));//will be set to -1 if param isn't set    
-  }
-
-  
+  _mean_fecundity = get_parameter_value("mean_fecundity");
 
   if(get_parameter("fecundity_distribution")->isSet()) {
     
@@ -365,7 +250,7 @@ Individual* LCE_Breed_base::makeOffspring(Individual* ind)
   
   ind->getMother()->DidHaveABaby(cat);
   if(cat!=4) ind->getFather()->DidHaveABaby(cat);
-
+  
   return ind->create(doInheritance(), true);
 }
 // ----------------------------------------------------------------------------------------
@@ -403,9 +288,9 @@ Individual* LCE_Breed_base::breed_cloning(Individual* mother, Individual* father
   
   return newind;
 }
-// ----------------------------------------------------------------------------------------
+/* _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ */
 
-//                             LCE_Breed
+//                             ******** LCE_Breed ********/
 
 // ----------------------------------------------------------------------------------------
 // LCE_Breed::init
@@ -433,8 +318,6 @@ void LCE_Breed::execute()
     warning("offspring containers not empty at time of breeding, flushing.\n");
     _popPtr->flush(OFFSx);
   }
-  //because mean fecundity can be patch-specific, we have to check whether the patch number changed
-  if (_mean_fecundity->getNbCols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
   
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
@@ -442,15 +325,14 @@ void LCE_Breed::execute()
     
     if( !checkMatingCondition(patch) ) continue;
     
-    unsigned int cnt =0;
     for(unsigned int size = patch->size(FEM, ADLTx), indexOfMother = 0;
         indexOfMother < size;
         indexOfMother++)
     {
       mother = patch->get(FEM, ADLTx, indexOfMother);
-      
-      nbBaby = (unsigned int)mother->setFecundity( getFecundity(i) ) ; //allows for patch-specific fec
-      cnt += nbBaby;
+            
+      nbBaby = (unsigned int)mother->setFecundity( getFecundity() ) ;
+            
       //-----------------------------------------------------------------------
       while(nbBaby != 0) {
         
@@ -464,5 +346,288 @@ void LCE_Breed::execute()
       }//_END__WHILE
       
     }
+    
   }
 }
+
+// _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ 
+
+//                        ******** LCE_Breed_Wolbachia ********/
+
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia
+// ----------------------------------------------------------------------------------------
+LCE_Breed_Wolbachia::LCE_Breed_Wolbachia () : LifeCycleEvent("breed_wolbachia",WOLB),
+_incomp_cost(0), _fec_cost(0), _infected_fec(0), _inoculum_size(0), _inoculum_time(0)
+{
+  ParamUpdater< LCE_Breed_Wolbachia > * updater =
+    new ParamUpdater< LCE_Breed_Wolbachia > (&LCE_Breed_Wolbachia::setParameters);
+  add_parameter("wolbachia_fecundity_cost",DBL,true,true,-1,1, updater);
+  add_parameter("wolbachia_incompatibility_cost",DBL,true,true,-1,1, updater);
+  add_parameter("wolbachia_inoculum_size",INT,true,false,0,0, updater);
+  add_parameter("wolbachia_inoculum_time",INT,true,false,0,0, updater);
+  add_parameter("wolbachia_model",INT,false,true,1,2, updater);
+  add_parameter("wolbachia_output_dir", STR, false, false, 0, 0);
+}
+
+LCE_Breed_Wolbachia::~LCE_Breed_Wolbachia ( ) { if(_writer) delete _writer; }
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::setParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_Breed_Wolbachia::setParameters ()
+{
+  if(!LCE_Breed_base::setParameters( )) return false;
+  
+  _fec_cost = this->get_parameter_value("wolbachia_fecundity_cost");
+  _infected_fec = this->getMeanFecundity() * (1 - _fec_cost);
+  _incomp_cost = this->get_parameter_value("wolbachia_incompatibility_cost");
+  _inoculum_size = (unsigned int)this->get_parameter_value("wolbachia_inoculum_size");
+  _inoculum_time = (unsigned int)this->get_parameter_value("wolbachia_inoculum_time");
+
+  if (get_parameter("wolbachia_model")->isSet()) {
+    _model = (unsigned int)get_parameter_value("wolbachia_model");
+  } else
+    _model = 1;
+  
+  
+  switch(_model) {
+    case 1: 
+      _breed_func_ptr = &LCE_Breed_Wolbachia::wolbachia_model_1;
+      break;
+    case 2:
+      _breed_func_ptr = &LCE_Breed_Wolbachia::wolbachia_model_2;
+      break;
+    default:  _breed_func_ptr = &LCE_Breed_Wolbachia::wolbachia_model_1;
+  }
+  
+  
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::loadFileServices
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Wolbachia::loadFileServices ( FileServices* loader )
+{
+  if(_writer != NULL) delete _writer;
+  
+  _writer = new TTWolbachiaFH(this);
+  
+  _writer->set(false, false, SIMenv::getReplicates(), SIMenv::getGenerations(), 0,
+               get_parameter("wolbachia_output_dir")->getArg(), this);
+  
+  loader->attach(_writer);
+}
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::execute
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Wolbachia::execute ()
+{
+  
+#ifdef _DEBUG_
+  message("LCE_Breed_Wolbachia::execute\n");
+#endif
+  double infection_status;
+  
+  if( _popPtr->getCurrentGeneration() == _inoculum_time) inoculate_wolbachia();
+  
+  if( _popPtr->getCurrentGeneration() > _inoculum_time) {
+    
+    infection_status = hasInfectedFemale();
+    
+    if( infection_status == 0 || infection_status == 1) {
+      _writer->record(_popPtr->getCurrentReplicate(), _popPtr->getCurrentGeneration(), infection_status);
+      _popPtr->reset();
+      return;
+    }}
+  
+  
+  if(_popPtr->size(OFFSPRG) != 0) {
+    warning("offspring containers not empty at time of breeding, flushing.\n");
+    _popPtr->flush(OFFSx);
+  }
+  
+  (this->*_breed_func_ptr)();
+  
+  if (_popPtr->getCurrentGeneration() == SIMenv::getGenerations() ) {
+    _writer->record(_popPtr->getCurrentReplicate(), _popPtr->getCurrentGeneration(), hasInfectedFemale());
+  }
+  
+}
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::wolbachia_model_1
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Wolbachia::wolbachia_model_1 ()
+{
+  Patch* current_patch;
+  unsigned int indexOfMother, nbBaby;
+  Individual* FatherPtr;
+  Individual* MotherPtr;
+  Individual* NewOffsprg;
+  
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+    
+    current_patch = _popPtr->getPatch(i);
+    
+    if(current_patch->size(FEM, ADLTx) == 0 || current_patch->size(MAL, ADLTx) == 0) continue;
+
+    for(indexOfMother = 0; indexOfMother < current_patch->size(FEM, ADLTx); indexOfMother++) {
+      
+      MotherPtr = current_patch->get(FEM, ADLTx, indexOfMother);
+      
+      if(*(bool*)MotherPtr->getTraitValue(_LCELinkedTraitIndex))
+        nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity( _infected_fec ) );
+      else
+        nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity() );
+      //-----------------------------------------------------------------------
+      while(nbBaby != 0) {
+        
+        FatherPtr = getFatherPtr(current_patch, MotherPtr, indexOfMother);
+        
+        NewOffsprg = _popPtr->makeOffsprg(MotherPtr,FatherPtr,(sex_t)RAND::RandBool(),i);
+        
+        if(!(*(bool*)NewOffsprg->getTraitValue(_LCELinkedTraitIndex)) &&
+           *(bool*)FatherPtr->getTraitValue(_LCELinkedTraitIndex)) {
+          if(RAND::Uniform() < _incomp_cost) {
+            _popPtr->recycle(NewOffsprg);
+          } else
+            current_patch->add( NewOffsprg->getSex(), OFFSx, NewOffsprg );
+        } else
+          current_patch->add( NewOffsprg->getSex(), OFFSx, NewOffsprg );
+        
+        nbBaby--;
+      }//_END_WHILE nbBaby
+    }//end_for indexOfMother
+  }//end_for patch
+}
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::wolbachia_model_2
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Wolbachia::wolbachia_model_2 ()
+{
+  Patch* current_patch;
+  unsigned int indexOfMother, nbBaby;
+  double fec;
+  Individual* FatherPtr;
+  Individual* MotherPtr;
+  Individual* NewOffsprg;
+  
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+    
+    current_patch = _popPtr->getPatch(i);
+    
+    if(current_patch->size(FEM, ADLTx) == 0 || current_patch->size(MAL, ADLTx) == 0) continue;
+    
+    for(indexOfMother = 0; indexOfMother < current_patch->size(FEM, ADLTx); indexOfMother++) {
+      
+      MotherPtr = current_patch->get(FEM, ADLTx, indexOfMother);
+      
+      FatherPtr = getFatherPtr(current_patch, MotherPtr, indexOfMother);
+
+      if(*(bool*)MotherPtr->getTraitValue(_LCELinkedTraitIndex)) {
+        if(*(bool*)FatherPtr->getTraitValue(_LCELinkedTraitIndex))
+          fec = _infected_fec * (1 - _incomp_cost);
+        else
+          fec = _infected_fec;
+      } else if (*(bool*)FatherPtr->getTraitValue(_LCELinkedTraitIndex)) {
+        fec = getMeanFecundity() * (1 - _incomp_cost);
+      } else {
+        fec = getMeanFecundity();
+      }
+      
+      nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity( fec ) );
+      
+      //-----------------------------------------------------------------------
+      for(;nbBaby != 0;nbBaby--) {
+               
+        NewOffsprg = _popPtr->makeOffsprg(MotherPtr,FatherPtr,(sex_t)RAND::RandBool(),i);
+        
+        current_patch->add( NewOffsprg->getSex(), OFFSx, NewOffsprg );
+        
+      }//end_for nbBaby
+    }//end_for indexOfMother
+  }//end_for patch
+}
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::inoculate_wolbachia
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Wolbachia::inoculate_wolbachia ()
+{
+  Patch* current_patch;
+  bool T = 1, ok = false;
+  
+  for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+    
+    current_patch = _popPtr->getPatch(i);
+    
+    if(current_patch->get_isExtinct()) continue;
+    
+    if(_inoculum_size <= current_patch->size(FEM, ADLTx) && _inoculum_size <= current_patch->size(MAL, ADLTx)){
+      for (unsigned int j = 0; j < _inoculum_size; j++) {
+        current_patch->get(FEM, ADLTx, j)->setTrait(_LCELinkedTraitIndex,&T);
+//        current_patch->get(MAL, ADLTx, j)->setTrait(_LCELinkedTraitIndex,&T);
+      }
+      ok = true;
+    }
+    break;
+  }
+  if(!ok) fatal("could not inoculate wolbachia, check the inoculum size!\n");
+}
+//----------------------------------------------------------------------------------------
+// LCE_Breed_Wolbachia::getFemaleInfection
+// ----------------------------------------------------------------------------------------
+double LCE_Breed_Wolbachia::hasInfectedFemale ()
+{
+  double indNbr = 0, mean = 0, size;
+  Patch* crnt_patch;
+  
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); ++i) {
+    crnt_patch = _popPtr->getPatch(i);
+    size = crnt_patch->size(FEM, ADLTx);
+    indNbr += size;
+    for(unsigned int j = 0; j < size; ++j)
+      mean += (double)*(bool*)crnt_patch->get(FEM, ADLTx, j)->getTraitValue(_LCELinkedTraitIndex);
+  }
+  
+  return (indNbr != 0 ? mean/indNbr : nanf("NULL"));
+}
+
+/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
+
+//                             ******** TTWolbachiaFH ********
+
+// ----------------------------------------------------------------------------------------
+// record
+// ----------------------------------------------------------------------------------------
+void TTWolbachiaFH::record (unsigned int repl, unsigned int gen, double infection)
+{
+  _times[repl] = gen;
+  _rate.push_back(infection);
+}
+// ----------------------------------------------------------------------------------------
+// FHwrite
+// ----------------------------------------------------------------------------------------
+void TTWolbachiaFH::FHwrite ()
+{
+  string filename = get_filename();
+  
+  ofstream FILE (filename.c_str(), ios::out); 
+  
+  if(!FILE) fatal("could not open wolbachia output file \"%s\"\n", filename.c_str());
+  
+  FILE << "replicate\t" << "generation\t" << "infection_rate\n";
+  
+  unsigned int i = 0;
+
+  map<unsigned int, unsigned int>::iterator IT = _times.begin();
+  
+  while (IT != _times.end() && i < _rate.size() ) {
+    FILE << IT->first <<"\t"<< IT->second << "\t" << _rate[i] << endl;
+    i++;
+    IT++;
+  }
+  
+  FILE.close();
+
+}
+
+

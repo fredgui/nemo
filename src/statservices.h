@@ -1,10 +1,10 @@
-/** $Id: statservices.h,v 1.12 2015-07-13 08:52:57 fred Exp $
+/** $Id: statservices.h,v 1.10 2014-04-08 14:30:48 fred Exp $
 *
 *  @file statservices.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -96,7 +96,7 @@ public:
   typedef list< StatRecBase* >::const_iterator rec_it;
   
   StatServices ( ) : _popPtr(0), _occurrence(0), _currentStatValues(0), 
-  _numRecorders(0), _width(12), _precision(6), _separator('\t'), _printAverages(1)
+  _numRecorders(0), _width(12), _precision(4), _separator('\t'), _printAverages(1)
   { }
   
   virtual ~StatServices ( ) { reset_stat_table(); }
@@ -158,7 +158,7 @@ public:
   
   void setFieldSeparator        (unsigned char c)  {_separator = c;}
   
-  void setDefaultOutputFormat   () {_width = 12; _precision = 6; _separator = '\t';}
+  void setDefaultOutputFormat   () {_width = 12; _precision = 4; _separator = '\t';}
   
   //STAT RECORDS
   list<StatRecBase*> getAllStats ( );

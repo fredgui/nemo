@@ -1,10 +1,10 @@
-/**  $Id: ttbdmi.h,v 1.4 2015-07-13 08:52:59 fred Exp $
+/**  $Id: ttdbmi.h,v 1.7 2014-05-12 09:36:42 fred Exp $
  *
- *  @file ttbdmi.h
+ *  @file ttdbmi.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -39,15 +39,15 @@
 #include "tmatrix.h"
 #include "Uniform.h"
 
-class TTBDMI_SH;
-class TTBDMI_FH;
-class TT_BDMI;
+class TTDBMI_SH;
+class TTDBMI_FH;
+class TT_DBMI;
 // ------------------------------------------------------------------------------
 
-//   TProtoBDMI
+//   TProto_DBMI
 
 // ------------------------------------------------------------------------------
-class TProtoBDMI : public TTProtoWithMap {
+class TProto_DBMI : public TTProtoWithMap {
   
   trait_t _type;
   
@@ -60,19 +60,19 @@ class TProtoBDMI : public TTProtoWithMap {
   bool    _isInitSet;
   static unsigned int _diploGenotTableCoding[3][3];
   
-  void   (TT_BDMI::* _inherit_func_ptr)  (TTrait*, TTrait*);
-  void   (TT_BDMI::* _mutation_func_ptr) (void);
-  double (TT_BDMI::* _viability_func_ptr) (void);
+  void   (TT_DBMI::* _inherit_func_ptr)  (TTrait*, TTrait*);
+  void   (TT_DBMI::* _mutation_func_ptr) (void);
+  double (TT_DBMI::* _viability_func_ptr) (void);
 
   TMatrix *_genoTable;
-  TTBDMI_SH* _stater;
-  TTBDMI_FH* _writer;
+  TTDBMI_SH* _stater;
+  TTDBMI_FH* _writer;
   
 public:
   
-  TProtoBDMI();
-  TProtoBDMI(const TProtoBDMI& TP);
-  virtual ~TProtoBDMI();
+  TProto_DBMI();
+  TProto_DBMI(const TProto_DBMI& TP);
+  virtual ~TProto_DBMI();
   
   int             get_nb_locus     ( )  {return _nb_locus;}
   double          get_mut_rate     ( )  {return _mut_rate;}
@@ -97,7 +97,7 @@ public:
   ///@{  
   virtual   void            init     () {setParameters();}
   virtual   TTrait*         hatch    ();
-  virtual   TraitPrototype* clone    () {return new TProtoBDMI(*this);}
+  virtual   TraitPrototype* clone    () {return new TProto_DBMI(*this);}
   virtual   trait_t         get_type () const {return _type;}
   
   //implements StorageComponent
@@ -112,12 +112,12 @@ public:
 };
 // ------------------------------------------------------------------------------
 
-//  TT_BDMI
+//  TT_DBMI
 
 // ------------------------------------------------------------------------------
-class TT_BDMI : public TTrait {
+class TT_DBMI : public TTrait {
 
-  TProtoBDMI* _myProto;
+  TProto_DBMI* _myProto;
   
   bitstring* _sequence[2];
   
@@ -130,9 +130,9 @@ class TT_BDMI : public TTrait {
   double _genomic_mut_rate;
   double _recomb_rate;
   
-  void   (TT_BDMI::* _inherit_func_ptr)   (TTrait*, TTrait*);
-  void   (TT_BDMI::* _mutation_func_ptr)  (void);
-  double (TT_BDMI::* _viability_func_ptr) (void);
+  void   (TT_DBMI::* _inherit_func_ptr)   (TTrait*, TTrait*);
+  void   (TT_DBMI::* _mutation_func_ptr)  (void);
+  double (TT_DBMI::* _viability_func_ptr) (void);
   
   static unsigned int *_recomb_template, *_rSites;
   static unsigned char *_sites;
@@ -141,19 +141,19 @@ class TT_BDMI : public TTrait {
 
 public:
   //cstor & dstor
-  TT_BDMI()
-  : _myProto(0), _phenotype(0), _isHaploid(0), _nb_locus(0), _mut_rate(0), _genomic_mut_rate(0),
+  TT_DBMI()
+  : _myProto(0), _phenotype(0), _nb_locus(0), _mut_rate(0), _genomic_mut_rate(0),
   _recomb_rate(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0)
   {_sequence[0] = _sequence[1] = NULL;}
   
-  TT_BDMI(const TT_BDMI& T)
-  : _myProto(T._myProto), _phenotype(0), _isHaploid(T._isHaploid), _nb_locus(T._nb_locus),
-  _mut_rate(T._mut_rate), _genomic_mut_rate(T._genomic_mut_rate), _recomb_rate(T._recomb_rate), 
+  TT_DBMI(const TT_DBMI& T)
+  : _myProto(T._myProto), _phenotype(0), _nb_locus(T._nb_locus), _mut_rate(T._mut_rate), 
+  _genomic_mut_rate(T._genomic_mut_rate), _recomb_rate(T._recomb_rate), 
   _inherit_func_ptr(T._inherit_func_ptr), _mutation_func_ptr(T._mutation_func_ptr),
   _viability_func_ptr(T._viability_func_ptr)
   {_sequence[0] = _sequence[1] = NULL;}
   
-  virtual ~TT_BDMI() { }
+  virtual ~TT_DBMI() { }
   
   ///@name Setters:
   ///@{
@@ -161,15 +161,14 @@ public:
   void            set_mut_rate                  (double val)            {_mut_rate = val;}
   void            set_geno_rate                 (double val)            {_genomic_mut_rate = val;}
   void            set_recomb_rate               (double val)            {_recomb_rate = val;}
-  void            set_isHaploid                 (bool val)              {_isHaploid = val;}
-  void            set_inherit_func_ptr          (void(TT_BDMI::* theFunc)(TTrait*, TTrait*)) 
+  void            set_inherit_func_ptr          (void(TT_DBMI::* theFunc)(TTrait*, TTrait*)) 
                                                                         {_inherit_func_ptr = theFunc;}
-  void            set_mutation_func_ptr         (void (TT_BDMI::* theFunc) (void))
+  void            set_mutation_func_ptr         (void (TT_DBMI::* theFunc) (void))
                                                                         {_mutation_func_ptr = theFunc;}
-  void            set_viability_func_ptr        (double (TT_BDMI::* theFunc) (void))
+  void            set_viability_func_ptr        (double (TT_DBMI::* theFunc) (void))
                                                                         {_viability_func_ptr = theFunc;}
   
-  void            set_proto                     (TProtoBDMI* proto)    {_myProto = proto;}
+  void            set_proto                     (TProto_DBMI* proto)    {_myProto = proto;}
   ///@}
   
   void            set_sequence                  (bitstring** seq);
@@ -198,16 +197,15 @@ public:
   virtual   void            mutate       () {(this->*_mutation_func_ptr)();}
   virtual   void*           set_trait    (void* value) {return NULL;}
   virtual   void            set_sequence (void** seq) {}
-  virtual   double          get_allele_value (int loc, int all) {return 0;}//needs to be fixed
-  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value) {}
   virtual   void            set_value    ()      {_phenotype = (this->*_viability_func_ptr)();}
   virtual   void*           getValue     () const {return (void*)&_phenotype;}
   virtual   trait_t         get_type     () const {return _myProto->get_type();}
   virtual   void**          get_sequence () const {return (void**)&_sequence[0];}
+  virtual   void*           get_allele   (int loc, int all) const {return NULL;}
   virtual   void            show_up  ();
 
-  virtual   TT_BDMI*         clone () {return new TT_BDMI(*this);}
-  virtual   TT_BDMI&         operator= (const TTrait&);
+  virtual   TT_DBMI*         clone () {return new TT_DBMI(*this);}
+  virtual   TT_DBMI&         operator= (const TTrait&);
   virtual   bool             operator== (const TTrait&);
   virtual   bool             operator!= (const TTrait&);
   //implements StorableComponent:
@@ -219,17 +217,17 @@ public:
 
 // ------------------------------------------------------------------------------
 
-//  TTBDMI_FH
+//  TTDBMI_FH
 
 // ------------------------------------------------------------------------------
 /** FileHandler for the DBMI trait.
     Records the complete genotype in a text file. */
-class TTBDMI_FH : public TraitFileHandler< TProtoBDMI > {
+class TTDBMI_FH : public TraitFileHandler< TProto_DBMI > {
   
 public:
   
-  TTBDMI_FH(TProtoBDMI* TP) : TraitFileHandler< TProtoBDMI > (TP,".dmi") {}
-  virtual ~TTBDMI_FH ( ) { }
+  TTDBMI_FH(TProto_DBMI* TP) : TraitFileHandler< TProto_DBMI > (TP,".dbmi") {}
+  virtual ~TTDBMI_FH ( ) { }
   
   void write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH);
   void write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH);
@@ -241,29 +239,29 @@ public:
 
 // ------------------------------------------------------------------------------
 
-//  TTBDMI_SH
+//  TTDBMI_SH
 
 // ------------------------------------------------------------------------------
 /** StatHandler for the DBMI trait.
     Records the average allele frequencies at all loci, and the frequencies of
     incompatibilities (i.e. double heterozygotes).*/
-class TTBDMI_SH : public TraitStatHandler< TProtoBDMI, TTBDMI_SH > {
+class TTDBMI_SH : public TraitStatHandler< TProto_DBMI, TTDBMI_SH > {
 
   double _freq, _freqIcomp;
   double *_patchFreq, *_patchIcmp;
   
 public:
-  TTBDMI_SH(TProtoBDMI* TP) : TraitStatHandler< TProtoBDMI, TTBDMI_SH > (TP),
+  TTDBMI_SH(TProto_DBMI* TP) : TraitStatHandler< TProto_DBMI, TTDBMI_SH > (TP),
                                _patchFreq(0), _patchIcmp(0) {}
   
-  virtual ~TTBDMI_SH(){if(_patchFreq)delete[]_patchFreq;if(_patchIcmp)delete[]_patchIcmp;}
+  virtual ~TTDBMI_SH(){if(_patchFreq)delete[]_patchFreq;if(_patchIcmp)delete[]_patchIcmp;}
   
   virtual bool setStatRecorders (std::string& token);
   
   void addStats          (age_t AGE);
   void setAdultStats     () ;
   void setOffsprgStats   ();
-  void setStats          (age_idx agex, void(TTBDMI_SH::* cntFunc)(Patch*,sex_t,age_idx,double**,double**));
+  void setStats          (age_idx agex, void(TTDBMI_SH::* cntFunc)(Patch*,sex_t,age_idx,double**,double**));
   void countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab);
   void countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab);
   double getFreq         () {return _freq;}
@@ -275,21 +273,21 @@ public:
 
 // ------------------------------------------------------------------------------
 
-//  LCE_Init_BDMI
+//  LCE_Init_DBMI
 
 // ------------------------------------------------------------------------------
 /** Allelic frequency initialiser for the DBMI trait.
     It executes at the first generation of each replicate only.*/
-class LCE_Init_BDMI : public LifeCycleEvent {
+class LCE_Init_DBMI : public LifeCycleEvent {
   
   TMatrix _init_freq;
   unsigned int _nLocus;
   
 public:
   
-  LCE_Init_BDMI ( );
+  LCE_Init_DBMI ( );
   
-  virtual ~LCE_Init_BDMI ( ) { }
+  virtual ~LCE_Init_DBMI ( ) { }
   
   bool setSpatialPattern(TMatrix& freq_mat, unsigned int patchNbr);
   bool setPatchFreq(TMatrix& freq_mat,TMatrix& pat_mat, unsigned int patchNbr);
@@ -298,7 +296,7 @@ public:
   //LifeCycleEvent implementation:
   virtual void execute ();
   
-  virtual LifeCycleEvent* clone ( ) {return new LCE_Init_BDMI();}
+  virtual LifeCycleEvent* clone ( ) {return new LCE_Init_DBMI();}
   
   virtual bool setParameters ();
   

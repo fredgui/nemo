@@ -1,10 +1,10 @@
-/**  $Id: ttbdmi.cc,v 1.4 2015-03-27 10:31:41 fred Exp $
+/**  $Id: ttdbmi.cc,v 1.9 2014-04-08 14:30:48 fred Exp $
  *
- *  @file ttbdmi.cc
+ *  @file ttdbmi.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -27,56 +27,52 @@
  */
 
 #include <sstream>
-#include "ttbdmi.h"
+#include "ttdbmi.h"
 
-unsigned int TProtoBDMI::_diploGenotTableCoding[3][3] = {{0,1,2},{3,4,5},{6,7,8}};
-unsigned int TT_BDMI::_haploGenotCoding[2][2] = {{0,1},{2,3}}; //fitnesses for locus pair (biallelic)
-unsigned int TT_BDMI::_diploGenotCoding[2][2] = {{0,1},{1,2}}; //single locus fitness values,
+unsigned int TProto_DBMI::_diploGenotTableCoding[3][3] = {{0,1,2},{3,4,5},{6,7,8}};
+unsigned int TT_DBMI::_haploGenotCoding[2][2] = {{0,1},{2,3}}; //fitnesses for locus pair (biallelic)
+unsigned int TT_DBMI::_diploGenotCoding[2][2] = {{0,1},{1,2}}; //single locus fitness values,
                                                            //both heterozygotes have same fitness
 // ----------------------------------------------------------------------------------------
 // cstor
 // ----------------------------------------------------------------------------------------
-TProtoBDMI::TProtoBDMI() : 
-_type("dmi"), _isHaploid(1), _nb_locus(0), _mut_rate(0), _recomb_rate(0), _init_freq(0),
+TProto_DBMI::TProto_DBMI() : 
+_type("dbmi"), _isHaploid(1), _nb_locus(0), _mut_rate(0), _recomb_rate(0), _init_freq(0),
 _isInitSet(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0),
 _genoTable(0), _writer(0), _stater(0)
 {
-  set_paramset("dmi", false, this);
+  set_paramset("dbmi", false, this);
   
-  add_parameter("dmi_loci",INT,true,false, 0, 0);
-  add_parameter("dmi_is_haploid",BOOL,false,false, 0, 0);
-  add_parameter("dmi_mutation_rate",DBL,true,true, 0, 1, 0);
-  add_parameter("dmi_genot_table", MAT, true, 0, 0, 0);
+  add_parameter("dbmi_loci",INT,true,false, 0, 0);
+  add_parameter("dbmi_is_haploid",BOOL,false,false, 0, 0);
+  add_parameter("dbmi_mutation_rate",DBL,true,true, 0, 1, 0);
+  add_parameter("dbmi_genot_table", MAT, true, 0, 0, 0);
 
   //genetic map parameters:
-  TTProtoWithMap::addGeneticMapParameters("dmi");
+  TTProtoWithMap::addGeneticMapParameters("dbmi");
   
-  add_parameter("dmi_save_genotype", BOOL, false, false, 0, 0, 0);
-  add_parameter("dmi_logtime", INT, false, false, 0, 0);
-  add_parameter("dmi_output_dir", STR, false, false, 0, 0);
-
+  add_parameter("dbmi_save_genotype", BOOL, false, false, 0, 0, 0);
+  add_parameter("dbmi_logtime", INT, false, false, 0, 0);
+  add_parameter("dbmi_output_dir", STR, false, false, 0, 0);
+  
 }
 // ----------------------------------------------------------------------------------------
 // copy cstor
 // ----------------------------------------------------------------------------------------
-TProtoBDMI::TProtoBDMI(const TProtoBDMI& TP) : 
-_type("dmi"), _isHaploid(TP._isHaploid), _nb_locus(TP._nb_locus), _mut_rate(TP._mut_rate),
+TProto_DBMI::TProto_DBMI(const TProto_DBMI& TP) : 
+_type("dbmi"), _isHaploid(TP._isHaploid), _nb_locus(TP._nb_locus), _mut_rate(TP._mut_rate),
 _recomb_rate(TP._recomb_rate), _init_freq(0), _isInitSet(0), _inherit_func_ptr(TP._inherit_func_ptr),
 _mutation_func_ptr(TP._mutation_func_ptr), _viability_func_ptr(TP._viability_func_ptr),
 _genoTable(0), _writer(0), _stater(0)
 {
   _paramSet = new ParamSet( *TP._paramSet );
   
-  if(TP._genoTable) 
-    _genoTable = new TMatrix( *TP._genoTable );
-  else 
-    _genoTable = NULL;
-
+  _genoTable = new TMatrix( *TP._genoTable );
 }
 // ----------------------------------------------------------------------------------------
 // dstor
 // ----------------------------------------------------------------------------------------
-TProtoBDMI::~TProtoBDMI()
+TProto_DBMI::~TProto_DBMI()
 {
   if(_genoTable) delete _genoTable; if(_stater) delete _stater; if(_writer) delete _writer;
   if(_init_freq) delete [] _init_freq; 
@@ -85,26 +81,26 @@ TProtoBDMI::~TProtoBDMI()
 // ----------------------------------------------------------------------------------------
 // setParameters
 // ----------------------------------------------------------------------------------------
-bool TProtoBDMI::setParameters ()
+bool TProto_DBMI::setParameters ()
 {
-  _nb_locus = (unsigned int)get_parameter_value("dmi_loci");
-  _mut_rate = get_parameter_value("dmi_mutation_rate");
+  _nb_locus = (unsigned int)get_parameter_value("dbmi_loci");
+  _mut_rate = get_parameter_value("dbmi_mutation_rate");
   
-  if(get_parameter("dmi_is_haploid")->isSet())
-    _isHaploid = (bool)get_parameter_value("dmi_is_haploid");
+  if(get_parameter("dbmi_is_haploid")->isSet())
+    _isHaploid = (bool)get_parameter_value("dbmi_is_haploid");
   else 
-    _isHaploid = 0; //diploid by default
+    _isHaploid = 0;
   
   _genomic_mut_rate = _nb_locus * _mut_rate * (_isHaploid ? 1 : 2);
   
   if(_isHaploid){
-    _inherit_func_ptr =   &TT_BDMI::inherit_haplo;
-    _mutation_func_ptr =  &TT_BDMI::mutate_haplo;
-    _viability_func_ptr = &TT_BDMI::viability_haplo;
+    _inherit_func_ptr =   &TT_DBMI::inherit_haplo;
+    _mutation_func_ptr =  &TT_DBMI::mutate_haplo;
+    _viability_func_ptr = &TT_DBMI::viability_haplo;
   } else {
-    _inherit_func_ptr =   &TT_BDMI::inherit_diplo;
-    _mutation_func_ptr =  &TT_BDMI::mutate_diplo;
-    _viability_func_ptr = &TT_BDMI::viability_diplo;
+    _inherit_func_ptr =   &TT_DBMI::inherit_diplo;
+    _mutation_func_ptr =  &TT_DBMI::mutate_diplo;
+    _viability_func_ptr = &TT_DBMI::viability_diplo;
   }
   
   //setting the incompatibility table:
@@ -112,47 +108,41 @@ bool TProtoBDMI::setParameters ()
   
   _genoTable = new TMatrix ();
   
-  get_parameter("dmi_genot_table")->getMatrix(_genoTable);
+  get_parameter("dbmi_genot_table")->getMatrix(_genoTable);
   
   //@TODO add checks on size of genoTable!!
-  if(_isHaploid && _genoTable->getNbCols() != 4)
-    fatal("The genotype fitness table for DMI loci must have 4 columns in the haploid case.");
-  
-  if(!_isHaploid && _genoTable->getNbCols() != 9)
-    fatal("The genotype fitness table for DMI loci must have 9 columns in the diploid case.");
-  
   
   _isInitSet = 0;
   
 #ifdef _DEBUG_
-  message("::TProtoBDMI::\nFitness table:\n");
+  message("::TProto_DBMI::\nFitness table:\n");
   showGenoTable(_nb_locus/2);
 #endif
 
- return TTProtoWithMap::setGeneticMapParameters ("dmi");;
+ return true;
 }
 // ----------------------------------------------------------------------------------------
 // loadFileServices
 // ----------------------------------------------------------------------------------------
-void TProtoBDMI::loadFileServices  (FileServices* loader)
+void TProto_DBMI::loadFileServices  (FileServices* loader)
 {
   //writer
-  if(get_parameter("dmi_save_genotype")->isSet()) {
+  if(get_parameter("dbmi_save_genotype")->isSet()) {
     
-    if(_writer == NULL) _writer = new TTBDMI_FH(this);
+    if(_writer == NULL) _writer = new TTDBMI_FH(this);
     
-    Param* param = get_parameter("dmi_logtime");
+    Param* param = get_parameter("dbmi_logtime");
     
     if(param->isMatrix()) {
       
       TMatrix temp;
       param->getMatrix(&temp);
-      _writer->set_multi(true, true, 1, &temp, get_parameter("dmi_output_dir")->getArg());
+      _writer->set_multi(true, true, 1, &temp, get_parameter("dbmi_output_dir")->getArg());
       
     } else {      
       //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
       _writer->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
-                   0, get_parameter("dmi_output_dir")->getArg(),this);
+                   0, get_parameter("dbmi_output_dir")->getArg(),this);
     }
     
     loader->attach(_writer);
@@ -165,26 +155,25 @@ void TProtoBDMI::loadFileServices  (FileServices* loader)
 // ----------------------------------------------------------------------------------------
 // loadStatServices
 // ----------------------------------------------------------------------------------------
-void TProtoBDMI::loadStatServices ( StatServices* loader ) 
+void TProto_DBMI::loadStatServices ( StatServices* loader ) 
 {
   if(_stater != NULL) 
     delete _stater;
   
-  _stater = new TTBDMI_SH(this);
+  _stater = new TTDBMI_SH(this);
   
   loader->attach(_stater);
 }
 // ----------------------------------------------------------------------------------------
 // hatch
 // ----------------------------------------------------------------------------------------
-TTrait* TProtoBDMI::hatch ()
+TTrait* TProto_DBMI::hatch ()
 {
-  TT_BDMI* chick = new TT_BDMI();
+  TT_DBMI* chick = new TT_DBMI();
   
   chick->set_nb_locus(_nb_locus);
   chick->set_mut_rate(_mut_rate);
   chick->set_geno_rate(_genomic_mut_rate);
-  chick->set_isHaploid(_isHaploid);
   chick->set_viability_func_ptr(_viability_func_ptr);
   chick->set_mutation_func_ptr(_mutation_func_ptr);
   chick->set_inherit_func_ptr(_inherit_func_ptr);
@@ -194,7 +183,7 @@ TTrait* TProtoBDMI::hatch ()
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-void TProtoBDMI::set_init_freq (double* val, unsigned int size)
+void TProto_DBMI::set_init_freq (double* val, unsigned int size)
 {
   assert(size == _nb_locus);
   
@@ -209,7 +198,7 @@ void TProtoBDMI::set_init_freq (double* val, unsigned int size)
 // ----------------------------------------------------------------------------------------
 // showGenoTable
 // ----------------------------------------------------------------------------------------
-void TProtoBDMI::showGenoTable (unsigned int nrows)
+void TProto_DBMI::showGenoTable (unsigned int nrows)
 {
   unsigned int len = (_isHaploid ? 4 : 9);
 
@@ -229,7 +218,7 @@ void TProtoBDMI::showGenoTable (unsigned int nrows)
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TProtoBDMI::inherit (sex_t SEX, bitstring* seq, bitstring** parent)
+inline void TProto_DBMI::inherit (sex_t SEX, bitstring* seq, bitstring** parent)
 {
   
   register unsigned int nbRec, prevLoc = 0, chrm_bloc;
@@ -269,14 +258,14 @@ inline void TProtoBDMI::inherit (sex_t SEX, bitstring* seq, bitstring** parent)
 
 // ------------------------------------------------------------------------------
 
-//                             TT_BDMI/
+//                             TT_DBMI/
 
 // ----------------------------------------------------------------------------------------
 // operator=
 // ----------------------------------------------------------------------------------------
-TT_BDMI& TT_BDMI::operator=(const TTrait& T)
+TT_DBMI& TT_DBMI::operator=(const TTrait& T)
 {
-  const TT_BDMI& TD = dynamic_cast<const TT_BDMI&> (T);
+  const TT_DBMI& TD = dynamic_cast<const TT_DBMI&> (T);
   if(this != &TD) {
     
     _nb_locus = TD._nb_locus;
@@ -302,11 +291,11 @@ TT_BDMI& TT_BDMI::operator=(const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // operator==
 // ----------------------------------------------------------------------------------------
-bool TT_BDMI::operator==(const TTrait& T)
+bool TT_DBMI::operator==(const TTrait& T)
 {
   if(_myProto->get_type().compare(T.get_type()) != 0) return false;
   
-  const TT_BDMI& TD = dynamic_cast<const TT_BDMI&> (T);
+  const TT_DBMI& TD = dynamic_cast<const TT_DBMI&> (T);
   if(this != &TD) {
     if(_nb_locus != TD._nb_locus) return false;
     if(_isHaploid != TD._isHaploid) return false;
@@ -316,7 +305,7 @@ bool TT_BDMI::operator==(const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // operator!=
 // ----------------------------------------------------------------------------------------
-bool TT_BDMI::operator!=(const TTrait& T)
+bool TT_DBMI::operator!=(const TTrait& T)
 {
   if(!((*this) == T))
     return true;
@@ -326,10 +315,10 @@ bool TT_BDMI::operator!=(const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::init ()
+void TT_DBMI::init ()
 {  
-  if(_sequence[0] != NULL) fatal("TT_BDMI::init::_sequence[0] is not NULL !\n"); 
-  if(!_isHaploid && _sequence[1] != NULL) fatal("TT_BDMI::init::_sequence[1] is not NULL !\n");
+  if(_sequence[0] != NULL) fatal("TT_DBMI::init::_sequence[0] is not NULL !\n"); 
+  if(!_isHaploid && _sequence[1] != NULL) fatal("TT_DBMI::init::_sequence[1] is not NULL !\n");
   
   _sequence[0] = new bitstring(_nb_locus);
   if(!_isHaploid) _sequence[1] = new bitstring(_nb_locus);
@@ -337,7 +326,7 @@ void TT_BDMI::init ()
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::reset ()
+void TT_DBMI::reset ()
 {
   if(_sequence[0] != NULL) delete _sequence[0];
   if(!_isHaploid && _sequence[1] != NULL) delete _sequence[1];
@@ -348,7 +337,7 @@ void TT_BDMI::reset ()
 // ----------------------------------------------------------------------------------------
 // set_sequence
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::set_sequence(bitstring** seq)
+void TT_DBMI::set_sequence(bitstring** seq)
 {
   reset(); init();
   _sequence[0]->copy(*seq[0]);
@@ -357,7 +346,7 @@ void TT_BDMI::set_sequence(bitstring** seq)
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::init_sequence ()
+void TT_DBMI::init_sequence ()
 {
   if(_sequence[0] == NULL) _sequence[0] = new bitstring(_nb_locus);
   
@@ -379,12 +368,11 @@ void TT_BDMI::init_sequence ()
           _sequence[1]->set(i);
     } 
   }
-
 }
 // ----------------------------------------------------------------------------------------
 // inherit_diplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
+void TT_DBMI::inherit_diplo (TTrait* mother, TTrait* father)
 {
   bitstring** mother_seq = (bitstring**)mother->get_sequence();
   bitstring** father_seq = (bitstring**)father->get_sequence();
@@ -395,7 +383,7 @@ void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
 // ----------------------------------------------------------------------------------------
 // inherit_haplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_haplo (TTrait* mother, TTrait* father)
+void TT_DBMI::inherit_haplo (TTrait* mother, TTrait* father)
 {
   bitstring* gamete[2];
   gamete[0] = (bitstring*)(mother->get_sequence()[0]);
@@ -407,7 +395,7 @@ void TT_BDMI::inherit_haplo (TTrait* mother, TTrait* father)
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::mutate_haplo ()
+void TT_DBMI::mutate_haplo ()
 {
   unsigned int NbMut;
   
@@ -423,7 +411,7 @@ void TT_BDMI::mutate_haplo ()
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::mutate_diplo ()
+void TT_DBMI::mutate_diplo ()
 {
   unsigned int NbMut;
   
@@ -439,7 +427,7 @@ void TT_BDMI::mutate_diplo ()
 // ----------------------------------------------------------------------------------------
 // viability_haplo
 // ----------------------------------------------------------------------------------------
-double TT_BDMI::viability_haplo ( )
+double TT_DBMI::viability_haplo ( )
 {
   unsigned int npair = _nb_locus/2;
   double viab = 1;
@@ -453,15 +441,10 @@ double TT_BDMI::viability_haplo ( )
 // ----------------------------------------------------------------------------------------
 // viability_diplo
 // ----------------------------------------------------------------------------------------
-double TT_BDMI::viability_diplo ( )
+double TT_DBMI::viability_diplo ( )
 {
   unsigned int npair = _nb_locus/2;
   double viab = 1;
-//cout << "\nTT_BDMI::viability_diplo\n";
-//  cout << "  sequence[0].size(): "<<(*_sequence[0]).size()
-//  << "  sequence[0].nb_words(): "<<(*_sequence[0]).nb_words()<<endl;
-//  cout << "  sequence[1].size(): "<<(*_sequence[1]).size()
-//  << "  sequence[1].nb_words(): "<<(*_sequence[1]).nb_words()<<endl;
   
   for (unsigned int pair = 0, i = 0; pair < npair && i < _nb_locus; ++pair) {
     viab *= 1 + _myProto->getGenoFitnessDiplo( pair , //locus number
@@ -473,10 +456,10 @@ double TT_BDMI::viability_diplo ( )
 // ----------------------------------------------------------------------------------------
 // show_up
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::show_up ()
+void TT_DBMI::show_up ()
 {
   set_value();
-  std::cout<<"\n   Trait type: dmi"
+  std::cout<<"\n   Trait type: dbmi"
   <<"\n        value: "<<*(double*)getValue()
   <<"\n     num loci: "<<_nb_locus
   <<"\nfitness table: "<<endl;
@@ -498,12 +481,12 @@ void TT_BDMI::show_up ()
 
 // ------------------------------------------------------------------------------
 
-//                             TTBDMI_FH/
+//                             TTDBMI_FH/
 
 // ----------------------------------------------------------------------------------------
 // write
 // ----------------------------------------------------------------------------------------
-void TTBDMI_FH::FHwrite ()
+void TTDBMI_FH::FHwrite ()
 {
   if(!get_pop_ptr()->isAlive()) return;
 
@@ -511,7 +494,7 @@ void TTBDMI_FH::FHwrite ()
   
   ofstream FILE (filename.c_str(), ios::out);
   
-  if(!FILE) fatal("could not open DMI output file\n");
+  if(!FILE) fatal("could not open DBMI output file\n");
   
   
   Patch* current_patch;
@@ -543,7 +526,7 @@ void TTBDMI_FH::FHwrite ()
 // ----------------------------------------------------------------------------------------
 // write
 // ----------------------------------------------------------------------------------------
-void TTBDMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
+void TTDBMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 {
   bitstring** seq;
   Individual *ind;
@@ -564,7 +547,7 @@ void TTBDMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 // ----------------------------------------------------------------------------------------
 // write
 // ----------------------------------------------------------------------------------------
-void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
+void TTDBMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 {
   bitstring** seq;
   Individual *ind;
@@ -585,26 +568,26 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 
 // ------------------------------------------------------------------------------
 
-//                             TTBDMI_SH/
+//                             TTDBMI_SH/
 
 // ----------------------------------------------------------------------------------------
 // setStatRecorders
 // ----------------------------------------------------------------------------------------
-bool TTBDMI_SH::setStatRecorders (string& token)
+bool TTDBMI_SH::setStatRecorders (string& token)
 {
 #ifdef _DEBUG_
-  message("-TTBDMI_SH::setStatRecorders ");
+  message("-TTDBMI_SH::setStatRecorders ");
 #endif
-  if(token == "dmi") {
+  if(token == "dbmi") {
     
       addStats(OFFSPRG);
       addStats(ADULTS);
     
-  } else if(token == "off.dmi") {
+  } else if(token == "off.dbmi") {
     
       addStats(OFFSPRG);
     
-  } else if(token == "adlt.dmi") {
+  } else if(token == "adlt.dbmi") {
     
       addStats(ADULTS);
     
@@ -616,24 +599,24 @@ bool TTBDMI_SH::setStatRecorders (string& token)
 // ----------------------------------------------------------------------------------------
 // addStats
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::addStats(age_t AGE)
+void TTDBMI_SH::addStats(age_t AGE)
 {
   string prefix = (AGE == ADULTS ? "adlt." : "off.");
   ostringstream name;
-  void (TTBDMI_SH::* setter) () = (AGE == ADULTS ?
-                                            &TTBDMI_SH::setAdultStats :
-                                            &TTBDMI_SH::setOffsprgStats);
+  void (TTDBMI_SH::* setter) () = (AGE == ADULTS ?
+                                            &TTDBMI_SH::setAdultStats :
+                                            &TTDBMI_SH::setOffsprgStats);
   
-  add("", prefix + "dmi.freq", AGE, 0, 0, &TTBDMI_SH::getFreq, 0, 0, setter);
-  add("", prefix + "dmi.icmp", AGE, 0, 0, &TTBDMI_SH::getFreqIcmp, 0, 0, 0);
+  add("", prefix + "dbmi.freq", AGE, 0, 0, &TTDBMI_SH::getFreq, 0, 0, setter);
+  add("", prefix + "dbmi.icmp", AGE, 0, 0, &TTDBMI_SH::getFreqIcmp, 0, 0, 0);
   for (unsigned int i = 0; i < _pop->getPatchNbr(); ++i) {
-    name << prefix << "dmi.p" << i+1;
-    add("", name.str(), AGE, i, 0, 0, &TTBDMI_SH::getPatchFreq, 0, 0);
+    name << prefix << "freq.p" << i+1;
+    add("", name.str(), AGE, i, 0, 0, &TTDBMI_SH::getPatchFreq, 0, 0);
     name.str(""); //reset the string
   }
   for (unsigned int i = 0; i < _pop->getPatchNbr(); ++i) {
     name << prefix << "icmp.p" << i+1;
-    add("", name.str(), AGE, i, 0, 0, &TTBDMI_SH::getPatchIcmp, 0, 0);
+    add("", name.str(), AGE, i, 0, 0, &TTDBMI_SH::getPatchIcmp, 0, 0);
     name.str("");
   }
   
@@ -641,23 +624,23 @@ void TTBDMI_SH::addStats(age_t AGE)
 // ----------------------------------------------------------------------------------------
 // setAdultStats
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::setAdultStats () 
+void TTDBMI_SH::setAdultStats () 
 {
-  if( _SHLinkedTrait->isHaploid()) setStats(ADLTx, &TTBDMI_SH::countAllele_haplo);
-  else setStats(ADLTx, &TTBDMI_SH::countAllele_diplo);
+  if( _SHLinkedTrait->isHaploid()) setStats(ADLTx, &TTDBMI_SH::countAllele_haplo);
+  else setStats(ADLTx, &TTDBMI_SH::countAllele_diplo);
 }
 // ----------------------------------------------------------------------------------------
 // setOffsprgStats
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::setOffsprgStats ()
+void TTDBMI_SH::setOffsprgStats ()
 {
-  if( _SHLinkedTrait->isHaploid()) setStats(OFFSx, &TTBDMI_SH::countAllele_haplo);
-  else setStats(OFFSx, &TTBDMI_SH::countAllele_diplo);
+  if( _SHLinkedTrait->isHaploid()) setStats(OFFSx, &TTDBMI_SH::countAllele_haplo);
+  else setStats(OFFSx, &TTDBMI_SH::countAllele_diplo);
 }
 // ----------------------------------------------------------------------------------------
 // setStats_Haplo
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::setStats(age_idx agex, void(TTBDMI_SH::* cntFunc)(Patch*,sex_t,age_idx,double**,double**))
+void TTDBMI_SH::setStats(age_idx agex, void(TTDBMI_SH::* cntFunc)(Patch*,sex_t,age_idx,double**,double**))
 {
   unsigned int i, nb_ind = 0, nb_patch = 0;
   unsigned int nb_locus = _SHLinkedTrait->get_nb_locus();
@@ -754,14 +737,14 @@ void TTBDMI_SH::setStats(age_idx agex, void(TTBDMI_SH::* cntFunc)(Patch*,sex_t,a
 // ----------------------------------------------------------------------------------------
 // countAllele_haplo
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
+void TTDBMI_SH::countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
 {
-  TT_BDMI* trait;
+  TT_DBMI* trait;
   unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_nb_locus()/2;
   
   for(unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
     
-    trait = dynamic_cast< TT_BDMI* > ( patch->get( SEX, AGE, j )->getTrait( _SHLinkedTraitIndex ) );
+    trait = dynamic_cast< TT_DBMI* > ( patch->get( SEX, AGE, j )->getTrait( _SHLinkedTraitIndex ) );
     
     l = 0;
     for(unsigned int k = 0; k < num_pair; ++k) {
@@ -779,14 +762,14 @@ void TTBDMI_SH::countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double 
 // ----------------------------------------------------------------------------------------
 // countAllele_diplo
 // ----------------------------------------------------------------------------------------
-void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
+void TTDBMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
 {
-  TT_BDMI* trait;
+  TT_DBMI* trait;
   unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_nb_locus()/2;
   
   for(unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
     
-    trait = dynamic_cast< TT_BDMI* > ( patch->get( SEX, AGE, j )->getTrait( _SHLinkedTraitIndex ) );
+    trait = dynamic_cast< TT_DBMI* > ( patch->get( SEX, AGE, j )->getTrait( _SHLinkedTraitIndex ) );
     
     l = 0;
     for(unsigned int k = 0; k < num_pair; ++k) {
@@ -805,34 +788,34 @@ void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double 
 
 // ------------------------------------------------------------------------------
 
-//                             LCE_Init_BDMI/
+//                             LCE_Init_DBMI/
 
 // ----------------------------------------------------------------------------------------
-// LCE_Init_BDMI
+// LCE_Init_DBMI
 // ----------------------------------------------------------------------------------------
-LCE_Init_BDMI::LCE_Init_BDMI ( ) : LifeCycleEvent("dmi_init","dmi")
+LCE_Init_DBMI::LCE_Init_DBMI ( ) : LifeCycleEvent("dbmi_init","dbmi")
 {
-  add_parameter("dmi_init_freq", MAT, true, false, 0, 0, 0);
-  add_parameter("dmi_init_patch", MAT, false, false, 0, 0, 0);
-//  add_parameter("dmi_inoculum_alleles", MAT, false, false, 0, 0, 0);
-//  add_parameter("dmi_inoculum_size", INT, false, false, 0, 0, 0);
+  add_parameter("dbmi_init_freq", MAT, true, false, 0, 0, 0);
+  add_parameter("dbmi_init_patch", MAT, false, false, 0, 0, 0);
+//  add_parameter("dbmi_inoculum_alleles", MAT, false, false, 0, 0, 0);
+//  add_parameter("dbmi_inoculum_size", INT, false, false, 0, 0, 0);
 }
 // ----------------------------------------------------------------------------------------
 // setParameters
 // ----------------------------------------------------------------------------------------
-bool LCE_Init_BDMI::setParameters ( )
+bool LCE_Init_DBMI::setParameters ( )
 {
   TMatrix freq_mat, pat_mat;
   unsigned int patchNbr = _popPtr->getPatchNbr();
-  TProtoBDMI* proto = dynamic_cast<TProtoBDMI*> ( _popPtr->getTraitPrototype("dmi") );
+  TProto_DBMI* proto = dynamic_cast<TProto_DBMI*> ( _popPtr->getTraitPrototype("dbmi") );
   bool isPatchSpecific = false;
   
   _nLocus = proto->get_nb_locus();
   
-  _paramSet->getMatrix("dmi_init_freq", &freq_mat);
+  _paramSet->getMatrix("dbmi_init_freq", &freq_mat);
   
-  if(get_parameter("dmi_init_patch")->isSet()) {
-    _paramSet->getMatrix("dmi_init_patch", &pat_mat);
+  if(get_parameter("dbmi_init_patch")->isSet()) {
+    _paramSet->getMatrix("dbmi_init_patch", &pat_mat);
     isPatchSpecific = true;
   }
   
@@ -843,11 +826,11 @@ bool LCE_Init_BDMI::setParameters ( )
   // 1. ncol == 1; same value for all loci in a patch but varies among patches, with possible repetition of a pattern
   // 2. ncol == no loci && npat <= no patches; locus freq change in each patch following a pattern (same if npat == 1)
   if(npat > patchNbr) {
-    error("The number of rows in \"dmi_init_freq\" is greater than the number of patches, must be at least equal to it.");
+    error("The number of rows in \"dbmi_init_freq\" is greater than the number of patches, must be at least equal to it.");
     return false;
   }  
   if(ncol > _nLocus) {
-    error("The number of columns in \"dmi_init_freq\" is greater than number of loci, must be at least equal to it.\n");
+    error("The number of columns in \"dbmi_init_freq\" is greater than number of loci, must be at least equal to it.\n");
     return false;
   }
   
@@ -858,14 +841,14 @@ bool LCE_Init_BDMI::setParameters ( )
     status = setPatchFreq(freq_mat, pat_mat, patchNbr);
   else 
     status = setSpatialPattern(freq_mat, patchNbr);
-  
+ 
   return status;
 }
 // ----------------------------------------------------------------------------------------
 // setSpatialPattern
 // ----------------------------------------------------------------------------------------
 
-bool LCE_Init_BDMI::setSpatialPattern(TMatrix& freq_mat, unsigned int patchNbr)
+bool LCE_Init_DBMI::setSpatialPattern(TMatrix& freq_mat, unsigned int patchNbr)
 {  
   unsigned int ncol = freq_mat.getNbCols();
   unsigned int npat = freq_mat.getNbRows();
@@ -903,14 +886,14 @@ bool LCE_Init_BDMI::setSpatialPattern(TMatrix& freq_mat, unsigned int patchNbr)
 // ----------------------------------------------------------------------------------------
 // setPatchFreq
 // ----------------------------------------------------------------------------------------
-bool LCE_Init_BDMI::setPatchFreq(TMatrix& freq_mat,TMatrix& pat_mat, unsigned int patchNbr)
+bool LCE_Init_DBMI::setPatchFreq(TMatrix& freq_mat,TMatrix& pat_mat, unsigned int patchNbr)
 {
   unsigned int ncol = freq_mat.getNbCols();
   unsigned int nrow = freq_mat.getNbRows();
   unsigned int npatch = pat_mat.getNbCols();
   
   if(nrow != npatch && nrow != 1) {
-    error("Row num. of \"dmi_init_freq\" is greater than column num. of \"dmi_init_patch\"\n\
+    error("Row num. of \"dbmi_init_freq\" is greater than column num. of \"dbmi_init_patch\"\n\
           must match it or be 1.\n");
     return false;
   }
@@ -937,14 +920,14 @@ bool LCE_Init_BDMI::setPatchFreq(TMatrix& freq_mat,TMatrix& pat_mat, unsigned in
 // ----------------------------------------------------------------------------------------
 // execute
 // ----------------------------------------------------------------------------------------
-void LCE_Init_BDMI::execute ( )
+void LCE_Init_DBMI::execute ( )
 {
   
   if(!(_popPtr->getCurrentGeneration() == 1)) return;
   
   unsigned int patchNbr = _popPtr->getPatchNbr();
   double *values = new double[_nLocus];
-  TProtoBDMI* proto = dynamic_cast<TProtoBDMI*> ( _popPtr->getTraitPrototype("dmi") );
+  TProto_DBMI* proto = dynamic_cast<TProto_DBMI*> ( _popPtr->getTraitPrototype("dbmi") );
 
   for (unsigned int i = 0; i < patchNbr ; i++) { 
 
@@ -964,17 +947,18 @@ void LCE_Init_BDMI::execute ( )
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_value
 // ----------------------------------------------------------------------------------------
-void LCE_Init_BDMI::init_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme)
+void LCE_Init_DBMI::init_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme)
 { 
   Individual* ind;
-  TT_BDMI* trait;
+  TT_DBMI* trait;
   
   for (unsigned int i = 0; i < size ; i++) {
     ind = _popPtr->get(SEX, age, i, deme);
-    trait = dynamic_cast<TT_BDMI*> ( ind->getTrait(_LCELinkedTraitIndex) );
+    trait = dynamic_cast<TT_DBMI*> ( ind->getTrait(_LCELinkedTraitIndex) );
     trait->init_sequence();
     trait->set_value();
   }
+  
 }
 
 

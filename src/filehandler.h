@@ -1,10 +1,10 @@
-/** $Id: filehandler.h,v 1.9 2015-07-13 08:52:59 fred Exp $
+/** $Id: filehandler.h,v 1.8 2014-02-07 16:59:05 fred Exp $
 *
 *  @file filehandler.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *

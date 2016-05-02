@@ -1,10 +1,10 @@
-/**  $Id: ttrait_with_map.h,v 1.11 2015-07-13 08:52:58 fred Exp $
+/**  $Id: ttrait_with_map.h,v 1.9 2014-04-08 14:30:49 fred Exp $
  *
  *  @file ttrait_with_map.h
  *  Nemo2
  *
  *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -51,12 +51,11 @@ private:
   
   /** Table mapping trait type to its position index in the following tables.*/
   map< trait_t, unsigned int > _traits;
-  
   /** Number of traits registered in the map. Length of following arrays.*/
   unsigned int _nTrait;
   
   /** A list of tables that map the map position (cM) to a locus, for each trait. 
-   The length of the table is the length of the genetic map, which depends on the 
+   The length of the table is the length of the genetic map, that depends on the 
    map resolution (cM by default).*/
   vector< unsigned int* >  _lociLookupTable; //this is the actual map, for each trait
   /** Vector of number of chromosomes for each trait.*/
@@ -68,14 +67,11 @@ private:
   /** Vector containing the table of map position for the loci of each trait.*/
   vector< unsigned int* >  _locPositionsPerTrait;
   
-  /**Vector of tables containing, for each trait, the locus number at which x-overs happen.
-   Updated at each generation. There is matrix per sex/gamete with one trait per row and a variable
-   number of elements in each row.*/
-  vector< vector < unsigned int > > _recPositions[2];
-  
-  /**Two vectors holding the starting copy of each chromosome to use when creating the two gametes
-   that are used to create a new individual.*/
-  vector< bool >  _chrsmFirstRecombPosition[2];
+  vector< vector < unsigned int > > _recPositionsF;
+  vector< vector < unsigned int > > _recPositionsM;
+  vector< char* > _recPositions;
+  vector< bool >  _chrsmFirstRecombPositionF;
+  vector< bool >  _chrsmFirstRecombPositionM;
   
   unsigned int  _numChromosome;
   unsigned int  *_perChrsmLength;          //array length is _numChromosome
@@ -88,15 +84,13 @@ private:
   
 public:
   
-  GeneticMap() :_currentIndividual(0), _nTrait(0),
-  _numChromosome(0), _perChrsmLength(0), 
+  GeneticMap() :_currentIndividual(0), _nTrait(0), _numChromosome(0), _perChrsmLength(0), 
   _chrsmFirstLocusPosition(0), _totalLength(0), _totalNumLoci(0), _resolution(1),
   _totRecombEventsMean(0) {}
   
   ~GeneticMap() {reset_tables();}
   
   double getResolution ( ) {return _resolution;}
-  
   double setResolution (double val) 
   {
     _resolution = (val < _resolution ? val : _resolution); 
@@ -106,30 +100,13 @@ public:
   void   rescaleMap (double val);
   void   reset_tables ();
   void   clear ();
-  
-  /** Bbuilds the lookup table for each trait. A lookup table maps a chromosomal position to a locus
-   so that when a x-over is placed at a given map position, the corresponding locus can be directly found.
-   The size of the lookup table depends on the _totalLength and _resolution of the map. The lookup table
-   for a 1M map at the 0.01 cM scale will have 10,000 elements.
-   @param idx the index of the trait in the table (stored in the trait prototype)*/
   void   setLookupTable (unsigned int idx);
+//  void   resetLookupTable (unsigned int idx);
   
-  /** Called by TTProtoWithMap::recombine twice to create the two gametes necessary for the creation
-   of a new individual. This function sets the location of the x-over on the chromosome map and 
-   records the loci positions at which x-over happen for each trait separately. The positions are 
-   stored in GeneticMap::_recPositions, which are then passed to the trait-specific inheritance
-   functions when setting up the genetics of the traits in new individuals.
-   @param SEX the origin of the gamete, whether from the father or the mother
-   */
   void   recombine  (sex_t SEX);
 
   /** Called by TTProtoWithMap::recombine with individual ID passed down from
-   Individual::recombine. Returns false when already called by the same individual.
-   The function is called for each trait separately but recombination must be computed once
-   per individual only. It is so because some functions create new individual's trait separately, 
-   for instance in breed_selection when traits under viability selection are created before neutral
-   traits.
-   @param ID the ID number of the individual calling the recombination function*/
+   Individual::recombine. Returns false when already called by the same individual.*/
   bool   registerIndForRecombine (unsigned long ID) 
   {
     if (ID == _currentIndividual) return false;
@@ -148,12 +125,12 @@ public:
   /** Returns a vector of the loci where crossing-overs take place.*/
   vector< unsigned int>&  getRecLoci (sex_t SEX, unsigned int trait)
   {
-    return _recPositions[SEX][trait];
+    return (SEX == FEM ? _recPositionsF[trait] : _recPositionsM[trait]);
   }
   
   /** Returns the vector of the first chromosome position for recombination, used for all traits.*/
   vector< bool >& getFirstRecPosition (sex_t SEX) 
-  { return _chrsmFirstRecombPosition[SEX]; }
+  { return (SEX == FEM ? _chrsmFirstRecombPositionF : _chrsmFirstRecombPositionM); }
 };
 
 

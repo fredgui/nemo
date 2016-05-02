@@ -1,10 +1,10 @@
-/**  $Id: ttdispersal.h,v 1.11 2016-03-03 10:45:47 fred Exp $
+/**  $Id: ttdispersal.h,v 1.8 2014-05-02 13:34:25 fred Exp $
 *
 *  @file ttdispersal.h
 *  Nemo2
 *
 *   Copyright (C) 2006-2014 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -94,9 +94,7 @@ public:
   virtual void*   getValue             ( ) const           {return (void*)&_phenotype;}
   /** @return NULL, here the _sequence is not a dble ptr. **/
   virtual void**  get_sequence         ( ) const           {return 0;}
-  virtual double  get_allele_value     (int loc, int all)  {return ( !(all<2) ? 0 : _sequence[all] );}
-  virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
-    {assert(allele < 2); _sequence[allele] = value;}
+  virtual void*   get_allele           (int loc, int all) const {return ( !(all<2) ? NULL : (void*)&_sequence[all] );}
   virtual void    set_sequence         (void** seq)        { }
   virtual void*   set_trait            (void* value)       {return value;}
   virtual void    show_up              ( );
@@ -110,11 +108,11 @@ public:
   virtual bool    retrieve_data    (BinaryStorageBuffer* reader) {reader->read(&_sequence, 2 * sizeof(double));return true;}
   ///@}
 };
-// ------------------------------------------------------------------------------
+/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
 
-//                                     TProtoDispersal 
+//                               ****** TProtoDispersal ******
 
-// ------------------------------------------------------------------------------
+/*_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\*/
 /**Prototype of the evolving dispersal trait, defines the sex-specific trait type.*/
 class TProtoDispersal : public TraitPrototype {
 public:
@@ -164,11 +162,11 @@ private:
   TTDispersalSH* _stats;
 };
 
-// ------------------------------------------------------------------------------
+/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
 
-//                                      TTDispersalSH
+//                               ****** TTDispersalSH ******
 
-// ------------------------------------------------------------------------------
+/*_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\*/
 /**The StatHandler for the evolving dispersal traits.**/
 class TTDispersalSH: public StatHandler<TTDispersalSH> {
   

@@ -1,10 +1,10 @@
-/** $Id: MPStatHandler.cc,v 1.13 2015-07-13 08:52:57 fred Exp $
+/** $Id: MPStatHandler.cc,v 1.10 2014-04-08 14:30:48 fred Exp $
  *
  *  @file MPStatHandler.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -54,31 +54,31 @@ bool MPStatHandler::setStatRecorders(std::string& token)
     
     setStatsForPop();
     
-  } else if(token.compare("pop.patch") == 0) {
+  } else if(token.compare("popperpatch") == 0) {
     
     setStatsForPopPerPatch();
     
-  } else if(token.compare("off.fem.patch") == 0) {
+  } else if(token.compare("off.fem.perpatch") == 0) {
 
     addIndNumPerPatch(FEM, OFFSPRG);
     
-  } else if(token.compare("off.mal.patch") == 0) {
+  } else if(token.compare("off.mal.perpatch") == 0) {
   
     addIndNumPerPatch(MAL, OFFSPRG);
 
-  } else if(token.compare("adlt.fem.patch") == 0) {
+  } else if(token.compare("adlt.fem.perpatch") == 0) {
   
     addIndNumPerPatch(FEM, ADULTS);
 
-  } else if(token.compare("adlt.mal.patch") == 0) {
+  } else if(token.compare("adlt.mal.perpatch") == 0) {
 
     addIndNumPerPatch(MAL, ADULTS);
 
-  } else if(token.compare("adlt.sexratio") == 0) {
+  } else if(token.compare("adultsexratio") == 0) {
     
     add("Adults sex ratio","adlt.sexratio",ADULTS,0,0,&MPStatHandler::getAdultSexRatio,0,0,0);
     
-  } else if(token.compare("off.sexratio") == 0) {
+  } else if(token.compare("offsexratio") == 0) {
     
     add("Offspring Sex Ratio","off.sexratio",OFFSPRG,0,0,&MPStatHandler::getOffsprgSexRatio,0,0,0);
     
@@ -86,22 +86,23 @@ bool MPStatHandler::setStatRecorders(std::string& token)
     
     setStatsForMigrants();
     
-  } else if(token.compare("migrants.patch") == 0) {
+  } else if(token.compare("migrants.perpatch") == 0) {
     
     setStatsForMigrantsPerPatch();
     
   } else if(token.compare("demography") == 0) {
     
-    setStatsForDemography(OFFSPRG);
-    setStatsForDemography(ADULTS);
+    add("Offspring Number","off.nbr",OFFSPRG,0,0,&MPStatHandler::getOffsprgNumber,0,0,0);
+    add("Offspring Fem nbr","off.nbfem",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgFemNumber,0,0,0);
+    add("Offspring Mal nbr","off.nbmal",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgMalNumber,0,0,0);
+    add("Offspring Sat var","off.satvar",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgPopSatVar,0,0,0);
     
-  } else if(token.compare("off.demography") == 0) {
-    
-    setStatsForDemography(OFFSPRG);
-
-  } else if(token.compare("adlt.demography") == 0) {
-
-    setStatsForDemography(ADULTS);
+    add("Adults Number","adlt.nbr",ADULTS,0,0,&MPStatHandler::getAdultsNumber,0,0,0);
+    add("Adults Fem nbr","adlt.nbfem",ADULTS,0,0,&MPStatHandler::getMeanAdultsFemNumber,0,0,0);
+    add("Adults Mal nbr","adlt.nbmal",ADULTS,0,0,&MPStatHandler::getMeanAdultsMalNumber,0,0,0);
+    add("Adults Sat level","adlt.satlvl",ADULTS,0,0,&MPStatHandler::getMeanAdultsPopSatLevel,0,0,0);
+    add("Adults Sat var","adlt.satvar",ADULTS,0,0,&MPStatHandler::getMeanAdultsPopSatVar,0,0,0);
+    add("Adults sex ratio","adlt.sexratio",ADULTS,0,0,&MPStatHandler::getAdultSexRatio,0,0,0);    
     
   } else if(token.compare("fecundity") == 0) {
     
@@ -135,27 +136,26 @@ bool MPStatHandler::setStatRecorders(std::string& token)
 // ----------------------------------------------------------------------------------------
 void MPStatHandler::setStatsForPop()
 {
-  setStatsForDemography(OFFSPRG);
-  add("Offspring Sex Ratio","off.sexratio",OFFSPRG,0,0,&MPStatHandler::getOffsprgSexRatio,0,0,0);
-
-  setStatsForDemography(ADULTS);
+  add("Offspring Number","off.nbr",OFFSPRG,0,0,&MPStatHandler::getOffsprgNumber,0,0,0);
+  add("Offspring Fem nbr","off.nbfem",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgFemNumber,0,0,0);
+  add("Offspring Mal nbr","off.nbmal",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgMalNumber,0,0,0);
+  add("Offspring Sat var","off.satvar",OFFSPRG,0,0,&MPStatHandler::getMeanOffsprgPopSatVar,0,0,0);
+  add("Adults Number","adlt.nbr",ADULTS,0,0,&MPStatHandler::getAdultsNumber,0,0,0);
+  add("Adults Fem nbr","adlt.nbfem",ADULTS,0,0,&MPStatHandler::getMeanAdultsFemNumber,0,0,0);
+  add("Adults Mal nbr","adlt.nbmal",ADULTS,0,0,&MPStatHandler::getMeanAdultsMalNumber,0,0,0);
+  add("Adults Sat level","adlt.satlvl",ADULTS,0,0,&MPStatHandler::getMeanAdultsPopSatLevel,0,0,0);
+  add("Adults Sat var","adlt.satvar",ADULTS,0,0,&MPStatHandler::getMeanAdultsPopSatVar,0,0,0);
   add("Adults sex ratio","adlt.sexratio",ADULTS,0,0,&MPStatHandler::getAdultSexRatio,0,0,0);
   
+  add("Females assigned fecundity","adlt.femfec",ADULTS,1,0,0,&MPStatHandler::getMeanAssignedFecundity,0,0);
+	add("Females realized fecundity","adlt.femrealfec",ADULTS,1,0,0,&MPStatHandler::setReproductiveStats,0,0);
+	add("Females reproductive var  ","adlt.femvarfec",ADULTS,0,0,&MPStatHandler::getReproductiveVar,0,0,0);
+	add("Males realized fecundity  ","adlt.malrealfec",ADULTS,0,0,0,&MPStatHandler::setReproductiveStats,0,0);   
+	add("Males reproductive var    ","adlt.malvarfec",ADULTS,0,0,&MPStatHandler::getReproductiveVar,0,0,0); 
+  
+  add("Mean patch age","patch.avrg.age",ALL,0,0,&MPStatHandler::getMeanPatchAge,0,0,0);
   add("Extinction rate","extrate",ALL,0,0,&MPStatHandler::getObsrvdExtinctionRate,0,0,
       &MPStatHandler::setObsrvdExtinctionRate);
-}
-// ----------------------------------------------------------------------------------------
-void MPStatHandler::setStatsForDemography(age_t AGE)
-{
-  string suffix = (AGE == ADULTS ? "adlt.":"off.");
-  string name = (AGE == ADULTS ? "Adults ":"Offspring ");
-  
-  add(name + "number", suffix + "nbr", AGE, AGE, 0, 0, &MPStatHandler::getPopulationSize,0,0);
-  add(name + "fem nbr", suffix + "nbfem", AGE, FEM, AGE, 0, 0, &MPStatHandler::getMeanPatchSizePerSex,0);
-  add(name + "mal nbr", suffix + "nbmal", AGE, MAL, AGE, 0, 0, &MPStatHandler::getMeanPatchSizePerSex,0);
-  add(name + "density", suffix + "density", AGE, AGE, 0, 0, &MPStatHandler::getMeanPatchDensity,0,0);
-  add(name + "density var", suffix + "dvar", AGE, AGE, 0, 0, &MPStatHandler::getMeanPatchDensityVariance,0,0);
-  
 }
 // ----------------------------------------------------------------------------------------
 void MPStatHandler::setStatsForPopPerPatch()
@@ -214,7 +214,7 @@ void MPStatHandler::addPatchAge()
     sub_name.str("");
   }
   
-  add("Mean patch age","patch.avg.age",ALL,0,0,&MPStatHandler::getMeanPatchAge,0,0,0);
+  add("Mean patch age","patch.avrg.age",ALL,0,0,&MPStatHandler::getMeanPatchAge,0,0,0);
   add("Extinction rate","extrate",ALL,0,0,&MPStatHandler::getObsrvdExtinctionRate,0,0,
       &MPStatHandler::setObsrvdExtinctionRate);
 }
@@ -222,49 +222,49 @@ void MPStatHandler::addPatchAge()
 // ----------------------------------------------------------------------------------------
 void MPStatHandler::setStatsForMigrants()
 {
-  add("Emigrant nbr","emigrants",ALL,0,0,&MPStatHandler::getMeanEmigrantPerPatch,0,0,0);
-  add("Imigrant nbr","imigrants",ALL,0,0,&MPStatHandler::getMeanImigrantPerPatch,0,0,0);
-  add("Residant nbr","residents",ALL,0,0,&MPStatHandler::getMeanResidantPerPatch,0,0,0);
-  add("Imigration rate","imigrate",ALL,0,0,&MPStatHandler::getMeanMigrantRatio,0,0,0);
-  add("Coloniser nbr","colonisers",ALL,0,0,&MPStatHandler::getMeanKolonisersPerPatch,0,0,0);
-  add("Colonisation rate","colonrate",ALL,0,0,&MPStatHandler::getMeanKolonisersProportion,0,0,0);
+  add("Emigrant nbr","emigrants",ADULTS,0,0,&MPStatHandler::getMeanEmigrantPerPatch,0,0,0);
+  add("Imigrant nbr","imigrants",ADULTS,0,0,&MPStatHandler::getMeanImigrantPerPatch,0,0,0);
+  add("Residant nbr","residents",ADULTS,0,0,&MPStatHandler::getMeanResidantPerPatch,0,0,0);
+  add("Imigration rate","imigrate",ADULTS,0,0,&MPStatHandler::getMeanMigrantRatio,0,0,0);
+  add("Coloniser nbr","colonisers",ADULTS,0,0,&MPStatHandler::getMeanKolonisersPerPatch,0,0,0);
+  add("Colonisation rate","colonrate",ADULTS,0,0,&MPStatHandler::getMeanKolonisersProportion,0,0,0);
 }
 // ----------------------------------------------------------------------------------------
 void MPStatHandler::setStatsForMigrantsPerPatch()
 {  std::ostringstream name, sub_name;
   
-  add("Emigrants patch 1","emigr.p1", ALL,0,0,0,&MPStatHandler::getEmigrantInPatch,0,0);
+  add("Emigrants patch 1","emigr.p1", ADULTS,0,0,0,&MPStatHandler::getEmigrantInPatch,0,0);
   for(unsigned int i = 1; i < _pop->getPatchNbr(); i++) {
     name<<"Emigrants patch "<<i+1;
     sub_name<<"emigr.p"<<i+1;
-    add(name.str(),sub_name.str(),ALL,i,0,0,&MPStatHandler::getEmigrantInPatch,0,0);
+    add(name.str(),sub_name.str(),ADULTS,i,0,0,&MPStatHandler::getEmigrantInPatch,0,0);
     name.str("");
     sub_name.str("");
   }
   
-  add("Residants patch 1","resid.p1", ALL,0,0,0,&MPStatHandler::getResidantInPatch,0,0);
+  add("Residants patch 1","resid.p1", ADULTS,0,0,0,&MPStatHandler::getResidantInPatch,0,0);
   for(unsigned int i = 1; i < _pop->getPatchNbr(); i++) {
     name<<"Residants patch "<<i+1;
     sub_name<<"resid.p"<<i+1;
-    add(name.str(),sub_name.str(),ALL,i,0,0,&MPStatHandler::getResidantInPatch,0,0);
+    add(name.str(),sub_name.str(),ADULTS,i,0,0,&MPStatHandler::getResidantInPatch,0,0);
     name.str("");
     sub_name.str("");
   }
   
-  add("Imig. rate patch 1","imrate.p1", ALL,0,0,0,&MPStatHandler::getImigrateInPatch,0,0);
+  add("Imig. rate patch 1","imrate.p1", ADULTS,0,0,0,&MPStatHandler::getImigrateInPatch,0,0);
   for(unsigned int i = 1; i < _pop->getPatchNbr(); i++) {
     name<<"Imig. rate patch "<<i+1;
     sub_name<<"imrate.p"<<i+1;
-    add(name.str(),sub_name.str(),ALL,i,0,0,&MPStatHandler::getImigrateInPatch,0,0);
+    add(name.str(),sub_name.str(),ADULTS,i,0,0,&MPStatHandler::getImigrateInPatch,0,0);
     name.str("");
     sub_name.str("");
   }
   
-  add("Colons patch 1","colo.p1", ALL,0,0,0,&MPStatHandler::getKolonisersInPatch,0,0);
+  add("Colons patch 1","colo.p1", ADULTS,0,0,0,&MPStatHandler::getKolonisersInPatch,0,0);
   for(unsigned int i = 1; i < _pop->getPatchNbr(); i++) {
     name<<"Colons patch "<<i+1;
     sub_name<<"colo.p"<<i+1;
-    add(name.str(),sub_name.str(),ALL,i,0,0,&MPStatHandler::getKolonisersInPatch,0,0);
+    add(name.str(),sub_name.str(),ADULTS,i,0,0,&MPStatHandler::getKolonisersInPatch,0,0);
     name.str("");
     sub_name.str("");
   }

@@ -1,10 +1,10 @@
-/** $Id: MPStatHandler.h,v 1.10 2015-07-13 08:52:58 fred Exp $
+/** $Id: MPStatHandler.h,v 1.8 2013-02-01 10:16:35 fred Exp $
 *
 *  @file MPStatHandler.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -34,7 +34,7 @@
 #include "stathandler.h"
 
 class Individual;
-class Metapop;
+
 /**@todo Add pedigree stats*/
 /**A StatHandler for the Metapop SimComponent.*/
 class MPStatHandler : public StatHandler<MPStatHandler> {
@@ -51,8 +51,7 @@ public:
   virtual ~MPStatHandler() {}
 
   virtual bool setStatRecorders(std::string& token);
-  
-  void   setStatsForDemography(age_t AGE);
+    
   void   setStatsForPop();
   void   setStatsForPopPerPatch();
   void   setStatsForMigrants();
@@ -77,6 +76,10 @@ public:
   void   setObsrvdExtinctionRate         ();
   double getObsrvdExtinctionRate         ()  {return ObservedExtinctionRate;}
   double get_isAlive                     ();
+  double getMeanOffsprgPopSatLevel       ();
+  double getMeanOffsprgPopSatVar         ();
+  double getMeanAdultsPopSatLevel        ();
+  double getMeanAdultsPopSatVar          ();
   double getPatchAge                     (unsigned int i);
   double getMeanPatchAge                 ();
   ///@}
@@ -84,21 +87,24 @@ public:
   ///@{
   double getAdultSexRatio           ();
   double getOffsprgSexRatio         ();
-  double getPatchSize               (unsigned int age, unsigned int patch);
-  double getPopulationSize          (unsigned int age);
-  double getMeanPatchSize           (unsigned int age);
-  double getMeanPatchSizePerSex     (unsigned int sex, unsigned int age);
-  double getMeanPatchDensity        (age_t AGE);
-  double getMeanPatchDensityVariance(age_t AGE);
-  
+  double getOffsprgNumber           ();
+  double getFemNumber               ();
+  double getMalNumber               ();
+  double getAdultsNumber            ();
+  double getAdultsNumber            (unsigned int i);
   double getFemNumber               (unsigned int i);
   double getMalNumber               (unsigned int i);
+  double getOffspringNumber         (unsigned int i);
   double getOffFemNumber            (unsigned int i);
   double getOffMalNumber            (unsigned int i);
   double getMeanAssignedFecundity   (unsigned int sex);
   double getMeanMatings             (unsigned int sex);
   double setReproductiveStats       (unsigned int sex);
   double getReproductiveVar         () {return _var_reprod_success;}
+  double getMeanOffsprgFemNumber    ();
+  double getMeanOffsprgMalNumber    ();
+  double getMeanAdultsFemNumber     ();
+  double getMeanAdultsMalNumber     ();  
   ///@}
   ///@name Kinship
   ///@{

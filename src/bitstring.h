@@ -1,10 +1,10 @@
-/**  $Id: bitstring.h,v 1.11 2015-07-13 08:52:58 fred Exp $
+/**  $Id: bitstring.h,v 1.9 2013-12-04 11:11:33 fred Exp $
  *
  *  @file bitstring.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -48,9 +48,7 @@
 #define BITSET_WORDS(__n) _GLIBCPP_BITSET_WORDS(__n)
 #endif
 
-#define MASK ULLONG_MAX
-
-//define MASK = (BITS_PER_WORD == 64 ? 0xFFFFFFFFFFFFFFFF : 0xFFFFFFFF)
+#define MASK (BITS_PER_WORD == 64 ? 0xFFFFFFFFFFFFFFFF : 0xFFFFFFFF)
 
 /**Non-template and faster implementation of std::bitset.*/
 class bitstring {
@@ -248,8 +246,7 @@ public:
     memcpy(_data, srce, nbwrd * sizeof(_ul));
   }
   /**Set all bits to 0.*/
-  void reset ( ) 
-  { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
+  void reset ( ) { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
   
   /**Unchecked copy, assumes we have sames sizes.*/
   void copy (const bitstring& b) 
@@ -284,7 +281,7 @@ public:
       //copy words in-between:
       size_t k = start_w + 1;
       
-      memcpy(&_data[k], &b._data[k], (end_w - k)*sizeof(_ul));
+      memcpy(&b._data[k], &_data[k], (end_w - k)*sizeof(_ul));
       
 //      for(size_t k = start_w + 1; k < end_w; ++k) {
 //        

@@ -1,10 +1,10 @@
- /**  $Id: ttrait_with_map.cc,v 1.19 2015-07-13 08:52:56 fred Exp $
+ /**  $Id: ttrait_with_map.cc,v 1.13 2014-05-02 13:36:12 fred Exp $
  *
  *  @file ttrait_with_map.cc
  *  Nemo2
  *
  *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -257,7 +257,7 @@ bool TTProtoWithMap::setNumLociPerChromosome (string prefix)
   assert(_numLociPerChrmsm == NULL);
   
   _numLociPerChrmsm = new unsigned int[_numChromosome];
-
+  
   //fill the table:
   string param_name = prefix + "_chromosome_num_locus";
   if ( !get_parameter(param_name)->isSet()) {
@@ -268,10 +268,9 @@ bool TTProtoWithMap::setNumLociPerChromosome (string prefix)
       return false;
       
     } else {
-
-      for (unsigned int i = 0; i < _numChromosome; ++i){
+      
+      for (unsigned int i = 0; i < _numChromosome; ++i)
         _numLociPerChrmsm[i] = _numLoci / _numChromosome;
-      }
     }
     
   } else {
@@ -315,16 +314,24 @@ bool TTProtoWithMap::setRecombinationMapNonRandom (TMatrix& lociPositions)
   assert(_lociMapPositions == NULL);
 
   _lociMapPositions = new unsigned int [_numLoci];
-
+  // double map_resolution = _map.getResolution();
 //    cout << "TTProtoWithMap::setRecombinationMapNonRandom\n";
 
-  //set loci position in absolute size
+//  unsigned int totLength = 0;
+//  
+//  //set loci position in absolute size
   for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
-
+//    
+//    _lociMapPositions[stride] = totLength;
+//        
     for(unsigned int j = 0; j < _numLociPerChrmsm[i]; j++){
       _lociMapPositions[stride + j] = lociPositions.get(i, j);
 //          cout << _lociMapPositions[stride + j]<<" ";
     }
+//    _lociMapPositions[stride + j] = totLength + lociPositions.get(i, j);
+//    
+//    totLength = _lociMapPositions[stride + _numLociPerChrmsm[i] - 1];
+//    
     stride += _numLociPerChrmsm[i];
 //    cout << endl;
   }
@@ -341,30 +348,33 @@ bool TTProtoWithMap::setRecombinationMapFixed ()
   _lociMapPositions = new unsigned int [_numLoci];
 
 //  cout << "TTProtoWithMap::setRecombinationMapFixed\n";
-  
   double interval_scale;
+  //double map_resolution = _map.getResolution();
   
   //find the minimum recombination rate, this will give the resolution of the map.
   for(unsigned int i = 0; i < _numChromosome; i++)
     _mapResolution = (_recombRatePerChrmsm[i] / (_mapResolution * 0.01) < 1 ? 
-                      pow(10.0, floor( log10(_recombRatePerChrmsm[i]) ) + 2 ) :  //+2 because relative to cM (0.01 rec rate)
+                      pow(10.0, floor( log10(_recombRatePerChrmsm[i]) ) + 2 ) :
                       _mapResolution);  
   
   interval_scale = 0.01 * _mapResolution;
-  
+//  cout << "   interval scale = "<<interval_scale<<endl;
+//  cout << "   loci positions:\n";
   //recombination rates are distance *between* loci!
-  double step;
-  for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
+  for(unsigned int i = 0, step, stride = 0; i < _numChromosome; i++) {
 
-    step = round(_recombRatePerChrmsm[i] / interval_scale);
+    step = (unsigned int)(_recombRatePerChrmsm[i] / interval_scale);
+//    cout << "   chrm "<<i<<" [step="<<step<<"] ";
+//    _lociMapPositions[stride] = (i == 0 ? 0 : _lociMapPositions[stride-1]);
     
     _lociMapPositions[stride] = 0;
     
-    for(unsigned int j = 1, k = 0; j < _numLociPerChrmsm[i]; ++j, ++k){
-      
-      _lociMapPositions[stride + j] = _lociMapPositions[stride + k] + step;
-      
+    for(unsigned int j = 1; j < _numLociPerChrmsm[i]; ++j){
+      _lociMapPositions[stride + j] = _lociMapPositions[stride + j - 1] + step;
+//      cout << _lociMapPositions[stride + j]<<" ";
     }
+//    cout << endl;
+//      _lociMapPositions[stride + j] = _lociMapPositions[stride + j -1] + step;
     
     stride += _numLociPerChrmsm[i];
   }
@@ -381,7 +391,9 @@ bool TTProtoWithMap::setRecombinationMapRandom ()
   _lociMapPositions = new unsigned int [_numLoci];
 
 //  cout << "TTProtoWithMap::setRecombinationMapRandom\n";
-    
+  
+//  _mapResolution = _map.getResolution();
+  
   vector<unsigned int> chr_length(_numChromosome, 0);
 
   for(unsigned int i = 0; i < _numChromosome; i++)
@@ -478,9 +490,9 @@ void TTProtoWithMap::registerGeneticMap()
 void TTProtoWithMap::recombine (unsigned long indID)
 {
   if(!_map.registerIndForRecombine(indID)) return;
-  
-  _map.recombine(MAL);
+//  cout << "\nTTProtoWithMap::recombine::registered ind "<<indID<<endl;
   _map.recombine(FEM);
+  _map.recombine(MAL);
 }
 // ----------------------------------------------------------------------------------
 // reset_recombination_pointers
@@ -497,7 +509,7 @@ void TTProtoWithMap::reset_recombination_pointers()
 // ----------------------------------------------------------------------------------
 void TTProtoWithMap::reset ( )
 { 
-  if(_isRegistered) _map.unregisterTrait( this->get_type() );
+  _map.unregisterTrait( this->get_type() );
   _isRegistered = false;
 }
 // ----------------------------------------------------------------------------------
@@ -525,6 +537,22 @@ void GeneticMap::unregisterTrait (trait_t trait)
   
   _nTrait--;
 }
+// ----------------------------------------------------------------------------------
+// unregisterTrait_at
+// ----------------------------------------------------------------------------------
+//void GeneticMap::unregisterTrait_at (unsigned int traitIdx)
+//{
+//  
+//  if(_lociLookupTable[traitIdx])         delete [] _lociLookupTable[traitIdx];
+//   
+//  if(_numLociPerChrsmPerTrait[traitIdx]) delete [] _numLociPerChrsmPerTrait[traitIdx];
+//  
+//  if(_locPositionsPerTrait[traitIdx])    delete [] _locPositionsPerTrait[traitIdx];
+//  
+//  if(_recPositions[traitIdx])            delete [] _recPositions[traitIdx];
+//
+//  
+//}
 // ----------------------------------------------------------------------------------
 // clear
 // ----------------------------------------------------------------------------------
@@ -560,13 +588,13 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
       fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of chromosomes differ (%i != %i)\n>>>>> please check match between init file and source population\n",trait.c_str(),_numChrsmPerTrait[traitIdx],nChrm);
     
     if(_numLociPerTrait[traitIdx] != nLoc) 
-      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of loci differ (%i != %i)\n>>>>> please check match between init file and source population\n",trait.c_str(),_numLociPerTrait[traitIdx], nLoc);
+      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\">>>>> number of loci differ (%i != %i)\n>>>>> please check match between init file and source population\n",trait.c_str(),_numLociPerTrait[traitIdx], nLoc);
     
     unsigned int *locTable = _numLociPerChrsmPerTrait[traitIdx];
     
     for (unsigned int i=0; i<nChrm; i++)
       if(locTable[i] != nLocChrm[i]) 
-        fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of loci differ (%i != %i) on chromosome %i\n>>>>> please check match between init file and source population\n",trait.c_str(),locTable[i], nLocChrm[i], i+1);
+        fatal("mismatch while loading source population and resetting genetic map for trait \"%s\">>>>> number of loci differ (%i != %i) on chromosome %i\n>>>>> please check match between init file and source population\n",trait.c_str(),locTable[i], nLocChrm[i], i+1);
     
 //    warning("ignoring locus positions saved in source population while resetting genetic map for trait \"%s\"",trait.c_str());
 //    warning("loci positions are set from parameters in the init file only, please check manually for mismatch\n");
@@ -581,20 +609,13 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     _totalNumLoci = nLoc;
     _resolution = resolution;
     _totalLength = locPositions[nLoc-1];
-//    cout << "GeneticMap::addTrait\n";
-//    cout << "   _numChromosome = "<<nChrm<<endl;
-//    cout << "   _totalNumLoci  = "<<_totalNumLoci<<endl;
-//    cout << "   _resolution    = "<<_resolution<<endl;
-//    cout << "   _totalLength   = "<<_totalLength<<endl;
     
-    //destroy all previously allocated tables
     reset_tables();
     
     _perChrsmLength = new unsigned int[_numChromosome];
     _chrsmFirstLocusPosition = new unsigned int[_numChromosome];
     
-  } else {  
-    //we have already registered some trait's genetic map, we append this trait's info and update the map
+  } else {
     
     if (nChrm != _numChromosome) //check chromosome numbers
       fatal("Traits in init file don't have same number of chromosomes, cannot set the genetic map!\n");
@@ -617,7 +638,7 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     
   }
   
-  if(do_add) {  //only at the start of a simulation, not when loading pop from binary source
+  if(do_add) {
     
     traitIdx = _nTrait;
         
@@ -661,27 +682,24 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     for (unsigned int i = 0; i < nLoc; ++i) {
       posTable[i] = locPositions[i];
     }
-    
     _locPositionsPerTrait.push_back(posTable);
     
+    //---- create table to record positions of x-over
+    if ( _recPositions.size() != _nTrait -1 )
+      fatal("Genetic map::wrong size of rec positions table (%i != %i)", 
+            _recPositions.size(), _nTrait-1);
+    _recPositions.push_back(new char[nLoc+1]);//+1 is needed here, see recombine and setLookupTable below
     
-    //---- create tables to record positions of x-over, for each gamete (male and female)
-    
-    for(unsigned int s = 0; s < 2; ++s){
-      if ( _recPositions[s].size() != _nTrait -1 )
-        fatal("Genetic map::wrong size of rec positions table (%i != %i)", 
-              _recPositions[s].size(), _nTrait-1);
-      
-      _recPositions[s].push_back(vector<unsigned int>()); //add an empty array for each trait
-    }
-    
+    _recPositionsF.push_back(vector<unsigned int>());
+    _recPositionsM.push_back(vector<unsigned int>());
     
     //---- set the map positions according to other trait's
     //---- need to correctly set starting position and length of each chromosome
     
     if (_nTrait == 1) { //first trait to register
-
+      
       for (unsigned int c = 0, stride = 0; c < _numChromosome; ++c) {
+        
         _chrsmFirstLocusPosition[c] = locPositions[stride];
         _perChrsmLength[c] = locPositions[stride + nLocChrm[c] - 1] - locPositions[stride]; //position of last locus - position of first locus on that chromosome.
         stride += nLocChrm[c];
@@ -760,7 +778,9 @@ void GeneticMap::rescaleMap (double val)
 // setLookupTable
 // ----------------------------------------------------------------------------------
 void GeneticMap::setLookupTable(unsigned int idx)
-{  
+{
+//  assert(_lociLookupTable[idx] != NULL);
+  
   if(_lociLookupTable[idx] != NULL)  delete [] _lociLookupTable[idx];
 
   _lociLookupTable[idx] = new unsigned int [_totalLength +1];
@@ -777,7 +797,6 @@ void GeneticMap::setLookupTable(unsigned int idx)
        c = 0; c < _numChromosome; ++c) {
 
 //    cout<<"Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n"<<"{ ";
-    if(c > 0) loc = stride;
     
     stride += _numLociPerChrsmPerTrait[idx][c];
 
@@ -786,7 +805,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
 
     //chromosomes are contiguous 
     offset = pre_offset + post_offset;
-          
+    
     for(; loc < stride && loc < _numLociPerTrait[idx]; ++loc) 
     {
       
@@ -796,7 +815,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
       
             _lociLookupTable[idx][pos++] = loc;
 
-//      cout << loc<<":"<<pos-1<<"("<<(int)pos - post_offset<<"; tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
+//            cout << loc<<":"<<pos-1<<"("<<(int)pos - post_offset<<"; tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
     
     }
     
@@ -809,8 +828,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
       //!!!! this means mumLocus may be returned, adjust _recPositions accordingly !!!! 
       //(i.e. must contain num loci + 1 elements)!!!!
 
-
-//      cout << loc<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
+//            cout << loc<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
       
     }
 //    cout << "}\n";
@@ -822,8 +840,8 @@ void GeneticMap::setLookupTable(unsigned int idx)
   
   cout << "lookup table: [";
   for(unsigned int i = 0; i < _totalLength; ++i)
-    if( i < 100 || !(i % 100) ) cout << _lociLookupTable[idx][i] << " ";
-  cout << "] (truncated if > 100 positions)\n";
+    cout << _lociLookupTable[idx][i] << " ";
+  cout << "]\n";
   
   pre_offset = 0; post_offset = 0;
   for(unsigned int c = 0, stride = 0; c < _numChromosome; c++) {
@@ -832,8 +850,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
     cout << "Loc positions: [ ";
     
     for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i)
-      if( i < 100 || !(i % 100) ) 
-        cout << _locPositionsPerTrait[idx][i+stride] << " " ;
+      cout << _locPositionsPerTrait[idx][i+stride] << " " ;
     
     cout << "]\n";
    
@@ -842,13 +859,13 @@ void GeneticMap::setLookupTable(unsigned int idx)
 
     cout << "lookup table: [ ";
     
-    for(unsigned int cnt=0, i = _chrsmFirstLocusPosition[c]+offset; i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset && cnt < 100; ++i, ++cnt){
+    for(unsigned int i = _chrsmFirstLocusPosition[c]+offset; i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset; ++i)
       cout << _lociLookupTable[idx][i] << " " ;
-    }
-    cout << "] (first 100 positions only)\n{position:locus} {";
+    
+    cout << "]\n{";
     
     for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]-1; ++i)
-      if( i < 100 || !(i % 100) ) cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";    
+      cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";    
     
     cout<<_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset
         <<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset]<<"}\n";
@@ -871,89 +888,124 @@ void GeneticMap::setLookupTable(unsigned int idx)
 // ----------------------------------------------------------------------------------
 void GeneticMap::recombine (sex_t SEX)
 {
-  unsigned int nbRec = 0;
+  unsigned int nbRec;
+  vector< vector< unsigned int > >* recPosSex = &_recPositionsF;
+  vector< bool >* chromFirstRecPos = &_chrsmFirstRecombPositionF;
+  
+  if (SEX == MAL) {
+    recPosSex = &_recPositionsM;
+    chromFirstRecPos = &_chrsmFirstRecombPositionM;
+  }
+    
+//  cout << "\nGeneticMap::recombine: sex="<<SEX;
 
-  //empty the array of x-over positions
   for (unsigned int t = 0; t < _nTrait; t++) {
-    _recPositions[SEX][t].clear();
+    memset( _recPositions[t], 0, (_numLociPerTrait[t]+1)*sizeof(char) );
+    recPosSex->at(t).assign(0,0);
   }
   
   //create a gamete:
-  
-  //draw the number of x-over depending on the total map size
   nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
  
-  //adjust
   if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
- 
+    
+//  cout<<"\ndrawing "<<nbRec<<" recombination events:"<<endl;
   
-  //determine where the x-over will take place
-  
-  if(nbRec > 0) {
+  for(unsigned int i = 0, pos, hit; i < nbRec; i++) {
     
-    unsigned int* pos = new unsigned int [nbRec];
-    
-    for(unsigned int i = 0; i < nbRec; i++) {
-      
-      //draw position of x-over:
-      pos[i] = RAND::Uniform()*_totalLength;
-      
-    }
-    //the (automatically sorted) table of < locus number, num of x-over at locus position >
-    map< unsigned int, unsigned int> cumul_rec_positions;
-    
-    //the iterator to read within the map
-    map< unsigned int, unsigned int>::const_iterator recIter;
-    
-    //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
-    //two consecutive x-overs b/n two loci cancel each other
-    //we need to cound the number of consecutive x-overs for each trait separately
-    //the use of a map to store the x-over positions insure that they will be sorted
+    pos = RAND::Uniform()*_totalLength;
+//    cout<<i<<": at map pos "<<pos<<endl;
     for (unsigned int t = 0; t < _nTrait; t++) {
       
-      cumul_rec_positions.clear();
+      hit = _lociLookupTable[t][pos]; //this gives the locus to the right of this position
+      //!!!! hit may be == num locus ==> _recPositions must have _numLocus+1 elements!! see line 773
+//      cout<<"   <-- locus "<<hit<<flush;
       
-      for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; i++) {
+      _recPositions[t][hit] ^= 1;  //two crossing-overs at the same location resets recombination flag to 0
       
-        
-        hit = _lociLookupTable[t][ pos[i] ]; 
-        //this gives the locus to the right of that 'hit' position
+//      cout<<"("<<(int)_recPositions[t][hit]<<")"<<" on trait "<<t+1<<endl;
+    }
+  }
+ 
+  if(nbRec > 0) {
+    //set up trait recombination spots
+    for (unsigned int t = 0; t < _nTrait; t++) {
       
-        num_interleaved_xover = cumul_rec_positions[hit];
-        //returns 0 if position hit was not yet recorded
-        
-        cumul_rec_positions[hit] = ++num_interleaved_xover; 
-        //indicates that one more x-over happened b/n two loci
-        
-       }
+//      cout << "setting recombination spots for trait "<<t+1<<endl;
       
-      // record only the positions at which an odd number of x-over happened:
-      for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
+      for(unsigned int l = 0; l < _numLociPerTrait[t];l++) {
         
-        if(recIter->second % 2) _recPositions[SEX][t].push_back(recIter->first); //add locus position
+        while ( !_recPositions[t][l] && l < _numLociPerTrait[t] ) l++;
         
+        recPosSex->at(t).push_back(l);
+        
+//        cout << "  rec at locus "<<l<<endl;
       }
-      
-    }// end_for_traits
-    
-    delete [] pos;
-    
-  } // end_if_nbRec 
-  
-  // we always add the last position possible, to avoid returning an empty vector
-  for (unsigned int t = 0; t < _nTrait; t++) {
-    _recPositions[SEX][t].push_back(_numLociPerTrait[t]);
+    }
+  } 
+  else {
+    for (unsigned int t = 0; t < _nTrait; t++) {
+      recPosSex->at(t).push_back(_numLociPerTrait[t]);
+    }
   }
-  
-  //set the starting point for each chromosome randomly (which chromosome copy to use first)
-  
-  _chrsmFirstRecombPosition[SEX].assign(_numChromosome, 0); //re-initialise the array
-  
+
+//  cout << "setting chromosome first rec positions:\n";
+  //set the starting point for each chromosome
+  chromFirstRecPos->assign(_numChromosome, 0);
   for(unsigned int c = 0; c < _numChromosome; ++c) {
-    _chrsmFirstRecombPosition[SEX][c] = RAND::RandBool();
+    (*chromFirstRecPos)[c] = RAND::RandBool();
+#ifdef _DEBUG_
+//    cout << "   c"<<c<<":"<<(*chromFirstRecPos)[c]<<endl;
+#endif
   }
-  
 }
+// ----------------------------------------------------------------------------------
+// inherit
+// ----------------------------------------------------------------------------------
+/*inline void GeneticMap::inherit (unsigned int trait, sex_t SEX, char* seq,
+                                     char** parent, size_t locByteSize)
+{
+  register bool flipper;
+  
+  vector< unsigned int >& recTable = getRecLoci(SEX, trait);
+  
+  unsigned int nbRec = recTable.size();
+  
+  cout << "GeneticMap::inherit; nb Rec = "<<nbRec<<endl;
+
+  if (!nbRec) return;
+  
+  for(unsigned int c = 0, rec = 0, stride = 0, prevLoc = 0, chrm_bloc;
+      c < _numChromosome; ++c) {
+    
+    flipper = _chrsmFirstRecombPosition[c];
+    
+    chrm_bloc = stride + _numLociPerChrsmPerTrait[trait][c]; //number of loci considered so far
+    
+    prevLoc = stride; //stride is the first locus of a chromosome
+    
+    //do recombination chromosome-wise
+    cout<<"chrm "<<c<<endl;
+    for(; recTable[rec] < chrm_bloc && rec < nbRec; rec++) {
+      
+      cout << "copy loci from "<<prevLoc<<" to "<<recTable[rec]<<" on chrmsm "<<flipper<<endl;
+      
+      memcpy(&seq[prevLoc], &parent[flipper][prevLoc], 
+             (recTable[rec] - prevLoc) * locByteSize);
+      
+      prevLoc = recTable[rec];
+      
+      flipper = !flipper;
+    }
+    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<recTable[rec]<<" on chrmsm "<<flipper<<endl;
+    //copy what's left between the last x-over point and the end of the chrmsme
+    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], 
+           (chrm_bloc - prevLoc) * locByteSize);
+    
+    stride += _numLociPerChrsmPerTrait[trait][c];
+  }
+}
+*/
 // ----------------------------------------------------------------------------------
 // reset_tables
 // ----------------------------------------------------------------------------------
@@ -986,10 +1038,17 @@ void GeneticMap::reset_tables()
   }
   _locPositionsPerTrait.clear();
   
-  _recPositions[0].clear();
-  _recPositions[1].clear();
+  for (unsigned int i = 0; i < _recPositions.size(); ++i) {
+    if(_recPositions[i] != NULL) delete [] _recPositions[i];
+    else error("GeneticMap::reset_tables::found null pointer in _recPositions\n");
+  }
+  _recPositions.clear();
   
-  _chrsmFirstRecombPosition[0].clear();
-  _chrsmFirstRecombPosition[1].clear();
+  //following calls correctly call vector< > d-stor
+  _recPositionsF.clear();
+  _recPositionsM.clear();
+  
+  _chrsmFirstRecombPositionF.clear();
+  _chrsmFirstRecombPositionM.clear();
   
 }

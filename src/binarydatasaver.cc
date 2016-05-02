@@ -1,10 +1,10 @@
-/** $Id: binarydatasaver.cc,v 1.11 2015-07-13 08:52:56 fred Exp $
+/** $Id: binarydatasaver.cc,v 1.9 2014-03-21 12:29:11 fred Exp $
  *
  *  @file binarydatasaver.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -160,8 +160,7 @@ void BinaryDataSaver::execute()
     //catch if tot num gene is not a multiple of _generation
     if( _popPtr->getCurrentGeneration() % _generation || 
        //catch if tot num gen is a multiple but _generation < num gen and non periodic
-       (!_isPeriodic && _generation != _popPtr->getGenerations() 
-        && !(_popPtr->getCurrentGeneration() % _generation))) 
+       (!_isPeriodic && !(_popPtr->getCurrentGeneration() % _generation))) 
     {
       storeData();
     }

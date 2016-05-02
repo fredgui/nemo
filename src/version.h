@@ -1,11 +1,11 @@
-/** $Id: version.h,v 1.35 2016-05-02 12:07:34 fred Exp $
+/** $Id: version.h,v 1.21 2014-03-21 13:07:56 fred Exp $
 *
 *  @file version.h
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2013 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -26,6 +26,6 @@
 */ 
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
-#define REVISION 46
-#define RELEASE "r2"
-#define VERSION_DATE "[10 Mar 2016]"
+#define REVISION 26
+#define RELEASE " memcheck & MPI"
+#define VERSION_DATE "[21 Mar 2014]"

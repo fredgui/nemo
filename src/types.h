@@ -1,10 +1,10 @@
-/** $Id: types.h,v 1.7 2015-07-13 08:52:58 fred Exp $
+/** $Id: types.h,v 1.5 2011-06-23 12:56:02 fred Exp $
 *  
 *  @file types.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -71,7 +71,6 @@ typedef std::string trait_t;
 #define DQUANT "qdisc"
 #define QUANT "quant"
 #define WOLB "wolb"
-#define PHENO "pheno"
 
 /**Param's types**/
 typedef enum {

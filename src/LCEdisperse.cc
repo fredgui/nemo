@@ -1,10 +1,10 @@
-/** $Id: LCEdisperse.cc,v 1.22 2015-07-13 08:20:26 fred Exp $
+/** $Id: LCEdisperse.cc,v 1.15 2014-04-08 14:30:48 fred Exp $
  *
  *  @file LCEdisperse.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -28,8 +28,6 @@
 
 #include <stdlib.h>
 #include <string>
-#include <map>
-#include <iterator>
 #include <cmath>
 #include "LCEdisperse.h"
 #include "metapop.h"
@@ -39,7 +37,7 @@
 using namespace std;
 // ------------------------------------------------------------------------------
 
-//                             LCE_Disperse_base
+//                             LCE_Disperse_base/
 
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_base::LCE_Disperse_base () 
@@ -48,6 +46,7 @@ LCE_Disperse_base::LCE_Disperse_base ()
 {
   _DispMatrix[0] = NULL;
   _DispMatrix[1] = NULL;
+//  cout << "calling LCE_Disperse_base()\n";
 }
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_base::~LCE_Disperse_base ()
@@ -71,8 +70,6 @@ void LCE_Disperse_base::addParameters (string prefix, ParamUpdaterBase* updater)
   add_parameter(prefix + "_rate",DBL,false,true,0,1,updater);
   add_parameter(prefix + "_rate_fem",DBL,false,true,0,1,updater);
   add_parameter(prefix + "_rate_mal",DBL,false,true,0,1,updater);
-  add_parameter(prefix + "_connectivity_matrix",MAT,false,false,0,0,updater);
-  add_parameter(prefix + "_reduced_matrix",MAT,false,false,0,0,updater);
   
 }
 // ----------------------------------------------------------------------------------------
@@ -88,186 +85,102 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
   
   _disp_propagule_prob = _paramSet->getValue(prefix + "_propagule_prob");
   
-//  for (unsigned int sex = 0; sex < 2; sex++) {
-//    if(_DispMatrix[sex]) {
-//      delete _DispMatrix[sex];
-//      _DispMatrix[sex] = NULL;
-//    }
-//  }
-  
-  if(_paramSet->isSet(prefix + "_connectivity_matrix") && 
-     _paramSet->isSet(prefix + "_reduced_matrix"))
-  {
+  if(_paramSet->isSet(prefix + "_matrix")) {
     
-    _disp_model=0;
+    if(_DispMatrix[0] == NULL) _DispMatrix[0] = new TMatrix();
     
-    get_parameter(prefix + "_connectivity_matrix")->getVariableMatrix(&_reducedDispMat[0]);
+    _paramSet->getMatrix(prefix + "_matrix",_DispMatrix[0]);
     
-    get_parameter(prefix + "_reduced_matrix")->getVariableMatrix(&_reducedDispMatProba[0]);
-    
-    //need to copy matrices for the other sex (a single matrix is given in input)
-    
-    _reducedDispMat[1].clear();
-    _reducedDispMatProba[1].clear();
-    
-    if (_reducedDispMat[0].size() != _reducedDispMatProba[0].size())
-      return error("The connectivity and reduced dispersal matrices don't have same number of rows\n");
-    
-    for (unsigned int i = 0; i < _reducedDispMat[0].size(); ++i) {
-      
-      if (_reducedDispMat[0][i].size() != _reducedDispMatProba[0][i].size())
-        return error("Row %i of the connectivity and reduced dispersal matrices are not of same size\n", i+1);
-      
-      _reducedDispMat[1].push_back(vector<double>());
-      
-      _reducedDispMatProba[1].push_back(vector<double>());
-      
-      double row_sum = 0;
-      
-      for (unsigned int j = 0; j < _reducedDispMat[0][i].size(); ++j) {
-        _reducedDispMat[1][i].push_back( _reducedDispMat[0][i][j] );
-        _reducedDispMatProba[1][i].push_back( _reducedDispMatProba[0][i][j] );
-        row_sum += _reducedDispMatProba[0][i][j];
-      }
-      
-      if(row_sum < 0.999999 || row_sum > 1.000001)
-        return error("the elements of row %i of the reduced dispersal matrix do not sum to 1!\n",i+1);
-
+    if(_isForward) {
+      if(!checkForwardDispersalMatrix(_DispMatrix[0])) return false;
+    } else { 
+      if(!checkBackwardDispersalMatrix(_DispMatrix[0])) return false;
     }
     
+    if(_DispMatrix[1] != NULL) delete _DispMatrix[1];
     
-  }
-  
-  else if ( (_paramSet->isSet(prefix + "_connectivity_matrix") && 
-             !_paramSet->isSet(prefix + "_reduced_matrix")) || 
-           (!_paramSet->isSet(prefix + "_connectivity_matrix") && 
-            _paramSet->isSet(prefix + "_reduced_matrix")))
+    _DispMatrix[1] = new TMatrix(*_DispMatrix[0]);
     
-  {
-    return error("both \"%s_connectivity_matrix\" and \"%s_reduced_matrix\" must be set together\n", prefix.c_str(), prefix.c_str());
-  }
-  
-  else
-    
-  {
-    
-    if(_DispMatrix[0]) delete _DispMatrix[0];
-    if(_DispMatrix[1]) delete _DispMatrix[1];
-    
-    if(_paramSet->isSet(prefix + "_matrix")) {
-    
-      _DispMatrix[0] = new TMatrix();
+  } else {
+    if(_paramSet->isSet(prefix + "_matrix_fem")) {
       
-      _paramSet->getMatrix(prefix + "_matrix",_DispMatrix[0]);
+      if(_DispMatrix[FEM] == NULL) _DispMatrix[FEM] = new TMatrix();
       
-      //same dispersal matrix for males and females
-      _DispMatrix[1] = new TMatrix(*_DispMatrix[0]);
+      _paramSet->getMatrix(prefix + "_matrix_fem",_DispMatrix[FEM]);
       
-    } else {
-      
-      if(_paramSet->isSet(prefix + "_matrix_fem")) {
-        
-        _DispMatrix[FEM] = new TMatrix();
-        
-        _paramSet->getMatrix(prefix + "_matrix_fem",_DispMatrix[FEM]);
-        
-      }
-      
-      if(_paramSet->isSet(prefix + "_matrix_mal")) {
-        
-        _DispMatrix[MAL] = new TMatrix();
-        
-        _paramSet->getMatrix(prefix + "_matrix_mal",_DispMatrix[MAL]);
-        
+      if(_isForward) {
+        if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
+      } else { 
+        if(!checkBackwardDispersalMatrix(_DispMatrix[FEM])) return false;
       }
     }
     
-    if( _paramSet->isSet(prefix + "_matrix") || 
-       ( _paramSet->isSet(prefix + "_matrix_fem") && _paramSet->isSet(prefix + "_matrix_mal") )  )
+    if(_paramSet->isSet(prefix + "_matrix_mal")) {
+      
+      if(_DispMatrix[MAL] == NULL) _DispMatrix[MAL] = new TMatrix();
+      
+      _paramSet->getMatrix(prefix + "_matrix_mal",_DispMatrix[MAL]);
+      
+      if(_isForward) {
+        if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
+      } else {
+        if(!checkBackwardDispersalMatrix(_DispMatrix[MAL])) return false;
+      }
+    }
+  }
+  
+  if( _paramSet->isSet(prefix + "_matrix") || 
+     ( _paramSet->isSet(prefix + "_matrix_fem") && _paramSet->isSet(prefix + "_matrix_mal") )  )
+  {
+    if(  ( _paramSet->isSet(prefix + "_rate") ||
+          (_paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")) )
+       || _paramSet->isSet(prefix + "_model") )
+      warning("parameter \"dispersal_matrix\" takes precedence over parameters \"dispersal_rate\" and \"dispersal_model\"\n");
+    
+    _disp_model = 0;
+    
+  } else {
+       
+    if(!_paramSet->isSet(prefix + "_model")) {
+      error("Dispersal model not set!\n");
+      return false;
+    }
+    
+    if(_paramSet->isSet(prefix + "_rate")) 
+      
     {
+      _fem_rate = _mal_rate = _paramSet->getValue(prefix + "_rate");
       
-      if(  ( _paramSet->isSet(prefix + "_rate") ||
-           ( _paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")) )
-           || _paramSet->isSet(prefix + "_model") )
-        warning("parameter \"dispersal_matrix\" takes precedence over parameters \"dispersal_rate\" and \"dispersal_model\"\n");
+      if(!setDispMatrix()) return false;
+    }
+    
+    else if(  _paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")  ) 
       
-      _disp_model = 0;
+    {
+      _fem_rate = _paramSet->getValue(prefix + "_rate_fem");
       
-      if(_DispMatrix[FEM]) {
-        
-        if(_DispMatrix[FEM]->length() != _npatch*_npatch)
-          return error("the size of the female dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
-                _DispMatrix[FEM]->length(),_DispMatrix[FEM]->getNbRows(),_DispMatrix[FEM]->getNbCols(),_npatch*_npatch);
-
-        if(_isForward) {
-          if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
-        } else {
-          if(!checkBackwardDispersalMatrix(_DispMatrix[FEM])) return false;
-        }
-        
-      }
+      _mal_rate = _paramSet->getValue(prefix + "_rate_mal");
       
-      if(_DispMatrix[MAL]) {
-        
-        if(_DispMatrix[MAL]->length() != _npatch*_npatch)
-          return error("the size of the male dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
-                _DispMatrix[MAL]->length(),_DispMatrix[MAL]->getNbRows(),_DispMatrix[MAL]->getNbCols(),_npatch*_npatch);
-
-        
-        if(_isForward) {
-          if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
-        } else {
-          if(!checkBackwardDispersalMatrix(_DispMatrix[MAL])) return false;
-        }
-      }
-      
-      setReducedDispMatrix();
-      
-    } else {
-      
-      if(!_paramSet->isSet(prefix + "_model")) return error("Dispersal model is not set!\n");
-      
-      
-      if(_paramSet->isSet(prefix + "_rate")) 
-      
-      {
-        
-        _fem_rate = _mal_rate = _paramSet->getValue(prefix + "_rate");
-        
-        if(!setDispMatrix()) return false;
-        
-      } 
-      
-      else if(  _paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")  ) 
-        
-      {
-        _fem_rate = _paramSet->getValue(prefix + "_rate_fem");
-        
-        _mal_rate = _paramSet->getValue(prefix + "_rate_mal");
-        
-        if(!setDispMatrix()) return false;
-      }
-      
-      else 
-      
-      {
-        return error("Dispersal rate parameters not set!\n");
-      }
-
-    }  
-
-  }
+      if(!setDispMatrix()) return false;
+    }
+    
+    else {
+      error("Dispersal rate parameters not set!\n");
+      return false;
+    }
+    
+  }  
   return true;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::updateDispMatrix
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::updateDispMatrix()
-{ 
-  //called by the 'execute' function when a change in patch number is detected 
-  
-  if ( getDispersalModel() == 0 )
-    return error("cannot update the dispersal matrix provided in input when number of populations changes.\n");
+{
+  if ( getDispersalModel() == 0) {
+    error("cannot update the dispersal matrix provided in input when number of populations changes.\n");
+    return false;
+  }
   
   return setDispMatrix();
 }
@@ -314,15 +227,21 @@ void LCE_Disperse_base::allocateDispMatrix (sex_t sex, unsigned int dim)
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::checkForwardDispersalMatrix (TMatrix* mat)
 {
+  unsigned int dim = _popPtr->getPatchNbr();
   double cntr;
   
-  for(unsigned int i = 0; i < mat->getNbRows(); ++i) {
+  if(mat->length() != dim*dim) {
+    error("the size of the dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
+          mat->length(),mat->getNbRows(),mat->getNbCols(),dim*dim);
+    return false;
+  }
+  
+  for(unsigned int i = 0; i < dim; ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbCols(); ++j)
+    for(unsigned int j = 0; j < dim; ++j)
       cntr += mat->get(i,j);
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("the elements of row %i of the dispersal matrix do not sum to 1!\n",i+1);
-      error("sum of row %i is: %f\n",i+1, cntr);
       return false;
     }
   }
@@ -333,11 +252,21 @@ bool LCE_Disperse_base::checkForwardDispersalMatrix (TMatrix* mat)
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::checkBackwardDispersalMatrix (TMatrix* mat)
 {
+  //first check that the matrix is properly set in the forward way:
+  //checkForwardDispersalMatrix(mat);
+  //normalize the columns:
+  unsigned int dim = _popPtr->getPatchNbr();
   double cntr;
-    
-  for(unsigned int i = 0; i < mat->getNbCols(); ++i) {
+  
+  if(mat->length() != dim*dim) {
+    error("The size of the dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
+          mat->length(),mat->getNbRows(),mat->getNbCols(),dim*dim);
+    return false;
+  }
+  
+  for(unsigned int i = 0; i < dim; ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbRows(); ++j)
+    for(unsigned int j = 0; j < dim; ++j)
       cntr += mat->get(j,i);
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("The elements of column %i of the dispersal matrix do not sum to 1!\n",i+1);
@@ -403,33 +332,21 @@ void LCE_Disperse_base::setPropaguleTargets ( )
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::setDispMatrix ()
 {  
-  
   switch ( getDispersalModel() ) {
     case 1:
-      if( !setIsland_MigrantPool_Matrix() ) return false;
-      break;
+      return setIsland_MigrantPool_Matrix();
     case 2:
-      if( !setIsland_PropagulePool_Matrix() ) return false;
-      break;
+      return setIsland_PropagulePool_Matrix();
     case 3:
-      if( !setSteppingStone1DMatrix() ) return false;
-      break;
+      return setSteppingStone1DMatrix();
     case 4:
-      if( !setLatticeMatrix() ) return false;
-      break;
-    default: 
-      return error("Dispersal model '%i' not yet implemented\n",getDispersalModel());
+      return setLatticeMatrix();
+    default: {
+      error("\nDispersal model '%i' not yet implemented\n",getDispersalModel());
+      return false;
+    }
   }
-  
-  if(_isForward) {
-    if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
-    if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
-  } else {
-    if(!checkBackwardDispersalMatrix(_DispMatrix[FEM])) return false;
-    if(!checkBackwardDispersalMatrix(_DispMatrix[MAL])) return false;
-  }
-  
-  return setReducedDispMatrix();
+  return true;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::setIsland_MigrantPool_Matrix()  (set the Island dispersal matrix)
@@ -557,8 +474,8 @@ bool LCE_Disperse_base::setSteppingStone1DMatrix()
   }
   
   if(border_model == 3) {
-    //absorbing boders
-    //emigrants who leave the population are put in the sink patch
+    
+    //set migration rates into the absorbing patch:
     fmat->set(0, _npatch, mfem);
     mmat->set(0, _npatch, mmal);
     fmat->set(_npatch -1, _npatch, mfem);
@@ -566,29 +483,17 @@ bool LCE_Disperse_base::setSteppingStone1DMatrix()
     fmat->set(_npatch, _npatch, 1);
     mmat->set(_npatch, _npatch, 1);
     
-    if(!_isForward) { 
-      fmat->transpose();  mmat->transpose(); //this creates artificial immigration from sink
-      //need to reset border patches as immigration from sink not allowed:
-      fmat->set(0, 0, pfem + mfem); //the proportion not comming from the sink must be added 
-      fmat->set(_npatch, 0, 0);  //no immigration from sink
-      fmat->set(_npatch-1, _npatch-1, pfem + mfem);
-      fmat->set(_npatch, _npatch-1, 0);
-      
-      mmat->set(0, 0, pmal + mmal);
-      mmat->set(_npatch, 0, 0);
-      mmat->set(_npatch-1, _npatch-1, pmal + mmal);
-      mmat->set(_npatch, _npatch-1, 0);
-    }
+    if(!_isForward) { fmat->transpose();  mmat->transpose(); }
     
   } else if (border_model == 2) {
-    //reflective borders, 
-    //emigrants that cannot leave stay in place
-    fmat->set(0, 0, pfem+mfem);
-    mmat->set(0, 0, pmal+mmal);
-    fmat->set(_npatch -1, _npatch -1, pfem+mfem);
-    mmat->set(_npatch -1, _npatch -1, pmal+mmal);
     
-    //no need to transpose for backward migration as the matrix is symmetrical
+    //set migration rates of the two border patches:
+    fmat->set(0, 1, 2*mfem);
+    mmat->set(0, 1, 2*mmal);
+    fmat->set(_npatch -1, _npatch -2, 2*mfem);
+    mmat->set(_npatch -1, _npatch -2, 2*mmal);
+    
+    if(!_isForward) { fmat->transpose();  mmat->transpose(); }
     
   } else { //is a torus by default
     //the 2 last elements, this is a ring population!
@@ -608,19 +513,25 @@ bool LCE_Disperse_base::setLatticeMatrix()
 #ifdef _DEBUG_
   message("setLatticeMatrix()\n");
 #endif
-  if(!_paramSet->isSet(_prefix + "_border_model"))
-    return error("Missing parameter \"dispersal_border_model\" with dispersal model 4!\n");
+  if(!_paramSet->isSet(_prefix + "_border_model")) {
+    error("Missing parameter \"dispersal_border_model\" with dispersal model 4!\n");
+    return false;
+  }
   
-  if(!_paramSet->isSet(_prefix + "_lattice_range") )
-    return error("Missing parameter \"dispersal_lattice_range\" with dispersal model 4!\n");
+  if(!_paramSet->isSet(_prefix + "_lattice_range") ) {
+    error("Missing parameter \"dispersal_lattice_range\" with dispersal model 4!\n");
+    return false;
+  }
   
   unsigned int side = (unsigned int) sqrt((double)_npatch);
   
-  if( side*side != _npatch )
-    return error("The number of patches is not a square number in the lattice dispersal model\n");
+  if( side*side != _npatch ) {
+    error("The number of patches is not a square number in the lattice dispersal model\n");
+    return false;
+  }
   
   /**Each matrix has 'patch number' x 'patch number' cells unless the lattice model is the absorbing
-   boundaries model where we add the sink patch.*/
+   boundaries model where we add the void patch.*/
   if((unsigned int)get_parameter_value(_prefix + "_border_model") == 3) {
     allocateDispMatrix(MAL, _npatch+1);
     allocateDispMatrix(FEM, _npatch+1);
@@ -640,272 +551,296 @@ bool LCE_Disperse_base::setLatticeMatrix()
   
   setBasicLatticeMatrix(side, pmal, pfem, mmal, mfem);
   
+  switch((unsigned int)get_parameter_value(_prefix + "_border_model")) {
+    case 1:
+      return setLatticeTorrusMatrix(side, mmal, mfem);
+    case 2:
+      return setLatticeReflectingMatrix(side);
+    case 3:
+      return setLatticeAbsorbingMatrix();
+  }
   
   return true;
+  
+  //  TMatrix* fmat = _DispMatrix[FEM];
+  //  for (unsigned int i=0; i<_npatch; ++i){
+  //    for (unsigned int j=0; j<_npatch; ++j)
+  //      cout<<fmat->get(i,j)<<"\t";
+  //    cout<<endl;
+  //  }
 } 
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::setBasicLatticeMatrix
 // ----------------------------------------------------------------------------------------
-bool LCE_Disperse_base::setBasicLatticeMatrix(int side, double phi_mal, double phi_fem,
+bool LCE_Disperse_base::setBasicLatticeMatrix(unsigned int side, double phi_mal, double phi_fem,
                                               double disp_mal, double disp_fem) 
 {  
+  unsigned int I, J;
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
-  
   //init:
-  fmat->assign(0.0);
-  mmat->assign(0.0);
-  
-  TMatrix grid(side, side);
-  
-  int p = 0;
-  for (int i = 0; i < side; ++i) {
-    for (int j = 0; j < side ; ++j) {
-      grid.set(i, j, p++);
-    }
-  }
-  assert( p == side*side );
-  
+  for (unsigned int i=0; i<_npatch; ++i){
+    for (unsigned int j=0; j<_npatch; ++j){
+      fmat->set(i, j, 0.);
+      mmat->set(i, j, 0.);
+    }}
   //diagonal:
   for (unsigned int i = 0; i < _npatch; ++i){
     fmat->set(i, i, phi_fem);
     mmat->set(i, i, phi_mal);
   }
+  //around the diagonal:
+  for (unsigned int i = 0; i < _npatch-1; ++i){
+    //left and right elements:
+    fmat->set(i, i+1, disp_fem);
+    fmat->set(i+1, i, disp_fem);
+    mmat->set(i, i+1, disp_mal);
+    mmat->set(i+1, i, disp_mal);
+  }
+  for (unsigned int i = 0; i < _npatch - side; ++i){
+    //one row up and down elements:
+    J = i + side;
+    fmat->set(i, J, disp_fem);
+    fmat->set(J, i, disp_fem);
+    mmat->set(i, J, disp_mal);
+    mmat->set(J, i, disp_mal);
+  }
+  //diagonal steps:
+  if((unsigned int)get_parameter_value(_prefix + "_lattice_range") == 2) {
+    unsigned int step = side + 1;
+    for (unsigned int i = 0; i < _npatch - step; ++i){
+      //diagonal step elements, to the right:
+      J = i + step;
+      fmat->set(i, J, disp_fem);
+      fmat->set(J, i, disp_fem);
+      mmat->set(i, J, disp_mal);
+      mmat->set(J, i, disp_mal);
+    }
+    step = side - 1;
+    for (unsigned int i = 0; i < _npatch - step; ++i){
+      //diagonal step elements, to the left:
+      J = i + step;
+      fmat->set(i, J, disp_fem);
+      fmat->set(J, i, disp_fem);
+      mmat->set(i, J, disp_mal);
+      mmat->set(J, i, disp_mal);
+    }
+    for (unsigned int i = 1; i < side - 1; ++i){
+      //inconsistent diagonale steps in any models
+      I = i * side - 1;
+      J = (i + 1) * side;
+      fmat->set(I, J, 0.0);
+      fmat->set(J, I, 0.0);
+      mmat->set(I, J, 0.0);
+      mmat->set(J, I, 0.0);
+    }
+  }
   
-  int connect;
-  
-  for (int x = 0; x < side; ++x) {
-    for (int y = 0; y < side; ++y) {
-      
-      p = grid.get(x, y);
-      
-      connect = p + 1; //patch to the right
-    
-      if (connect < (x + 1)*side) { //stay on the same row
-        fmat->set(p, connect, disp_fem);
-        mmat->set(p, connect, disp_mal);
-      } 
-      
-      connect = p - 1; //patch to the left
-      
-      if (connect >= x*side ) {
-        fmat->set(p, connect, disp_fem);
-        mmat->set(p, connect, disp_mal);
-      }
-
-      connect = p + side; //patch one row up
-      
-      if (connect < (int)_npatch ) {
-        fmat->set(p, connect, disp_fem);
-        mmat->set(p, connect, disp_mal);
-      }
-
-      connect = p - side; //patch one row down
-      
-      if (connect >= 0 ) {
-        fmat->set(p, connect, disp_fem);
-        mmat->set(p, connect, disp_mal);
-      }
-      
-      //diagonal steps:
-      if((unsigned int)get_parameter_value(_prefix + "_lattice_range") == 2) {
-        
-        connect = p + side; //patches one row up
-        
-        if (connect < (int)_npatch ) { //we are not on the last row
-          
-          if (connect + 1 < (x + 2)*side) {
-            fmat->set(p, connect + 1, disp_fem);
-            mmat->set(p, connect + 1, disp_mal);
-          }
-          
-          if (connect - 1 >= (x + 1)*side) {
-            fmat->set(p, connect - 1, disp_fem);
-            mmat->set(p, connect - 1, disp_mal);
-          }
-        }
-        
-        connect = p - side; //patches one row down
-        
-        if (connect >= 0) { //we are not on the first row
-          
-          if (connect + 1 < (x + 1)*side) {
-            fmat->set(p, connect + 1, disp_fem);
-            mmat->set(p, connect + 1, disp_mal);
-          }
-          
-          if (connect - 1 >= (x - 1)*side) {
-            fmat->set(p, connect - 1, disp_fem);
-            mmat->set(p, connect - 1, disp_mal);
-          }            
-        }
-      } //lattice range == 2
-      
-    } //y
-  } //x
-  
-  switch((unsigned int)get_parameter_value(_prefix + "_border_model")) {
-    case 1:
-      return setLatticeTorrusMatrix((int)side, disp_mal, disp_fem, &grid);
-    case 2:
-      return setLatticeReflectingMatrix((int)side, &grid);
-    case 3:
-      return setLatticeAbsorbingMatrix();
-    default:
-      error("parameter \"%s_border_model\" accepts only three values: [1,2,3]\n", _prefix.c_str());
-      break;
+  if((unsigned int)get_parameter_value(_prefix + "_border_model") != 1) {
+    //remove corners
+    for (unsigned int i = 0; i < side; ++i){
+      //inconsistent rigth and left steps (these were set in the case lattice range = 2 and step = side -1 above)
+      I = i * side;
+      J = ((i + 1) * side) - 1;
+      fmat->set(I, J, 0.0);
+      fmat->set(J, I, 0.0);
+      mmat->set(I, J, 0.0);
+      mmat->set(J, I, 0.0);
+    }
+    for (unsigned int i = 1; i < side; ++i){
+      //inconsistent diagonale steps
+      I = i * side - 1;
+      J = i * side;
+      fmat->set(I, J, 0.0);
+      fmat->set(J, I, 0.0);
+      mmat->set(I, J, 0.0);
+      mmat->set(J, I, 0.0);
+    }
   }  
-  
-  return false;
+  return true;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::setLatticeTorrusMatrix
 // ----------------------------------------------------------------------------------------
-bool LCE_Disperse_base::setLatticeTorrusMatrix(int side, double disp_mal, double disp_fem, TMatrix* grid) 
+bool LCE_Disperse_base::setLatticeTorrusMatrix(unsigned int side, double disp_mal, double disp_fem) 
 {
+  unsigned int I, J;
+  
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
-
-  int x, y;
   
-  x = 0; //first row, connect with upper row
-  for (y = 0; y < side; ++y) {
-    fmat->set( grid->get(x, y), grid->get( side-1, y ), disp_fem);
-    mmat->set( grid->get(x, y), grid->get( side-1, y ), disp_mal);
+  for (unsigned int i = 0; i < side; ++i){
+    //rigth and left steps across the borders
+    I = i * side;
+    J = ((i + 1) * side) - 1;
+    fmat->set(I, J, disp_fem);
+    fmat->set(J, I, disp_fem);
+    mmat->set(I, J, disp_mal);
+    mmat->set(J, I, disp_mal);
   }
-  
-  x = side - 1; //last row, connect with bottom row
-  for (y = 0; y < side; ++y) {
-    fmat->set( grid->get(x, y), grid->get( 0, y ), disp_fem);
-    mmat->set( grid->get(x, y), grid->get( 0, y ), disp_mal);
+  for (unsigned int i = 0; i < side; ++i){
+    //up and down steps across the borders
+    J = ((side - 1) * side) + i;
+    fmat->set(i, J, disp_fem);
+    fmat->set(J, i, disp_fem);
+    mmat->set(i, J, disp_mal);
+    mmat->set(J, i, disp_mal);
   }
-  
-  y = 0; //left column, connect with right-most column
-  for (x = 0; x < side; ++x) {
-    fmat->set( grid->get(x, y), grid->get( x, side - 1 ), disp_fem);
-    mmat->set( grid->get(x, y), grid->get( x, side - 1 ), disp_mal);
+  if((unsigned int)get_parameter_value(_prefix + "_lattice_range") != 2) {
+    for (unsigned int i = 1; i < side; ++i){
+      //remove diagonale steps across the borders
+      I = i * side - 1;
+      J = i * side;
+      fmat->set(I, J, 0.0);
+      fmat->set(J, I, 0.0);
+      mmat->set(I, J, 0.0);
+      mmat->set(J, I, 0.0);
+    }
+  } else {
+    //add diagonale steps across the borders
+    for (unsigned int i = 0; i < side - 1; ++i){
+      I = i * side;
+      J = ((i + 2) * side) - 1;
+      fmat->set(I, J, disp_fem);
+      fmat->set(J, I, disp_fem);
+      mmat->set(I, J, disp_mal);
+      mmat->set(J, I, disp_mal);
+    }
+    for (unsigned int i = 0; i < side-1; ++i){
+      J = (side - 1) * side + i + 1;
+      fmat->set(i, J, disp_fem);
+      fmat->set(J, i, disp_fem);
+      mmat->set(i, J, disp_mal);
+      mmat->set(J, i, disp_mal);
+    }
+    for (unsigned int i = 1; i < side; ++i){
+      J = (side - 1) * side + i - 1;
+      fmat->set(i, J, disp_fem);
+      fmat->set(J, i, disp_fem);
+      mmat->set(i, J, disp_mal);
+      mmat->set(J, i, disp_mal);
+    }
+    //add the corners:
+    unsigned int corners[4] = {0, side -1, side*(side -1), _npatch -1};
+    fmat->set(corners[0], corners[3], disp_fem);
+    fmat->set(corners[3], corners[0], disp_fem);
+    fmat->set(corners[1], corners[2], disp_fem);
+    fmat->set(corners[2], corners[1], disp_fem);
+    mmat->set(corners[0], corners[3], disp_mal);
+    mmat->set(corners[3], corners[0], disp_mal);
+    mmat->set(corners[1], corners[2], disp_mal);
+    mmat->set(corners[2], corners[1], disp_mal);
   }
-
-  y = side - 1; //right-most column, connect with left-most column
-  for (x = 0; x < side; ++x) {
-    fmat->set( grid->get(x, y), grid->get( x, 0 ), disp_fem);
-    mmat->set( grid->get(x, y), grid->get( x, 0 ), disp_mal);
-  }
-  
-  //connect along diagonals
-  
-  if((int)get_parameter_value(_prefix + "_lattice_range") == 2) {
-    
-    
-    //CORNERS:  
-    
-    //first patch on first row, wrap around to top right border (last patch)
-    fmat->set( grid->get(0, 0), grid->get( side - 1, side - 1 ), disp_fem);
-    mmat->set( grid->get(0, 0), grid->get( side - 1, side - 1 ), disp_mal);
-    //last patch to first patch
-    fmat->set( grid->get( side - 1, side - 1 ), grid->get(0, 0), disp_fem);
-    mmat->set( grid->get( side - 1, side - 1 ), grid->get(0, 0), disp_mal);
-    
-    //last patch on first row, wrap around to top left border
-    fmat->set( grid->get(0, side - 1), grid->get( side - 1, 0 ), disp_fem);
-    mmat->set( grid->get(0, side - 1), grid->get( side - 1, 0 ), disp_mal);
-    //third corner to second corner
-    fmat->set( grid->get( side - 1, 0 ), grid->get(0, side - 1), disp_fem);
-    mmat->set( grid->get( side - 1, 0 ), grid->get(0, side - 1), disp_mal);
-    
-    
-    //BORDERS:
-    
-    x = 0;//we are on the first row
-    
-    for (y = 0; y < side - 1; ++y) {
-      //diagonal step to the right, move to the other side of the grid
-      fmat->set( grid->get(x, y), grid->get( side-1, y + 1 ), disp_fem);
-      mmat->set( grid->get(x, y), grid->get( side-1, y + 1 ), disp_mal);
-    }
-    for (y = 1; y < side; ++y) {
-      //diagonal step to the left, move to the other side of the grid
-      fmat->set( grid->get(x, y), grid->get( side-1, y - 1 ), disp_fem);
-      mmat->set( grid->get(x, y), grid->get( side-1, y - 1 ), disp_mal);
-    }
-    
-    x = side - 1; //last row
-    
-    for (y = 0; y < side - 1; ++y) {
-      //diagonal step to the right, move to the first row
-      fmat->set( grid->get(x, y), grid->get( 0, y + 1 ), disp_fem);
-      mmat->set( grid->get(x, y), grid->get( 0, y + 1 ), disp_mal);
-    }
-    for (y = 1; y < side; ++y) {
-      //diagonal step to the left, move to the first row
-      fmat->set( grid->get(x, y), grid->get( 0, y - 1 ), disp_fem);
-      mmat->set( grid->get(x, y), grid->get( 0, y - 1 ), disp_mal);
-    }
-        
-    //in-between rows, connect first and last columns
-    for (x = 0; x < side; ++x) {
-      
-      if(x > 0) {
-        //diagonal step down, to previous row
-        y = 0; //first colum
-        fmat->set( grid->get(x, y), grid->get( x - 1, side - 1 ), disp_fem);
-        mmat->set( grid->get(x, y), grid->get( x - 1, side - 1 ), disp_mal);
-        y = side - 1; //last colum
-        fmat->set( grid->get(x, y), grid->get( x - 1, 0 ), disp_fem);
-        mmat->set( grid->get(x, y), grid->get( x - 1, 0 ), disp_mal);
-      }
-      if(x < side - 1){
-        //diagonal step up, to next row
-        y = 0;
-        fmat->set( grid->get(x, y), grid->get( x + 1, side - 1 ), disp_fem);
-        mmat->set( grid->get(x, y), grid->get( x + 1, side - 1 ), disp_mal);
-        y = side - 1;
-        fmat->set( grid->get(x, y), grid->get( x + 1, 0 ), disp_fem);
-        mmat->set( grid->get(x, y), grid->get( x + 1, 0 ), disp_mal);
-      }
-    }
-  }
-//the matrix is symmetrical no need to transpose for backward migration
   return true;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::setLatticeReflectingMatrix
 // ----------------------------------------------------------------------------------------
-bool LCE_Disperse_base::setLatticeReflectingMatrix(int side, TMatrix* grid)
+bool LCE_Disperse_base::setLatticeReflectingMatrix(unsigned int side)
 {
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
   
-//  double dm, df;
-//  unsigned int range = (unsigned int)get_parameter_value(_prefix + "_lattice_range");
+  double dm, df;
+  unsigned int range = (unsigned int)get_parameter_value(_prefix + "_lattice_range");
   
-  vector<unsigned int> border_cells;
+  //the sum of the corner and border cells disp probs must be one!
   
-  for (unsigned int i = 0; i < _npatch; ++i) {
+  //CORNERS
+  unsigned int corners[4] = {0, side -1, side*(side -1), _npatch -1};
+  
+  dm = _mal_rate/(range == 1 ? 2.0 : 3.0);
+  df = _fem_rate/(range == 1 ? 2.0 : 3.0);
+  
+  for(unsigned int i = 0; i < 4; i++) {
     
-    for (int j = 0; j < side; ++j) 
-      border_cells.push_back( j ); //first row
+    fmat->set(corners[i], (corners[i] % side ? corners[i] - 1 : corners[i] + 1), df);
+    fmat->set(corners[i], (i < 2 ? corners[i] + side : corners[i] - side), df);
     
-    for (int j = 1; j < side - 1; ++j) { //intermediate rows, only the two border cells
-      border_cells.push_back( j*side );
-      border_cells.push_back( (j + 1)*side - 1 );
-    }
-    
-    for (unsigned int j = side*(side-1); j < _npatch; ++j) 
-      border_cells.push_back( j ); //last row
-    
+    mmat->set(corners[i], (corners[i] % side ? corners[i] - 1 : corners[i] + 1), dm);
+    mmat->set(corners[i], (i < 2 ? corners[i] + side : corners[i] - side), dm);
   }
   
-  double sum;
-  // individuals who can't disperse past the border stay in place:
-  for (unsigned int i = 0; i < border_cells.size(); ++i) {
-    //sum of dispersal rates:
-    sum = fmat->rowSum( border_cells[i] ) - fmat->get(border_cells[i], border_cells[i]);
-    //difference gives 1 - m:
-    fmat->set(border_cells[i], border_cells[i], 1 - sum);
+  if(range == 2) {
+    fmat->set(corners[0], corners[0] + side + 1, df);
+    fmat->set(corners[1], corners[1] + side - 1, df);
+    fmat->set(corners[2], corners[2] - side + 1, df);
+    fmat->set(corners[3], corners[3] - side - 1, df);
+    mmat->set(corners[0], corners[0] + side + 1, dm);
+    mmat->set(corners[1], corners[1] + side - 1, dm);
+    mmat->set(corners[2], corners[2] - side + 1, dm);
+    mmat->set(corners[3], corners[3] - side - 1, dm);
+  }
+  
+  //BORDERS
+  unsigned int nb_borders = (side - 2) * 4, nb_per_border = side - 2;
+  unsigned int borders[nb_borders];
+  
+  for(unsigned int i = 0; i < nb_per_border; ++i) {
+    borders[i] = i + 1; //top row
+    borders[i + nb_per_border] = (i+1) * side; //left column
+    borders[i + 2*nb_per_border] = (i+2) * side -1; //right column
+    borders[i + 3*nb_per_border] = side*(side - 1) + i + 1; //bottom row
+  }
+  
+  dm = _mal_rate/(range == 1 ? 3.0 : 5.0);
+  df = _fem_rate/(range == 1 ? 3.0 : 5.0);
+  
+  for(unsigned int i = 0; i < nb_per_border; ++i) {
+    //left and right steps
+    //top border:
+    fmat->set(borders[i], borders[i] + 1, df);
+    fmat->set(borders[i], borders[i] - 1, df);
+    //left border, move to the right only
+    fmat->set(borders[i + nb_per_border], borders[i + nb_per_border] + 1, df);
+    //right border, move to the left only
+    fmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - 1, df);
+    //bottom border
+    fmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] + 1, df);
+    fmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - 1, df);
     
-    sum = mmat->rowSum( border_cells[i] ) - mmat->get(border_cells[i], border_cells[i]);
-    mmat->set(border_cells[i], border_cells[i], 1 - sum);
+    mmat->set(borders[i], borders[i] + 1, dm);
+    mmat->set(borders[i], borders[i] - 1, dm);
+    mmat->set(borders[i + nb_per_border], borders[i+ nb_per_border] + 1, dm);
+    mmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - 1, dm);
+    mmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] + 1, dm);
+    mmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - 1, dm);
+    //up and down
+    fmat->set(borders[i], borders[i] + side, df);
+    fmat->set(borders[i + nb_per_border], borders[i + nb_per_border] + side, df);
+    fmat->set(borders[i + nb_per_border], borders[i + nb_per_border] - side, df);
+    fmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - side, df);
+    fmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] + side, df);
+    fmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side, df);
+    
+    mmat->set(borders[i], borders[i] + side, dm);
+    mmat->set(borders[i + nb_per_border], borders[i + nb_per_border] + side, dm);
+    mmat->set(borders[i + nb_per_border], borders[i + nb_per_border] - side, dm);
+    mmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - side, dm);
+    mmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] + side, dm);
+    mmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side, dm);
+  }
+  
+  if(range == 2) {
+    for(unsigned int i = 0; i < nb_per_border; ++i) {
+      fmat->set(borders[i], borders[i] + side + 1, df);
+      fmat->set(borders[i], borders[i] + side - 1, df);
+      fmat->set(borders[i + nb_per_border], borders[i + nb_per_border] - side + 1, df);
+      fmat->set(borders[i + nb_per_border], borders[i + nb_per_border] + side + 1, df);
+      fmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - side - 1, df);
+      fmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] + side - 1, df);
+      fmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side + 1, df);
+      fmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side - 1, df);
+      
+      mmat->set(borders[i], borders[i] + side + 1, dm);
+      mmat->set(borders[i], borders[i] + side - 1, dm);
+      mmat->set(borders[i + nb_per_border], borders[i + nb_per_border] - side + 1, dm);
+      mmat->set(borders[i + nb_per_border], borders[i + nb_per_border] + side + 1, dm);
+      mmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] - side - 1, dm);
+      mmat->set(borders[i + 2*nb_per_border], borders[i + 2*nb_per_border] + side - 1, dm);
+      mmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side + 1, dm);
+      mmat->set(borders[i + 3*nb_per_border], borders[i + 3*nb_per_border] - side - 1, dm);
+    }    
   }
   
   if(!_isForward) {  fmat->transpose();  mmat->transpose(); }
@@ -920,179 +855,12 @@ bool LCE_Disperse_base::setLatticeAbsorbingMatrix()
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
   
-  fmat->set(_npatch, _npatch, 1.0);
-  mmat->set(_npatch, _npatch, 1.0);
-  
-  double sum;
-  
-  if(_isForward) {
-  //set the absorbing patch probs to 1 - sum(row)
-    for(unsigned int i = 0; i < _npatch; ++i) {
-      sum = 0;
-      for (unsigned int j = 0; j < _npatch; ++j) {
-        sum += fmat->get(i, j);
-      }
-      fmat->set(i, _npatch, 1.0 - sum);
-    }
-    
-    for(unsigned int i = 0; i < _npatch; ++i) {
-      sum = 0;
-      for (unsigned int j = 0; j < _npatch; ++j) {
-        sum += mmat->get(i, j);
-      }
-      mmat->set(i, _npatch, 1.0 - sum);
-    }
-  //backward migration:  
-  }else {
-    //the missing immigrant rate from non-existing patches must be added to the "philopatric" rate
-    for(unsigned int i = 0; i < _npatch; ++i) {
-      sum = 0;
-      for (unsigned int j = 0; j < _npatch; ++j) {
-        sum += fmat->get(j, i);
-      }
-      fmat->plus(i, i, 1.0 - sum);
-    }
-    
-    for(unsigned int i = 0; i < _npatch; ++i) {
-      sum = 0;
-      for (unsigned int j = 0; j < _npatch; ++j) {
-        sum += mmat->get(j, i);
-      }
-      mmat->plus(i, i, 1.0 - sum);
-    }
+  //set the absorbing patch probs to 1
+  for(unsigned int i = 0; i < _npatch+1; ++i) {
+    fmat->set(i, _npatch, 1.0);
+    mmat->set(i, _npatch, 1.0);
   }
-  
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// LCE_Disperse_base::setReducedDispMatrix
-// ----------------------------------------------------------------------------------------
-/** The reduced dispersal matrix contains the indices of the patches to which each patch is
- connected. The connected patches are further ordered in descending order of the migration rates.
- The migration rates are stored in a reduced dispersal matrix. The original dispersal matrices
- are cleared (de-allocated).
- This offers a double speed-up compared to the classical method.
-*/
-bool LCE_Disperse_base::setReducedDispMatrix()
-{
-  unsigned int border_model = (unsigned int)get_parameter_value(_prefix + "_border_model");
-  unsigned int num_patch = (border_model == 3 ? _npatch + 1 : _npatch);
-
-  //multimap automatically orders the key values in ascending order
-  multimap<double, unsigned int> ordered_rates_fem, ordered_rates_mal;
-  
-  typedef multimap<double, unsigned int>::const_iterator CI;
-
-#ifdef _DEBUG_
-  message("== Dispersal matrices ==\n");
-    _DispMatrix[FEM]->show_up();
-    _DispMatrix[MAL]->show_up();
-#endif
-  
-  // purge the connectivity and reduced dipsersal matrices
-  for (unsigned int sex = 0; sex < 2; sex++) {
-    _reducedDispMat[sex].clear();
-    _reducedDispMatProba[sex].clear();
-  }
-  // build them from full dispersal matrices given in input
-  for (unsigned int i = 0; i < num_patch; ++i) {
-    
-    _reducedDispMat[0].push_back(vector<double>());
-    _reducedDispMat[1].push_back(vector<double>());
-    
-    _reducedDispMatProba[0].push_back(vector<double>());
-    _reducedDispMatProba[1].push_back(vector<double>());
-    
-    ordered_rates_fem.clear();
-    ordered_rates_mal.clear();
-    
-    if(_isForward) {
-      //make pairs: {disp proba, patch connected}, will be ordered by dispersal probabilities:
-      for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[0]->get(i, j) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[0]->get(i, j), j));
-      
-      
-      for (unsigned int j = 0; j < num_patch; ++j)      
-        if(_DispMatrix[1]->get(i, j) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[1]->get(i, j),j));
-      
-      
-    } else {
-      //backward migration matrices are read column-wise
-      for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[0]->get(j, i) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[0]->get(j, i),j));
-      
-      for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[1]->get(j, i) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[1]->get(j, i),j));
-    }
-    
-    if(ordered_rates_fem.size() == 1) {
-      
-      _reducedDispMat[1][i].push_back(ordered_rates_fem.begin()->second);
-      
-      _reducedDispMatProba[1][i].push_back(ordered_rates_fem.begin()->first);
-      
-    } else {
-      
-      //store the patch indices in reverse order of the migration rates:
-      //store the dispersal rates as well in a separate reduced matrix
-      CI p;
-      
-      for (p = --ordered_rates_fem.end(); p != --ordered_rates_fem.begin(); --p) {
-        _reducedDispMat[1][i].push_back(p->second);
-        _reducedDispMatProba[1][i].push_back(p->first);
-      }
-      
-      //bug fix for the case of 2 patches only (for some reason the second patch recieves only one value...???)
-      if(p == ordered_rates_fem.begin() && (_reducedDispMat[1][i].size() < ordered_rates_fem.size()) ) {
-        _reducedDispMat[1][i].push_back(p->second);
-        _reducedDispMatProba[1][i].push_back(p->first);
-      }
-    }
-    
-    //same for the male dispersal matrices
-    if(ordered_rates_mal.size() == 1) {
-      _reducedDispMat[0][i].push_back(ordered_rates_mal.begin()->second);
-      _reducedDispMatProba[0][i].push_back(ordered_rates_fem.begin()->first);
-    } else {
-      CI p;
-      for (p = --ordered_rates_mal.end(); p != --ordered_rates_mal.begin(); --p) {
-        _reducedDispMat[0][i].push_back(p->second);
-        _reducedDispMatProba[0][i].push_back(p->first);
-      }
-      
-      if(p == ordered_rates_mal.begin() && (_reducedDispMat[0][i].size() < ordered_rates_mal.size()) ) {
-        _reducedDispMat[0][i].push_back(p->second);
-        _reducedDispMatProba[0][i].push_back(p->first);
-      }
-    }
-  }
-  
-  //we can now get rid of the dispersal matrices...
-  for (unsigned int sex = 0; sex < 2; sex++) {
-    delete _DispMatrix[sex];
-    _DispMatrix[sex] = NULL;
-  }
-  
-#ifdef _DEBUG_
-    cout << "=== female reduced dispersal matrix ===\n";
-  for (unsigned int i = 0; i < num_patch; ++i) {
-    cout << "  [";
-    for (unsigned int k = 0; k < _reducedDispMat[FEM][i].size(); k++) {
-      cout << _reducedDispMatProba[FEM][i][k] << " [" << _reducedDispMat[FEM][i][k] <<"] ";
-    }
-    cout<<"]\n";
-  }
-  
-    cout << "=== male reduced dispersal matrix ===\n";
-  for (unsigned int i = 0; i < num_patch; ++i) {
-    cout << "  [";
-    for (unsigned int k = 0; k < _reducedDispMat[MAL][i].size(); k++) {
-      cout << _reducedDispMatProba[MAL][i][k] << " [" << _reducedDispMat[MAL][i][k] <<"] ";
-    }
-    cout<<"]\n";
-    
-  }
-#endif
+  if(!_isForward) {  fmat->transpose();  mmat->transpose(); }
   
   return true;
 }
@@ -1106,14 +874,14 @@ unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned in
   
   if(random > 0.999999) random = 0.999999;//this to avoid overflows when random == 1
   
-  sum = _reducedDispMatProba[SEX][LocalPatch][AimedPatch];
-
+  sum = _DispMatrix[SEX]->get(LocalPatch, AimedPatch);
+  
   while (random > sum) {
     AimedPatch++;
-    sum += _reducedDispMatProba[SEX][LocalPatch][AimedPatch];
+    sum += _DispMatrix[SEX]->get(LocalPatch, AimedPatch);
   }
-  //return the patch ID stored in the connectivity matrix:
-  return _reducedDispMat[SEX][LocalPatch][AimedPatch];
+  
+  return AimedPatch;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::Migrate
@@ -1125,18 +893,18 @@ unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned i
   
   if(random > 0.999999) random = 0.999999;//this to avoid overflows when random == 1
     
-  sum = _reducedDispMatProba[SEX][LocalPatch][SourcePatch];
+  sum = _DispMatrix[SEX]->get(SourcePatch, LocalPatch);
   
   while (random > sum) {
     SourcePatch++;
-    sum += _reducedDispMatProba[SEX][LocalPatch][SourcePatch];
+    sum += _DispMatrix[SEX]->get(SourcePatch, LocalPatch);
   }
     
-  return _reducedDispMat[SEX][LocalPatch][SourcePatch];
+  return SourcePatch;
 }
 // ------------------------------------------------------------------------------
 
-//                             LCE_Disperse_ConstDisp
+//                             LCE_Disperse_ConstDisp/
 
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_ConstDisp
@@ -1144,6 +912,7 @@ unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned i
 LCE_Disperse_ConstDisp::LCE_Disperse_ConstDisp () 
 : LifeCycleEvent ("disperse",""), doMigration(0), doPatchMigration(0)
 {
+//  cout << "calling LCE_Disperse_ConstDisp()\n";
   
   ParamUpdater< LCE_Disperse_ConstDisp > * updater = 
   new ParamUpdater< LCE_Disperse_ConstDisp > (&LCE_Disperse_ConstDisp::setParameters);
@@ -1168,8 +937,10 @@ bool LCE_Disperse_ConstDisp::setParameters(string prefix)
     case 2:
       doMigration = &LCE_Disperse_ConstDisp::Migrate_propagule;
       break;
-    default:
-      return error("\nDispersal model '%i' not yet implemented\n",getDispersalModel());
+    default: {
+      error("\nDispersal model '%i' not yet implemented\n",getDispersalModel());
+      return false;
+    }
   }
   
   switch ((int)get_parameter_value(prefix + "_border_model")) {
@@ -1181,9 +952,11 @@ bool LCE_Disperse_ConstDisp::setParameters(string prefix)
     case 3:
       doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder;
       break;
-    default:
-      return error("\nDispersal border model '%i' not yet implemented\n",
+    default:{
+      error("\nDispersal border model '%i' not yet implemented\n",
             (int)get_parameter_value(prefix + "_border_model"));
+      return false;
+    }
   }
   return true;
 }
@@ -1301,7 +1074,7 @@ void LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder (sex_t SEX, unsigned i
     
   }//end while
 }
-// ----------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------
 
 //                             LCE_SeedDisp/
 

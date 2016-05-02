@@ -1,10 +1,10 @@
-/** $Id: ttquanti.h,v 1.17 2016-03-03 15:20:13 fred Exp $
+/** $Id: ttquanti.h,v 1.15 2014-05-12 09:36:42 fred Exp $
 *
 *  @file ttquanti.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -86,9 +86,7 @@ public:
   virtual   void*           getValue () const                       {return _phenotypes;}
   virtual   trait_t         get_type () const                       {return QUANT;}
   virtual   void**          get_sequence () const                   {return (void**)_sequence;}
-  virtual   double          get_allele_value (int loc, int all)     {return (loc < (int)_seq_length && all < 2 ? _sequence[all][loc] : 0);}
-  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value)
-    {assert(locus < _nb_locus && allele < 2); _sequence[allele][locus] = value;}
+  virtual   void*           get_allele (int loc, int all) const     {return (loc < (int)_seq_length && all < 2 ? (void*)&_sequence[all][loc] : 0);}
   virtual   void            show_up  ();
   virtual   TTQuanti*       clone ()                                {return new TTQuanti(*this);}
   virtual   TTQuanti&       operator= (const TTrait& T);
@@ -199,8 +197,8 @@ public:
 private:    
   
   unsigned int _nb_locus, _nb_traits, _seq_length;
-  unsigned int _allele_model;
-  double** _allele_value;
+  unsigned int _allele_model; //@add from ttdouble
+  double** _allele_value;    //@add from ttdouble
   
   //mutations:
   TMatrix *_mutation_matrix;
@@ -231,6 +229,9 @@ private:
  */
 // ------------------------------------------------------------------------------
 class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
+
+//  double *_mean,*_var,*_covar,*_eigval,*_eigvect;
+//  double *_pmean, *_pvar, *_pcovar, *_peigval, *_peigvect;
   
   double *_meanP, *_meanG, *_Va, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
   double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;

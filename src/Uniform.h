@@ -1,10 +1,10 @@
-/**  $Id: Uniform.h,v 1.12 2016-03-09 14:32:31 fred Exp $
+/**  $Id: Uniform.h,v 1.9 2014-03-21 12:24:00 fred Exp $
 *
 *  @file Uniform.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -28,7 +28,7 @@
 #ifndef __UNIFORM_H
 #define __UNIFORM_H
 #include <cmath>
-#include <limits.h>
+#include <limits>
 #include <assert.h>
 #include "output.h"
 #include <iostream>
@@ -537,8 +537,7 @@ public:
     } else { //with replacement
       for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
     }
-    
-    delete [] seq;
+
   }
   
   static inline void SampleSeqWithReciprocal(int from, int to, int by, unsigned int num1, int* result1, unsigned int num2, int* result2)
@@ -567,8 +566,6 @@ public:
     
     for (unsigned int i = 0; i < num2 && i < size; i++)
       result2[i] = seq[i];
-    
-    delete [] seq;
   }
   
   };

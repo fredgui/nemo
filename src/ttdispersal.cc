@@ -1,10 +1,10 @@
-/**  $Id: ttdispersal.cc,v 1.12 2016-03-03 15:18:47 fred Exp $
+/**  $Id: ttdispersal.cc,v 1.10 2014-05-02 13:34:24 fred Exp $
 *
 *  @file ttdispersal.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2011 Frederic Guillaume
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *
@@ -309,8 +309,8 @@ void TTDispersal::inherit (TTrait* mother, TTrait* father)
   if(mother->get_type() != _type || father->get_type() != _type) 
 	fatal("TTDispersal::inherit::wrong parent's trait type \n");
   
-  _sequence[0] = mother->get_allele_value(0,RAND::RandBool());
-  _sequence[1] = father->get_allele_value(0,RAND::RandBool());
+  _sequence[0] = *(double*)mother->get_allele(0,RAND::RandBool());
+  _sequence[1] = *(double*)father->get_allele(0,RAND::RandBool());
 }
 // ----------------------------------------------------------------------------------------
 // mutate

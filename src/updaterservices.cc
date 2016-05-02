@@ -1,10 +1,10 @@
-/**  $Id: updaterservices.cc,v 1.8 2015-07-13 08:52:58 fred Exp $
+/**  $Id: updaterservices.cc,v 1.6 2014-01-24 10:53:01 fred Exp $
  *
  *  @file updaterservices.cc
  *  Nemo2
  *
  *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -144,7 +144,7 @@ void UpdaterServices::update_components (unsigned int generation)
       pit != mit->second.end(); pit++) 
   {
     if( !(*pit)->update(generation) )
-      warning("error while updating component \'%s\' at generation %i.\n", 
+      warning("could not update component %s at generation %i.\n", 
               (*pit)->getComponent()->get_name().c_str(), generation);
     }
 }

@@ -1,10 +1,10 @@
-/**  $Id: ttneutralmito.cc,v 1.9 2016-03-03 15:22:12 fred Exp $
+/**  $Id: ttneutralmito.cc,v 1.8 2014-04-08 14:30:49 fred Exp $
 *
 *  @file ttneutralgenes.cc
 *  Nemo2
 *
 *   Copyright (C) 2012 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   frederic.guillaume@env.ethz.ch
 *
 *   This file is part of Nemo
 *

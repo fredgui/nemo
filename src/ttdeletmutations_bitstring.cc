@@ -1,10 +1,10 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.26 2016-03-03 15:21:04 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.cc,v 1.21 2014-04-08 14:30:49 fred Exp $
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
@@ -79,7 +79,6 @@ _writer(0), _reader(0), _effects(0)
   add_parameter("delet_save_genotype",BOOL,false,false,0,0);
   add_parameter("delet_genot_dir",STR,false,false,0,0);
   add_parameter("delet_genot_logtime",INT,false,false,0,0);
-  
 }
 // ----------------------------------------------------------------------------------------
 // copy cstor
@@ -316,7 +315,27 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
 inline void TProtoDeletMutations_bitstring::inherit_free (sex_t SEX, bitstring* seq, bitstring** parent)
 { 
   for(unsigned int i = 0; i < _nb_locus; ) 
-    seq[i] = (bool)(*parent[RAND::RandBool()])[i];  
+    seq[i] = (bool)(*parent[RAND::RandBool()])[i];
+  
+  //  bitstring htz(_nb_locus);
+  //  
+  //  htz = *parent[0] ^ *parent[1]; //set bits to true at deleterious heterozygote loci
+  //  
+  //  bool flipper = RAND::RandBool();
+  //  unsigned int prev = 0;
+  //    
+  //  for(unsigned int i = 0; i < _nb_locus; ) {
+  //    
+  //    prev = i;
+  //  
+  //    //we skip homozygous loci
+  //    while(!htz[i++] && i < _nb_locus);
+  //    
+  //    seq->copy(*mother_seq[ flipper ], prev, i);
+  //    
+  //    flipper = flipper ^ RAND::RandBool(); 
+  //    
+  //  }  
 }
 // ----------------------------------------------------------------------------------------
 // inherit
@@ -554,40 +573,6 @@ void TTDeletMutations_bitstring::set_sequence(bitstring** seq)
   sequence[1]->copy(*seq[1]);
 }
 // ----------------------------------------------------------------------------------------
-// get_allele_value
-// ----------------------------------------------------------------------------------------
-double TTDeletMutations_bitstring::get_allele_value (int loc, int all)      
-{
-  if((*sequence[all])[loc]) {
-    if(get_hmz_atLocus(loc)) return _effects[1][loc];
-    else return _effects[0][loc];
-  } else {
-    if(get_hmz_atLocus(loc)) return 0;
-    else return _effects[0][loc];
-  }
-}
-/*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
-// ----------------------------------------------------------------------------------------
-// set_allele_value
-// ----------------------------------------------------------------------------------------
-void TTDeletMutations_bitstring::set_allele_value (unsigned int locus, unsigned int allele, double value)
-{
-  assert(locus < _nb_locus && allele < 2); 
-  
-  sequence[allele]->set(locus); 
-
-  _effects[1][locus] = (float)value;
-  
-  double dom;
-  if(_myProto->get_dominance_model() == 1)
-    dom = exp(-1.0*_effects[1][locus]*(-1.0*log(2*_dominance) / _strength))/2.0; //scaling of h on s
-  else dom = _dominance;
-  
-  _effects[0][locus] = (float)(dom * _effects[1][locus]); //heterozygote effect: hs
-  
-}
-
-// ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::init_sequence ()
@@ -651,7 +636,7 @@ void TTDeletMutations_bitstring::mutate_redraw ()
       //check if the locus is not already homozygote:
     } while( (*sequence[0])[mutLocus] && (*sequence[1])[mutLocus] );
     
-    if ( !( (*sequence[0])[mutLocus] || (*sequence[1])[mutLocus] ) )
+    if ( !( (*sequence[0])[mutLocus] && (*sequence[1])[mutLocus] ) )
       sequence[RAND::RandBool()]->set(mutLocus);
     else if((*sequence[0])[mutLocus])
       sequence[1]->set(mutLocus);
@@ -809,9 +794,9 @@ void TTDeletMutations_bitstring::show_up ()
 
 
 
-// ----------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------
 
-//                             StatHandler
+//                             StatHandler/
 
 // ----------------------------------------------------------------------------------------
 // setStatsRecorders
@@ -982,7 +967,7 @@ void TTDeletMutBitstrFH::FHwrite()
   for(int i = 0; i < nb_locus; i++)
     FILE<<"loc"<<i+1<<" ";
   
-  FILE<<"age sex ped origin ID"<<endl;
+  FILE<<"age sex ped origin"<<endl;
   
   if(_FHLinkedTrait->get_iscontinuous()){
     float *s = _FHLinkedTrait->get_s_continous();
@@ -1011,8 +996,7 @@ void TTDeletMutBitstrFH::FHwrite()
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << OFFSPRG << " " << FEM << " " << ind->getPedigreeClass() << " " 
-           << ind->getHome()<<" "<<ind->getID()<<endl;
+      FILE << OFFSPRG << " " << FEM << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
     }
     
     for (unsigned int j = 0, size = current_patch->size(MAL, OFFSx); j < size; ++j) {
@@ -1024,8 +1008,7 @@ void TTDeletMutBitstrFH::FHwrite()
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << OFFSPRG << " " << MAL << " "  << ind->getPedigreeClass() << " " 
-           << ind->getHome()<<" "<<ind->getID()<<endl;
+      FILE << OFFSPRG << " " << MAL << " "  << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
     }
     
     for (unsigned int j = 0; j < current_patch->size(FEM, ADLTx); ++j) {
@@ -1037,8 +1020,7 @@ void TTDeletMutBitstrFH::FHwrite()
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << ADULTS << " " << FEM << " " << ind->getPedigreeClass() << " "
-           << ind->getHome()<<" "<<ind->getID()<<endl;
+      FILE << ADULTS << " " << FEM << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
     }
     
     for (unsigned int j = 0; j < current_patch->size(MAL, ADLTx); ++j) {
@@ -1050,8 +1032,7 @@ void TTDeletMutBitstrFH::FHwrite()
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << ADULTS << " " << MAL << " " << ind->getPedigreeClass() << " "
-           << ind->getHome()<<" "<<ind->getID()<<endl;
+      FILE << ADULTS << " " << MAL << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
     }
   }
   

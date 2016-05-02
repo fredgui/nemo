@@ -1,10 +1,10 @@
-/** $Id: LCEquanti.h,v 1.8 2015-07-13 08:52:59 fred Exp $
+/** $Id: LCEquanti.h,v 1.6 2014-03-24 13:25:11 fred Exp $
  *
  *  @file LCEquanti.h
  *  Nemo2
  *
  *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *

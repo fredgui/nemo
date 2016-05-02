@@ -1,10 +1,10 @@
-/**  $Id: statservices.cc,v 1.10 2015-07-13 08:52:58 fred Exp $
+/**  $Id: statservices.cc,v 1.9 2014-05-12 09:37:25 fred Exp $
  *
  *  @file statservices.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2011 Frederic Guillaume
+ *   frederic.guillaume@env.ethz.ch
  *
  *   This file is part of Nemo
  *
