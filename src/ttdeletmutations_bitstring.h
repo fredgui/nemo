@@ -1,10 +1,10 @@
-/**  $Id: ttdeletmutations_bitstring.h,v 1.14 2014-05-12 09:36:42 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.h,v 1.16 2016-03-03 15:20:33 fred Exp $
 *
 *  @file ttdeletmutations_bitstring.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -152,7 +152,9 @@ public:
   virtual void	  reset                         ( );
   virtual void*   set_trait                     (void* value)           {return NULL;}
   virtual void**  get_sequence                  ( )        const        {return (void**)&sequence[0];}
-  virtual void*   get_allele                    (int loc, int all) const{return NULL;}
+  virtual double  get_allele_value              (int loc, int all);
+  /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
+  virtual void    set_allele_value              (unsigned int locus, unsigned int allele, double value);
   virtual void    set_sequence                  (void** seq)            {}
   virtual trait_t get_type                      ( )        const        {return _type;}
   virtual void    inherit                       (TTrait* mother, TTrait* father);
@@ -187,6 +189,7 @@ public:
   double          get_mut_rate     ( )  {return _mut_rate;}
   double          get_strength     ( )  {return _strength;}
   double          get_dominance    ( )  {return _dominance;}
+  int             get_dominance_model( )  {return _dominance_model;}
   bool            get_iscontinuous ( )  {return _continuous_effects;}
   
   void            set_effects         ( );

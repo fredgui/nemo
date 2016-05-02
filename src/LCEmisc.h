@@ -1,10 +1,10 @@
-/**  $Id: LCEmisc.h,v 1.9 2014-01-30 09:51:31 fred Exp $
+/**  $Id: LCEmisc.h,v 1.11 2015-07-13 08:57:31 fred Exp $
 *
 *  @file LCEmisc.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -203,7 +203,7 @@ class LCE_Resize : public LifeCycleEvent
   public:
     
     LCE_Resize( );
-    virtual ~LCE_Resize( ) { }
+    virtual ~LCE_Resize( ) { if(_patchBackup) delete _patchBackup;}
     
     void buildNewPatchArrayNoBackup();
     void buildNewPatchArrayWithBackup();
@@ -230,5 +230,6 @@ class LCE_Resize : public LifeCycleEvent
     virtual age_t requiredAgeClass () {return 0;}
     
   };
+
 
 #endif //LCEMISC_H

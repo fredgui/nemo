@@ -1,10 +1,10 @@
-/** $Id: metapop.h,v 1.10 2014-03-21 12:36:30 fred Exp $
+/** $Id: metapop.h,v 1.15 2016-02-03 14:15:29 fred Exp $
 *
 *  @file metapop.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -108,6 +108,9 @@ private:
   std::string _source_filetype;
   /**The age class to fill with the source population.*/
   std::string _source_required_age;
+  /**The number of replicates to source from a single source replicate.*/
+  unsigned int _source_load_periodicity;
+  
   /**The age class flag that is required to fill the population at the beginning of a replicate.*/
   age_t _requiredAge;
   
@@ -301,6 +304,13 @@ public:
     @param IDX index of age class
     */
   unsigned int size ( sex_t SEX, age_idx IDX );
+ 
+  /**Returns the size of the container for the appropriate age class for both sexes.
+   @param IDX the index of the age class
+   */
+  unsigned int size (age_idx IDX);
+  unsigned int size (age_idx IDX, unsigned int deme);
+  unsigned int size (sex_t SEX, age_idx IDX, unsigned int deme);
   
   /**Interface to get the size of a praticular age and sex class within a patch.
     @param AGE age class flags
@@ -455,8 +465,7 @@ class Patch
   unsigned int  get_age                   ()               {return _age;}
   bool          isEmpty                   ()               {return (size(ALL) == 0);}
   unsigned int  getAdultsNumber           ()               {return size(ADLTx);}
-  double        getPatchOffsprgSatLevel   ()               {return (double)size(OFFSx)/_K;}
-  double        getPatchAdultsSatLevel    ()               {return (double)size(ADLTx)/_K;}
+  double        getDensity                (age_idx age)    {return (double)size(age)/_K;}
   ///@}
   
   ///@name State getter and modifier functions
@@ -695,6 +704,28 @@ class Patch
   
 };
 
+inline unsigned int Metapop::size (age_idx IDX)
+{ 
+  return size(FEM, IDX) + size(MAL, IDX); 
+}
+
+inline unsigned int Metapop::size (age_idx IDX, unsigned int deme)
+{ 
+  return size(FEM, IDX, deme) + size(MAL, IDX, deme); 
+}
+
+inline unsigned int Metapop::size ( sex_t SEX, age_idx IDX )
+{
+  unsigned int s = 0;
+  for(unsigned int i = 0; i < _patchNbr; i++)
+    s += _vPatch[i]->size(SEX, IDX);
+  return s;
+}
+
+inline unsigned int Metapop::size ( sex_t SEX, age_idx IDX, unsigned int deme)
+{
+  return _vPatch[deme]->size(SEX, IDX);
+}
 
 inline unsigned int Metapop::size ( sex_t SEX, age_t AGE )
 {

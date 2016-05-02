@@ -1,10 +1,10 @@
-/**  $Id: patch.cc,v 1.5 2011-06-23 12:56:00 fred Exp $
+/**  $Id: patch.cc,v 1.6 2015-07-13 08:52:59 fred Exp $
 *
 *  @file patch.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

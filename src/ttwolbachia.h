@@ -1,10 +1,10 @@
-/**  $Id: ttwolbachia.h,v 1.10 2014-05-12 09:36:42 fred Exp $
+/**  $Id: ttwolbachia.h,v 1.14 2016-03-03 15:22:17 fred Exp $
 *
 *  @file ttwolbachia.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -32,9 +32,12 @@
 #define TTWOLBACHIA_H
 
 #include "ttrait.h"
+#include "lifecycleevent.h"
+#include "filehandler.h"
 #include "stathandler.h"
 #include "binarystoragebuffer.h"
 #include "Uniform.h"
+#include "LCEbreed.h"
 
 class TTWolbachiaSH;
 
@@ -80,7 +83,8 @@ public:
   virtual void*   getValue			  () const {return (void*)&_is_infected;}
   virtual trait_t get_type			  () const {return WOLB;}
   virtual void**  get_sequence    () const {return NULL;}  
-  virtual void*   get_allele		  (int loc, int all) const {return NULL;}  
+  virtual double  get_allele_value(int loc, int all) {return _is_infected;}  
+  virtual void    set_allele_value(unsigned int locus, unsigned int allele, double value)  {_is_infected=(bool)value;}  
   virtual void    show_up			    ()       {}
   virtual TTWolbachia*  clone		  ()       {return new TTWolbachia(*this);}
   virtual TTWolbachia& operator=  (const TTrait& T);
@@ -173,6 +177,84 @@ public:
   double getIcompatibleMatingFreq				( );
   double getDemicInfectionVar                   ( ) {return _var;}
   double getDemicExtinctionRate                 ( ) {return _extrate;}
+};
+
+
+
+class TTWolbachiaFH;
+
+
+/**Breeding LCE when individuals carry the Wolbachia endosymbiotic parasite. 
+ * See the user manual for an explanation of the parameters defined here.
+ */
+class LCE_Breed_Wolbachia : public virtual LCE_Breed_base  {
+  
+  double _incomp_cost;
+  double _fec_cost;
+  double _infected_fec;
+  unsigned int _inoculum_size;
+  unsigned int _inoculum_time;
+  unsigned int _model;
+  
+  void (LCE_Breed_Wolbachia::* _breed_func_ptr) ();
+  
+  TTWolbachiaFH* _writer;
+  
+  void inoculate_wolbachia();
+  double hasInfectedFemale ();
+  
+public:
+	
+	LCE_Breed_Wolbachia ( );
+  
+  virtual ~LCE_Breed_Wolbachia ( );
+  
+  void wolbachia_model_1 ();
+  void wolbachia_model_2 ();
+  
+  virtual bool setParameters ();
+  virtual void  execute ();
+  
+  virtual LifeCycleEvent* clone ( ) 
+  { return new LCE_Breed_Wolbachia(); }
+  
+  
+  virtual void loadFileServices ( FileServices* loader );
+  virtual void loadStatServices ( StatServices* loader ) {}
+  virtual age_t removeAgeClass ( ) {return 0;}
+  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t requiredAgeClass () {return ADULTS;}
+};
+
+// ------------------------------------------------------------------------------
+
+//                               ****** TTWolbachiaFH ******
+
+// ------------------------------------------------------------------------------
+/**FileHandler of the Wolbachia trait.
+ Records the last generation of each replicate; i.e. the generation at which infection is 
+ either lost, fixed, or incomplete due to generation time limit.
+ */
+class TTWolbachiaFH: public EventFileHandler<LCE_Breed_Wolbachia> {
+  
+  map< unsigned int, unsigned int > _times;
+  vector< double > _rate;
+  
+public:
+	
+  TTWolbachiaFH ( LCE_Breed_Wolbachia* TP )
+  : EventFileHandler<LCE_Breed_Wolbachia> (TP, ".wolb")
+  { }
+  
+  //TTWolbachiaFH ( ) { }
+  virtual ~TTWolbachiaFH ( ) { }
+  
+  void record (unsigned int repl, unsigned int gen, double infection);
+  
+  virtual void FHwrite  ();
+  
+  virtual void FHread (string& filename) {}
+  
 };
 
 #endif //TTWOLBACHIA_H

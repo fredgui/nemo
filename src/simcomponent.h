@@ -1,10 +1,10 @@
-/** $Id: simcomponent.h,v 1.5 2011-06-23 12:56:01 fred Exp $ 
+/** $Id: simcomponent.h,v 1.6 2015-07-13 08:52:56 fred Exp $ 
 *
 *  @file simcomponent.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

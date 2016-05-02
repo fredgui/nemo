@@ -1,10 +1,10 @@
-/** $Id: utils.h,v 1.3 2014-05-05 09:04:18 fred Exp $
+/** $Id: utils.h,v 1.4 2015-07-13 08:52:59 fred Exp $
  *
  *  @file utils.h
  *  Nemo2
  *
  *   Copyright (C) 2013 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *

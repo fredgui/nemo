@@ -1,10 +1,10 @@
-/** $Id: output.cc,v 1.8 2014-03-21 12:37:32 fred Exp $
+/** $Id: output.cc,v 1.10 2015-07-13 08:52:58 fred Exp $
 *
 *  @file output.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -70,7 +70,7 @@ void warning (const char* str, ...)
   va_end(ap);
 }
 
-void error (const char* str, ...)
+int error (const char* str, ...)
 {
   va_list(ap);
   
@@ -83,6 +83,8 @@ void error (const char* str, ...)
   vfprintf(stderr,str, ap);
 #endif
   va_end(ap);
+  
+  return 0;
 }
 
 void fatal (const char* str, ...)

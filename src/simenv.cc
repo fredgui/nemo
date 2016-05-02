@@ -1,10 +1,10 @@
-/**  $Id: simenv.cc,v 1.10 2014-03-21 13:12:24 fred Exp $
+/**  $Id: simenv.cc,v 1.14 2015-07-13 08:52:57 fred Exp $
  *
  *  @file simenv.cc
  *  Nemo2
  *
  *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -39,11 +39,11 @@
 #include "LCEquanti.h"
 #include "servicenotifiers.h"
 #include "ttneutralgenes.h"
-#include "ttneutralmito.h"
 #include "ttdeletmutations_bitstring.h"
 #include "ttdispersal.h"
 #include "ttwolbachia.h"
 #include "ttquanti.h"
+#include "ttbdmi.h"
 
 SimRunner* SIMenv::MainSim = NULL;
 
@@ -59,7 +59,7 @@ void SIMenv::loadDefaultComponents( SimRunner* sim )
   sim->add_trait(new TProtoDeletMutations_bitstring());
   sim->add_trait(new TProtoWolbachia());
   sim->add_trait(new TProtoQuanti());
-  sim->add_trait(new TProtoNeutralMito());
+  sim->add_trait(new TProtoBDMI());
   
   //add LifeCycleEvents  
   sim->add_LCE(new BinaryDataSaver());
@@ -81,6 +81,7 @@ void SIMenv::loadDefaultComponents( SimRunner* sim )
   sim->add_LCE(new LCE_Resize());
   sim->add_LCE(new LCE_QuantiInit());
   sim->add_LCE(new LCE_NtrlInit());
+  sim->add_LCE(new LCE_Init_BDMI());
   sim->build_allParams();
   
 }

@@ -1,10 +1,10 @@
-/** $Id: stats_demo.cc,v 1.8 2014-04-08 14:30:48 fred Exp $
+/** $Id: stats_demo.cc,v 1.10 2015-07-13 08:52:57 fred Exp $
 *
 *  @file stats_demo.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -186,131 +186,69 @@ double MPStatHandler::getMeanPatchAge ()
 // ------------------------------------------------------------------------------
 
 //                   ****** Population saturation analysis
-
 // ----------------------------------------------------------------------------------------
-// getMeanOffsprgFemNumber
+// getMeanPatchSize
 // ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanOffsprgFemNumber ()
+double MPStatHandler::getMeanPatchSize (unsigned int age)
 {
   double mean = 0;
   unsigned int nb_patch = 0;
-
+  
   for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(FEM,OFFSPRG,i) != 0);
-    mean += _pop->size(FEM,OFFSPRG,i);
+    nb_patch += (_pop->size(age_t(age),i) != 0);
+    mean += _pop->size(age_t(age),i);
+  }
+  
+  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
+}
+// ----------------------------------------------------------------------------------------
+// getMeanPatchSizePerSex
+// ----------------------------------------------------------------------------------------
+double MPStatHandler::getMeanPatchSizePerSex (unsigned int sex, unsigned int age)
+{
+  double mean = 0;
+  unsigned int nb_patch = 0;
+  
+  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
+    nb_patch += (_pop->size(sex_t(sex),age_t(age),i) != 0);
+    mean += _pop->size(sex_t(sex),age_t(age),i);
+  }
+  
+  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));  
+}
+// ----------------------------------------------------------------------------------------
+// getMeanPatchDensity
+// ----------------------------------------------------------------------------------------
+double MPStatHandler::getMeanPatchDensity(age_t AGE)
+{
+  double mean = 0;
+  unsigned int nb_patch = 0;
+  age_idx age = (AGE == ADULTS ? ADLTx : OFFSx);
+  
+  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
+    nb_patch += (_pop->size(AGE, i) != 0);
+    mean += _pop->getPatch(i)->getDensity(age);
   }
 
   return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
 }
 // ----------------------------------------------------------------------------------------
-// getMeanOffsprgMalNumber
+// getMeanPatchDensityVariance
 // ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanOffsprgMalNumber ()
-{
-  double mean = 0;
-  unsigned int nb_patch = 0;
-
-  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(MAL,OFFSPRG,i) != 0);
-    mean += _pop->size(MAL,OFFSPRG,i);
-  }
-
-  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanOffsprgPopSatLevel
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanOffsprgPopSatLevel()
-{
-  double mean = 0;
-  unsigned int nb_patch = 0;
-  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(OFFSPRG,i) != 0);
-    mean += _pop->getPatch(i)->getPatchOffsprgSatLevel();
-  }
-
-  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanOffsprgPopSatVar
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanOffsprgPopSatVar()
+double MPStatHandler::getMeanPatchDensityVariance(age_t AGE)
 {
   unsigned int i,nb_patch;
   vector<double> stat;
   double var = 0, mean = 0, val;
-
+  age_idx age = (AGE == ADULTS ? ADLTx : OFFSx);
+  
   for(i = 0; i < _pop->getPatchNbr(); i++) {
-    if(_pop->size(OFFSPRG,i) != 0){
-      val = _pop->getPatch(i)->getPatchOffsprgSatLevel();
+    if(_pop->size(AGE,i) != 0){
+      val = _pop->getPatch(i)->getDensity(age);
       stat.push_back(val);
       mean += val;
     }
   }
-  nb_patch = stat.size();
-  mean = (nb_patch != 0 ? mean/nb_patch : 0);
-
-  for(i = 0; i < nb_patch; i++)
-    var += pow((stat[i]-mean),2);
-
-  return (nb_patch != 0 ? var/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanAdultsFemNumber
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanAdultsFemNumber()
-{
-  double mean = 0;
-  unsigned int nb_patch = 0;
-  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(FEM,ADULTS,i) != 0);
-    mean += _pop->size(FEM,ADULTS,i);
-  }
-  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanAdultsMalNumber
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanAdultsMalNumber()
-{
-  double mean = 0;
-  unsigned int nb_patch = 0;
-  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(MAL,ADULTS,i) != 0);
-    mean += _pop->size(MAL,ADULTS,i);
-  }
-  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanAdultsPopSatLevel
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanAdultsPopSatLevel()
-{
-  double mean = 0;
-  unsigned int nb_patch = 0;
-  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
-    nb_patch += (_pop->size(ADULTS,i) != 0);
-    mean += _pop->getPatch(i)->getPatchAdultsSatLevel();
-  }
-  return (nb_patch != 0 ? mean/nb_patch : nanf("NULL"));
-}
-// ----------------------------------------------------------------------------------------
-// getMeanAdultsPopSatVar
-// ----------------------------------------------------------------------------------------
-double MPStatHandler::getMeanAdultsPopSatVar()
-{
-  unsigned int i,nb_patch;
-  vector<double> stat;
-  double var = 0, mean = 0, val;
-
-  for(i = 0; i < _pop->getPatchNbr(); i++) {
-    if(_pop->size(ADULTS,i) != 0){
-      val = _pop->getPatch(i)->getPatchAdultsSatLevel();
-      stat.push_back(val);
-      mean += val;
-    }
-  }
-
   nb_patch = stat.size();
   mean = (nb_patch != 0 ? mean/nb_patch : 0);
 
@@ -617,14 +555,12 @@ void MPStatHandler::setPedegreeCount()
 
 double MPStatHandler::getOffsprgSexRatio () {return (_pop->size(MAL, OFFSPRG)!= 0 ? (double)_pop->size(FEM, OFFSPRG)/_pop->size(MAL, OFFSPRG) : 0);}
 double MPStatHandler::getAdultSexRatio   () {return (_pop->size(MAL, ADULTS) != 0 ? (double)_pop->size(FEM, ADULTS)/_pop->size(MAL, ADULTS) : 0);}
-double MPStatHandler::getOffsprgNumber   () {return _pop->size(OFFSPRG);}
-double MPStatHandler::getOffspringNumber (unsigned int i){return _pop->size(OFFSPRG, i);}
+
+double MPStatHandler::getPatchSize       (unsigned int age, unsigned int patch) {return _pop->size(age_t(age), patch);}
+double MPStatHandler::getPopulationSize  (unsigned int age) {return _pop->size(age_t(age));}
+
 double MPStatHandler::getOffFemNumber    (unsigned int i){return _pop->size(FEM, OFFSPRG,i);}
 double MPStatHandler::getOffMalNumber    (unsigned int i){return _pop->size(MAL, OFFSPRG,i);}
-double MPStatHandler::getFemNumber       () {return _pop->size(FEM, ADULTS);}
-double MPStatHandler::getMalNumber       () {return _pop->size(MAL, ADULTS);}
-double MPStatHandler::getAdultsNumber    () {return _pop->size(ADULTS);}
-double MPStatHandler::getAdultsNumber    (unsigned int i){return _pop->size(ADULTS, i);}
 double MPStatHandler::getFemNumber       (unsigned int i){return _pop->size(FEM, ADULTS, i);}
 double MPStatHandler::getMalNumber       (unsigned int i){return _pop->size(MAL, ADULTS, i);}
 

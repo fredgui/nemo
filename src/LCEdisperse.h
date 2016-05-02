@@ -1,10 +1,10 @@
-/** $Id: LCEdisperse.h,v 1.6 2012-05-25 08:05:42 fred Exp $
+/** $Id: LCEdisperse.h,v 1.10 2015-07-13 08:20:26 fred Exp $
  *
  *  @file LCEdisperse.h
  *  Nemo2
  *
- *  Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *  Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -48,6 +48,9 @@ class LCE_Disperse_base: public virtual LifeCycleEvent
   /**The sex-specific dispersal matrices, [0] for males, [1] for females, might be used as connectivity matrix as well*/
   TMatrix* _DispMatrix[2]; 
   
+  vector< vector<double> > _reducedDispMat[2];
+  vector< vector<double> > _reducedDispMatProba[2];
+  
   string _prefix;
   
   friend class LCE_Disperse_ConstDisp;
@@ -74,15 +77,16 @@ public:
   bool checkBackwardDispersalMatrix   (TMatrix* mat);
   void allocateDispMatrix  (sex_t sex, unsigned int dim);
   bool setDispMatrix();
+  bool setReducedDispMatrix();
   bool updateDispMatrix();
   bool setIsland_MigrantPool_Matrix();
   bool setIsland_PropagulePool_Matrix();
   bool setSteppingStone1DMatrix();
   bool setLatticeMatrix();
-  bool setBasicLatticeMatrix(unsigned int side, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
-  bool setLatticeTorrusMatrix(unsigned int side, double disp_mal, double disp_fem);
+  bool setBasicLatticeMatrix(int side, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
+  bool setLatticeTorrusMatrix(int side, double disp_mal, double disp_fem, TMatrix* grid);
   bool setLatticeAbsorbingMatrix( );
-  bool setLatticeReflectingMatrix(unsigned int side);
+  bool setLatticeReflectingMatrix(int side, TMatrix* grid);
   ///@}  
   unsigned int getMigrationPatchForward  (sex_t SEX, unsigned int LocalPatch);
   unsigned int getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch);
