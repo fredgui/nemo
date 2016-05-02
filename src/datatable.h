@@ -1,10 +1,10 @@
-/**  $Id: datatable.h,v 1.7 2012-02-17 15:02:41 fred Exp $ 
+/**  $Id: datatable.h,v 1.9 2015-07-13 08:52:59 fred Exp $ 
  *
  *  @file datatable.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -249,7 +249,7 @@ public:
     _table[ _cumulGroupSizes[group] + _cumulClassSizes[group][Class] + elmnt ] *= val;
   }
   /**Subdivide 'elmnt' of the class 'Class' in the group 'group' by 'val'.*/
-  inline void subdivide (unsigned int group, unsigned int Class, unsigned int elmnt, T val) {
+  inline void divide (unsigned int group, unsigned int Class, unsigned int elmnt, T val) {
     _table[ _cumulGroupSizes[group] + _cumulClassSizes[group][Class] + elmnt ] /= val;
   }
   /**Sets all elements of the table to value 'val'.*/

@@ -1,10 +1,10 @@
-/** $Id: output.h,v 1.6 2014-02-07 16:59:05 fred Exp $
+/** $Id: output.h,v 1.8 2015-07-13 08:52:58 fred Exp $
 *
 *  @file output.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -40,7 +40,7 @@ extern bool SILENT_RUN;
 
 extern void message (const char* message, ...);
 extern void warning (const char* message, ...);
-extern void error   (const char* message, ...);
+extern int  error   (const char* message, ...);
 extern void fatal   (const char* message, ...);
 
 #endif

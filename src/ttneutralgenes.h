@@ -1,10 +1,10 @@
-/**  $Id: ttneutralgenes.h,v 1.13 2014-05-12 09:36:42 fred Exp $
+/**  $Id: ttneutralgenes.h,v 1.19 2016-05-02 12:06:15 fred Exp $
 *
 *  @file ttneutralgenes.h
 *  Nemo2
 *
 *   Copyright (C) 2006-2012 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -60,7 +60,7 @@ private:
   double _mut_rate;
   double _recomb_rate;
   unsigned int _mut_model;
-  unsigned int _mean_mut_num;
+  unsigned int _2L; //genome size (ploidy*num_locus)
   unsigned short _init_model;
   void (TTNeutralGenes::* _mutate_func_ptr) (void);
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, unsigned char**);
@@ -79,7 +79,7 @@ public:
   TTNeutralGenes(const TTNeutralGenes& T) 
     : _myProto(T._myProto),
     _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
-    _recomb_rate(T._recomb_rate),_mut_model(T._mut_model), _mean_mut_num(T._mean_mut_num),
+    _recomb_rate(T._recomb_rate),_mut_model(T._mut_model), _2L(T._2L),
     _init_model(T._init_model),_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), 
     _sequence(0), _type(NTRL) { }
   
@@ -95,7 +95,7 @@ public:
   void            set_locus_num        (int value)             {_locus_num = value;}
   void            set_allele_num       (int value)             {_allele_num = value;}
   void            set_mut_rate         (double value)          {_mut_rate = value;}
-  void            set_mean_mut_num     (unsigned int val)      {_mean_mut_num = val;}
+  void            set_2L               (unsigned int val)      {_2L = val;}
   void            set_recomb_rate      (double value)          {_recomb_rate = value;}
   void            set_mut_model        (int value)             {_mut_model = value;}
   void            set_init_model       (unsigned short val)    {_init_model = val;}
@@ -113,7 +113,7 @@ public:
   void            mutate_SSM           ( );
   void            mutate_KAM           ( );
   void            mutate_2all          ( );
-  void			      mutate_NULL          ( ) { }
+  void            mutate_NULL          ( ) { }
   ///@}
   ///@name Implementations
   ///@{
@@ -125,8 +125,10 @@ public:
   virtual void    reset                ( );
   virtual void*   set_trait            (void* value)           {return NULL;}
   inline virtual void**  get_sequence  ( )  const              {return (void**)_sequence;}
-  inline virtual void*   get_allele    (int loc, int all)  const  
-    {return ( !(loc<(int)_locus_num) || !(all<(int)_ploidy) ? 0 : (void*)&_sequence[all][loc]);}
+  virtual double  get_allele_value     (int loc, int all)  
+    {return ( !(loc<(int)_locus_num) || !(all<(int)_ploidy) ? 0 : (double)_sequence[all][loc]);}
+  virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
+    {assert(locus < _locus_num && allele < 2); _sequence[allele][locus] = (unsigned char)value;}
   virtual void    set_sequence         (void** seq);
   inline virtual trait_t get_type      ( )  const              {return _type;}
   virtual void    set_value            ( )                     { }
@@ -214,6 +216,12 @@ public:
   virtual bool retrieve_data ( BinaryStorageBuffer* reader );
 };
 
+// ----------------------------------------------------------------------------------------
+
+//                     N E U T R A L   T R A I T   F I L E   H A N D L E R
+
+// ----------------------------------------------------------------------------------------
+
 /**A file handler to save the neutral markers genotypes in the FSTAT format (extended). 
    By default, the file extension is ".dat" for the genotype file. It is changed to ".fsti"
    for the per-locus/per-patch Weir& Hill Fst's and ".freq" for the per-locus/per-patch allele
@@ -222,6 +230,8 @@ public:
 */
 class TTNeutralGenesFH: public TraitFileHandler<TProtoNeutralGenes> {
   
+  string _output_option;
+
   void (TTNeutralGenesFH::* write_fct) ();
   
 public:
@@ -243,16 +253,23 @@ public:
   void write_freq();
   void write_varcompWC();
   
+  void setOutputOption(string opt);
   void set_write_fct( void (TTNeutralGenesFH::* fct_ptr) () ) {write_fct = fct_ptr;}
   
 };
+
+// ----------------------------------------------------------------------------------------
+
+//                     N E U T R A L   T R A I T   S T A T   H A N D L E R
+
+// ----------------------------------------------------------------------------------------
 
 /**The stat handler for neutral markers. */
 class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGenesSH> {
   
   DataTable< unsigned int > _alleleCountTable;
   DataTable< double > _alleleFreqTable;
-  DataTable< unsigned int > _heteroTable;
+  DataTable< double > _heteroTable;
   TMatrix _globalAlleleFreq;
   unsigned int _table_set_gen, _table_set_age, _table_set_repl;
   
@@ -264,11 +281,18 @@ class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGen
   double _sib_prop[4];
   double _sib_coa[4];
   
-  //fstat:
+  /**F-statistics*/
   double _ho, _hs, _ht, _hsnei, _htnei, _nb_all_local, _nb_all_global,
     _fst, _fis, _fit, _fix_loc_local, _fix_loc_global;
-  double _fst_WH, _fst_WC, _fis_WC, _fit_WC;
+  /**Weir & Hill (2002) F-stat estimates.*/
+  double _fst_WH;
+  /**Weir & Cockerham (1984) F-stat estimates.*/
+  double _fst_WC, _fis_WC, _fit_WC;
+  /**Per-locus F-stats (Weir&Cockerham).*/
+  double *_fst_WC_loc, *_fis_WC_loc, *_fit_WC_loc;
+
   double _fst_W1, _fst_W2;
+  /**Pairwise Fst matrix.*/
   TMatrix *_fst_matrix;
   
   //Nei's genetic distance:
@@ -279,12 +303,17 @@ public:
   
 	TTNeutralGenesSH (TProtoNeutralGenes* TP) 
     : TraitStatHandler<TProtoNeutralGenes, TTNeutralGenesSH>(TP), _table_set_gen(0), _table_set_age(0),
-    _table_set_repl(0), _coa_matrix(0), _fst_matrix(0), _D(0) { }
+    _table_set_repl(0), _coa_matrix(0), _fst_WC_loc(0), _fis_WC_loc(0), _fit_WC_loc(0), _fst_matrix(0),
+	_D(0)
+	{ }
   
   virtual ~TTNeutralGenesSH ( ) 
   {
     if(_coa_matrix != NULL) delete _coa_matrix;
     if(_fst_matrix != NULL) delete _fst_matrix;
+    if(_fst_WC_loc) delete[]_fst_WC_loc;
+    if(_fis_WC_loc) delete[]_fis_WC_loc;
+    if(_fit_WC_loc) delete[]_fit_WC_loc;
     if(_D != NULL) delete _D;
   }
   
@@ -292,24 +321,48 @@ public:
   
   virtual bool setStatRecorders (std::string& token);
   
+  void    setFreqRecorders (age_t AGE);
+  void    setFreqRecordersPerPatch (age_t AGE);
   void    setFstatRecorders (age_t AGE);
+  void    setFstat2Recorders (age_t AGE);
   void    setFstatWCRecorders (age_t AGE);
   void    setCoaMatrixRecorders (age_t AGE, unsigned char dim);
   void    setFstMatrixRecorders (age_t AGE, unsigned char dim);
   void    setNeiGeneticDistanceRecorders (age_t AGE, bool pairwise);
+  void    setDxyRecorders (age_t AGE, bool patchwise);
   
+  ///@name Allele and genotype frequencies:
+  ///@{
+  void setAdultAlleleFreq     () {setAlleleTables(ADULTS);}
+  void setOffspringAlleleFreq () {setAlleleTables(OFFSPRG);}\
+  void setHeterozygosity      (age_t AGE);
+  void setAdultHeterozygosity     () {setHeterozygosity(ADULTS);}
+  void setOffspringHeterozygosity () {setHeterozygosity(OFFSPRG);}
+  
+  double getGlobalAlleleFreq (unsigned int loc, unsigned int all) {
+    return _globalAlleleFreq.get(loc, all);
+  }
+  
+  double getHeterozygosity (unsigned int loc) {
+    double het = 0;
+    for(unsigned int i = 0; i < _heteroTable.getNumGroups(); ++i )
+      het += _heteroTable.get(i, loc, 0);
+    return het/_heteroTable.getNumGroups(); //mean per patch heterozygosity
+  }
+  
+  ///@}
   ///@name F-stats:
   ///@{
   void   setAlleleTables          (age_t AGE);
   void   setHeteroTable           (age_t AGE);
-  void   allocateTables          (unsigned int loci, unsigned int all);
+  void   allocateTables           (unsigned int loci, unsigned int all);
   
   /**Accessor to the table of allele frequencies, per patch.*/
   DataTable<double>* getAlleleFreqTable () {return &_alleleFreqTable;}
   
   DataTable< unsigned int >* getAlleleCountTable () {return &_alleleCountTable;}
   
-  DataTable<unsigned int>*   getHeteroTable      () {return &_heteroTable;}
+  DataTable<double>*   getHeteroTable      () {return &_heteroTable;}
   
   /**Accessor to the table of allele frequencies in the whole population.*/
   TMatrix* getGlobalFreqs () {return &_globalAlleleFreq;}
@@ -359,8 +412,17 @@ public:
   double getFst                   ()               {return _fst;}
   double getFis                   ()               {return _fis;}
   double getFit                   ()               {return _fit;}
+  /**New version of Nei & Chesser.*/
+  void   setFstat2                 (age_t AGE);
+  void   setOffsprgFstat2          ()               {setFstat2(OFFSPRG);}
+  void   setAdultsFstat2           ()               {setFstat2(ADULTS);}
+  deque<double> setHo2                    (age_idx age_pos);
+  deque<double> setHs2                    (age_idx age_pos);
+  deque<double> setHt2                    (age_idx age_pos);
+  
   /**Computes the Weir & Cockerham (1984) Fstat values (Theta, F, and f).*/
   void   setFstatWeirCockerham    (age_t AGE);
+  void   setFstatWeirCockerham_MS   (age_t AGE);
   void   setOffspringFstatWeirCockerham()          {setFstatWeirCockerham(OFFSPRG);}
   void   setAdultsFstatWeirCockerham()             {setFstatWeirCockerham(ADULTS);}
   double getFstWC                 ()               {return _fst_WC;}
@@ -408,8 +470,8 @@ public:
     unsigned int scale = (unsigned int)pow( 10.0, (int)log10((float)_coa_matrix->getNbCols()) + 1 );
     return _coa_matrix->get(i/scale, i%scale);
   }
-  double getMeanTheta             ()               {return _mean_theta;}
-  double getMeanAlpha             ()               {return _mean_alpha;}
+  double getMeanTheta             ()           {return _mean_theta;}
+  double getMeanAlpha             ()           {return _mean_alpha;}
   /**Gives the mean within females coancestry coefficient.*/
   double getTheta_FF              ()		       {return Theta_FF;}
   /**Gives the mean within males coancestry coefficient.*/
@@ -433,6 +495,14 @@ public:
     return _D->get(i/scale,i%scale);
   }
   double  getMeanNeiGeneticDistance    ( ) {return _meanD;}
+  ///@}
+  
+  ///@name Sequence divergence: Dxy (Nei & Li 1979; Nei 1987)
+  ///@{
+  double getDxyOffspringPerPatch  (unsigned int patch1, unsigned patch2) {return getDxyPerPatch(OFFSx, patch1, patch2);}
+  double getDxyAdultPerPatch      (unsigned int patch1, unsigned patch2) {return getDxyPerPatch(ADLTx, patch1, patch2);}
+  double getDxyPerPatch           (age_idx age, unsigned int patch1, unsigned patch2);
+  double getDxy                   (unsigned int age_class);
   ///@}
 };
 

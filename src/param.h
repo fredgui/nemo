@@ -1,10 +1,10 @@
-/** $Id: param.h,v 1.8 2014-01-24 10:53:00 fred Exp $
+/** $Id: param.h,v 1.13 2016-03-10 14:56:14 fred Exp $
  *
  *  @file param.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -38,6 +38,7 @@
 #include <map>
 #include <deque>
 #include <list>
+#include <vector>
 #include "handler.h"
 #include "tmatrix.h"
 #include "types.h"
@@ -55,6 +56,8 @@ class Param
     string          _name;
     /**The argument string, set by the ParamsParser upon initialization.*/
     string          _arg;
+    /**The input argument string, kept untouched as a backup for logging.*/
+    string          _input_arg;
     /**The type of the argument, must one of DBL, INT, BOOL, STR or MAT (see types.h).*/
     param_t         _type;
     /**Flag set once the parameter has recieved the right argument.*/
@@ -73,11 +76,18 @@ class Param
     /**Pointer to an ParamUpdater object.*/
     ParamUpdaterBase* _myUpdater;
     
-    map<string, Param*>     _subParams;
+    /**External argument file.*/
+    vector< string > _externalFile;
+    bool   _hasExternalFile;
+    
     /**The temporal arguments.*/
     map< unsigned int, string > _temporalArgs;
     /**Flag telling if this parameter has temporal arguments.*/
     bool _isTemporal;
+    
+    /**Multiple arguments*/
+    vector< string > _multiArgs;
+    bool _hasMultipleArgs;
         
   public:
     /**Constructor.
@@ -123,19 +133,26 @@ class Param
     
     
     string          getName             ()                      {return _name;}
-    string          getArg              ()                      {return _arg;}
+    string          getArg              ()                      {return _input_arg;}
     param_t         getType             ()                      {return _type;}
     bool            isSet               ()                      {return _isSet;}
     bool            isBounded           ()                      {return _isBounded;}
     bool            isRequired          ()                      {return _isRequired;}
     bool            isTemporal          ()                      {return _isTemporal;}
+    bool            hasMultipleArgs     ()                      {return _hasMultipleArgs;}
+    bool            hasExternalFile     ()                      {return _hasExternalFile;}
     double          getBound            (unsigned int i)        {return _bounds[i];}
     SimComponent*   getOwner            ()                      {return _myOwner;}
     ParamUpdaterBase* getUpdater        ()                      {return _myUpdater;}
     
     deque< unsigned int >  getUpdatingDates ();  
+    
     deque< string > getTemporalArgs();
     
+    vector< string > getMultiArgs();
+    
+    vector< string > getExternalFiles() {return _externalFile;}
+
     /**Sets the _isSet flag to true and _arg to arg if the arg is of the right type and whithin the bounds.
      Called at simulation setup (i.e. generation 0). For parameter update during the simulation, check the
      Param::update member function.**/
@@ -159,10 +176,13 @@ class Param
      **/
     void            getMatrix           (TMatrix* mat);
     
+    void            getVariableMatrix   (vector< vector <double> >* mat);
+   
     /**Parses the matrix from the argument string.
      *@param mat a TMatrix ptr, mat dimensions and values will be reset to the values read in the init file.
      **/
     void            parse_matrix         (TMatrix* mat);
+    void            parse_variable_matrix         (vector< vector <double> >* mat);
     bool            parseArgument        (string& arg);
     bool           parseTemporalArgument (const string& arg);
     bool           parseAgeSpecArgument  (const string& arg);

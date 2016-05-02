@@ -1,0 +1,332 @@
+/** $Id: paramsparser.cc,v 1.5 2006/08/23 01:19:30 freg Exp $
+*
+*  @file paramsparser.cc
+*  Nemo2
+*
+*   Copyright (C) 2006 Frederic Guillaume
+*   guillaum@zoology.ubc.ca
+*
+*   This file is part of Nemo
+*
+*   Nemo is free software; you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License as published by
+*   the Free Software Foundation; either version 2 of the License, or
+*   (at your option) any later version.
+*
+*   Nemo is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program; if not, write to the Free Software
+*   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+*
+*  created on @date 09.05.2005
+* 
+*  @author fred
+*/
+
+#include <iostream>
+#include <sstream>
+#include <streambuf>
+#include "paramsparser.h"
+#include "output.h"
+
+using namespace std;
+
+//----------------------------------------------------------------------------------------
+// getParameters
+// ----------------------------------------------------------------------------------------
+map< string, string >& ParamsParser::getParameters(const char* stream_name)
+{
+#ifdef _DEBUG_
+  cout<<"ParamsParser::getParameters:"<<endl;
+#endif  
+  if(stream_name == NULL) {
+    if(_sname == NULL)
+      fatal("ParamsParser::getParameters::no stream attached to the parser!\n");
+    else if( !(read(_sname)) )
+      fatal("ParamsParser::getParameters::failed from file \"%f\"\n",_sname);
+  } else if( !(read(stream_name)) )
+    fatal("ParamsParser::getParameters::failed from file \"%f\"\n",stream_name);
+  
+  if(stream_name != NULL) _sname = stream_name;
+  
+  return _inputParams;
+}
+//----------------------------------------------------------------------------------------
+// getParsedParameters
+// ----------------------------------------------------------------------------------------
+map< string, vector< string > >& ParamsParser::getParsedParameters(const char* stream_name)
+{
+#ifdef _DEBUG_
+  cout<<"ParamsParser::getParsedParameters:"<<endl;
+#endif  
+  getParameters(stream_name);
+  
+  parse();
+  
+  return _parsedParams;
+}
+//----------------------------------------------------------------------------------------
+// parse
+// ----------------------------------------------------------------------------------------
+void ParamsParser::parse()
+{
+#ifdef _DEBUG_
+  cout<<"ParamsParser::parse:"<<endl;
+#endif  
+  _parsedParams.clear();
+  
+  istringstream IN;
+  vector< string > argvect;
+  string arg;
+  char c;
+  int counter;
+  map<string, string>::iterator param = _inputParams.begin();
+  
+  while(param != _inputParams.end()) {
+	
+	argvect.clear();
+    
+	if(!(param->first == "stats") && !(param->first == "stat") ) {
+	  
+	  IN.str(param->second);
+	  
+      if(param->second[0] == '{'){    // if matrix
+        
+        while(IN.good() && !IN.eof()){
+          
+          arg.clear();
+          
+          counter = 0;
+          
+//          if(!removeCommentAndSpace(IN, line, 0)) break;
+          
+          do{
+            
+            IN.get(c);
+            arg += c;
+            
+            if(c=='{') ++counter;
+            else if(c=='}') --counter;
+            
+          }while(IN && counter);
+          
+          argvect.push_back(arg);
+        }
+        
+      } else
+        while(IN>>arg) argvect.push_back(arg);
+
+	  IN.clear(ios::goodbit);
+	  
+	} else
+	  argvect.push_back(param->second);
+	
+	_parsedParams[param->first] = argvect;
+
+    message(" %s (", param->first.c_str());
+    unsigned int nb=argvect.size()   ;
+	   for(unsigned int i=0 ;i<nb; ++i){
+         message("%s ", argvect[i].c_str());
+       }
+       message("| %i args)\n", nb);
+       
+	param++;
+  }
+  
+}
+//----------------------------------------------------------------------------------------
+// StreamParser::read
+// ----------------------------------------------------------------------------------------
+bool StreamParser::read(const char* stream)
+{
+  int linecnt = 0, open_b, close_b;
+  char c = 0, eol = '\n', eof = '\0';
+  //put the char stream into a string
+  string input_stream(stream);
+  //add the terminating character to the string:
+  input_stream += eof;
+  //initiate the input stringstream:
+  istringstream IN(input_stream);
+  //output string stream to collect parameter arguments
+  ostringstream args;
+  //string to store parameter name
+  string key;
+  
+  reset_inputParams();
+
+  //--------------------------------------------------------------------------------
+  //first, we find the type of EOL character, better for portability...
+  do{
+    IN.get(c);
+    if(c == '\r')  eol = '\r';// -> mac (\r) and DOS (\r\n) files
+  }while(IN && c !='\n' && c != '\r' && c != eof);
+  
+  //rewind:
+  IN.seekg(ios::beg);
+  //--------------------------------------------------------------------------------
+  //read the file line by line, take the first character of the line:
+  while((c = IN.get()) && c != eof) {
+    
+    linecnt++;
+    
+#ifdef _DEBUG_
+    cout<<linecnt<<": ";
+#endif
+    //check if line is a comment or an empty line :
+    if(isspace(c) || !isalpha(c)) {
+      IN.putback(c);
+      //eat the line and remove any \r\n like in DOS files...
+      do{
+        IN.get(c);
+        if(c == '\r' && IN.peek() == '\n') {IN.get(c);}
+      }while(IN && c !='\n' && c != '\r' && c != eof);
+	  
+    } else {
+      //this is a parameter line:
+      IN.putback(c);
+      //get the param:
+      IN>>key;
+      
+#ifdef _DEBUG_
+      cout<<key<<"(";
+#endif
+      if(IN.rdstate() != 0)
+        message("\ninput: line %i corrupted, skipping line(1)\n",linecnt);
+	  
+      //read the arguments:
+      args.str("");
+	  
+      while((c = IN.get()) && c != eol && c != eof) {
+		
+        if(c == '#') {//comment in a line
+          IN.putback(c);
+          linecnt--;
+          break;
+        }
+		
+        if(c == '\\') {//line continuation,
+		  
+line_continuation:
+          //eat the line until eol and go on
+          do{
+            IN.get(c);
+            if(c == '\r' && IN.peek() == '\n') IN.get(c);
+          }while(IN && c !='\n' && c != '\r' && c != eof);
+		  
+          linecnt++;
+		  
+          continue;//go back to the beginning of the loop
+			
+        } else if(isalnum(c) || c == '%') {
+		  
+		  args << c;
+		  
+		  while( (c = IN.get()) && c != eol && c != '#' && c != '\\' && c != eof)	args << c; //read by character
+		  
+		  if(c == '\\') goto line_continuation;
+		   
+          if(c == '#') {
+            //eat the line until eol and go on
+            do{
+              IN.get(c);
+              if(c == '\r' && IN.peek() == '\n') IN.get(c);
+            }while(IN && c !='\n' && c != '\r' && c != eof);
+            
+            IN.putback(c); //put back eol
+            
+            linecnt++;
+            
+            continue;//go back to the beginning of the loop
+          }
+		  
+          if(c == eol) break;
+		  
+          //matrix arguments:
+		} else if(c == '{') {
+		  open_b = 1;
+		  close_b = 0;
+		  
+          args <<"{";
+          
+		  //as long as we don't find the closing bracket, we read:
+		  while( open_b > close_b && IN && c != eof) {
+			
+			IN.get(c);
+			
+			if(c == '{') {
+              //we are in a row:
+			  open_b++;
+			  
+			  args <<"{";
+			  
+			  while( (c = IN.get()) && c != '}' && c != '#'  && c != eof && c != '\\')	args << c;
+			  
+			  if(c == '}') {
+                //row's closing bracket
+				close_b++;
+				args << "}";
+			 
+              } else if (c == '\\') {
+                //eat the line until eol and go on
+                do{
+                  IN.get(c);
+                  if(c == '\r' && IN.peek() == '\n') IN.get(c);
+                }while(IN && c !='\n' && c != '\r' && c != eof);
+                
+                linecnt++;
+                
+                continue;//go back to the beginning of the loop
+               
+              } else if ( c == '#' ) {
+                //eat the line until eol and go on
+                do{
+                  IN.get(c);
+                  if(c == '\r' && IN.peek() == '\n') IN.get(c);
+                }while(IN && c !='\n' && c != '\r' && c != eof);
+                
+                IN.putback(c); //put back eol
+                
+                linecnt++;
+                
+                continue;//go back to the beginning of the loop
+                  
+			  } else break; //we reached eof, break the while
+			  
+			} else if(c == '}') {
+              //matrix closing bracket
+              close_b++;
+              args << "}";
+            }
+			
+		  }//end while read matrix
+		  
+		  if(open_b > close_b) {
+			error("missing \"}\" in input file!\n");
+			return false;
+		  }
+		  
+		} else if (c == eol)
+		  linecnt++;
+      }//end while read args
+#ifdef _DEBUG_
+      cout<<args.str()<<")\n";
+#endif
+      if(IN.rdstate() != 0 && IN.rdstate() != ios::eofbit)
+        message("\ninput: line %i corrupted, skipping line(2)\n",linecnt);
+	  
+      IN.clear(ios::goodbit);
+	  
+      //remove newline if eol = \r in DOS files:
+      if(eol == '\r' && IN.peek() == '\n')
+        IN.get(c);
+	  
+      add_inputParam(key, args.str());
+    }
+  }//__END__WHILE__
+  
+  return true;
+}

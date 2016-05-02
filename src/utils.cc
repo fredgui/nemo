@@ -1,10 +1,10 @@
-/** $Id: utils.cc,v 1.3 2014-05-05 09:04:18 fred Exp $
+/** $Id: utils.cc,v 1.5 2015-07-13 08:52:57 fred Exp $
  *
  *  @file utils.cc
  *  Nemo2
  *
  *   Copyright (C) 2013 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -87,8 +87,8 @@ double my_variance_with_fixed_mean_no_nan (double *data, unsigned int size, doub
 bool setSpatialMatrix (string param, string numColCondition, TMatrix *inMat, TMatrix *outMat,
                        unsigned int nVal, unsigned int patchNbr, bool doRandomize)
 {
-  unsigned int ncol = inMat->getNbCols(); //nbr of local optima = nbr of traits = nbr of col
-  unsigned int npat = inMat->getNbRows(); //nbr of diff. value / traits, may be <= patchNbr
+  unsigned int ncol = inMat->getNbCols(); //nbr of traits/loci = nbr of col
+  unsigned int npat = inMat->getNbRows(); //nbr of patches, may be <= patchNbr
   
   //we have two possible configurations:
   // 1. ncol == 1; same value for all 'traits' in a patch but varies among patches, with possible repetition of a pattern

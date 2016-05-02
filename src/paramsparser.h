@@ -1,10 +1,10 @@
-/** $Id: paramsparser.h,v 1.5 2011-06-23 12:56:00 fred Exp $
+/** $Id: paramsparser.h,v 1.7 2016-03-09 14:36:18 fred Exp $
 *
 *  @file paramsparser.h
 *  Nemo2
 * 
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -75,6 +75,7 @@ private:
   map< string, vector< string > > _parsedParams;
     
 };
+
 /**Read parameters from a text buffer. */
 class StreamParser: public ParamsParser {
   

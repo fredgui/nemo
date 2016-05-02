@@ -1,10 +1,10 @@
-/**  $Id: lifecycleevent.h,v 1.6 2013-02-01 10:11:32 fred Exp $
+/**  $Id: lifecycleevent.h,v 1.8 2015-07-13 08:52:59 fred Exp $
 *
 *  @file lifecycleevent.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -72,15 +72,23 @@
 class LifeCycleEvent :  public virtual SimComponent
 {
 protected:  
+  
   /**The param name to be read in the init file.*/
   std::string _event_name;
+  
+  
   /**The ptr to the current Metapop. */
   Metapop* _popPtr;
+  
+  
   /**The name of the linked trait.*/
   std::string _LCELinkedTraitType;
+  
+  
   /**The index in the individual's trait table of the linked trait. A value of -1 means the link is broken.*/
   int _LCELinkedTraitIndex;
   
+
 public: 
   /**Cstor. 
     @param name the name of the LCE as it must appear in the parameter input file
@@ -94,7 +102,10 @@ public:
     set_event_name(name);
   }
 
+ 
   virtual ~LifeCycleEvent ( ) { }
+
+  
   /**Sets the pointer to the current Metapop and the trait link if applicable.
    * DEV: Don't forget to explicitly call this function (\c LifeCycleEvent::init()) when you overload it!
    * @param popPtr the pointer to the current instance of \c Metapop
@@ -107,18 +118,23 @@ public:
     if(!setParameters()) fatal("bailing out\n");
   }
   
+  
+  
   virtual bool attach_trait (string trait)
   {
     _LCELinkedTraitType = trait;
     
     if(_LCELinkedTraitType.size() != 0) {
+      
       _LCELinkedTraitIndex = _popPtr->getTraitIndex(_LCELinkedTraitType.c_str());
+  
       if(_LCELinkedTraitIndex == -1) {
-        error("cannot attach trait \"%s\" to life cycle event \"%s\", trait has not been initiated.\n",
-              _LCELinkedTraitType.c_str(), _event_name.c_str());
-        return false;
+        return error("cannot attach trait \"%s\" to life cycle event \"%s\", trait has not been initiated.\n",
+              _LCELinkedTraitType.c_str(), _event_name.c_str()); 
       }
+    
     }
+    
     return true;
   }
   
@@ -158,19 +174,31 @@ public:
   virtual Metapop*   get_pop_ptr ( ) 
   { return _popPtr; }
   
+  
+  
+  
   ///@name LCE interface
   ///@{
+  
   /**Execute the event on the pop. */
   virtual void  execute () = 0;
+  
   /**Cloning interface. */
   virtual LifeCycleEvent*  clone () = 0;
+  
   /**Removes the returned age-class flag(s) from the current Metapop age-class flags.*/
   virtual age_t removeAgeClass () = 0;
+  
   /**Adds the returned age-class flag(s) to the current Metapop age-class flags.*/
   virtual age_t addAgeClass () = 0;
+  
   /**Specifies what age-classes are required by the LCE to execute.*/
   virtual age_t requiredAgeClass () = 0;
+  
   ///@}
+  
+  
+  
 };
 
 #endif //LIFECYCLEEVENT_H

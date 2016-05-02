@@ -1,10 +1,10 @@
-/**  $Id: LCEbreed.h,v 1.10 2014-03-04 10:28:19 fred Exp $
+/**  $Id: LCEbreed.h,v 1.15 2015-07-13 08:20:26 fred Exp $
 *
 *  @file LCEbreed.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -30,7 +30,6 @@
 #ifndef LCEBREED_H
 #define LCEBREED_H
 #include "lifecycleevent.h"
-#include "filehandler.h"
 #include "Uniform.h"
 
 
@@ -48,7 +47,7 @@ class LCE_Breed_base : public virtual LifeCycleEvent
   int _mating_system;
   unsigned int _mating_males;
   unsigned int _alpha_male;
-  double _mating_proportion, _mean_fecundity, _sd_fecundity;
+  double _mating_proportion, _sd_fecundity;
   bool _do_inherit;
   ///@}
   Individual* (LCE_Breed_base::* MatingFuncPtr)   (Patch*, Individual*, unsigned int);
@@ -57,11 +56,15 @@ class LCE_Breed_base : public virtual LifeCycleEvent
   bool   (LCE_Breed_base::* CheckMatingConditionFuncPtr) (Patch* thePatch);
   sex_t  (LCE_Breed_base::* GetOffsprgSex)        ();
   
+protected:
+  
+  TMatrix *_mean_fecundity;
+  
 public:
 
   LCE_Breed_base ();
   
-  virtual ~LCE_Breed_base ( ) { }
+  virtual ~LCE_Breed_base ( ) {if(_mean_fecundity) delete _mean_fecundity;}
   
   /**Calls the mating function according to the model chosen using the function pointer, used to get the father from the mother in a patch
     @param thePatch pointer to the focal patch where mating is taking place
@@ -76,7 +79,6 @@ public:
   ///@}
   ///@name Implementations
   ///@{
-  //  virtual void init(Metapop* popPtr);
   virtual bool setParameters();
   ///@}
   
@@ -89,7 +91,7 @@ public:
   ///@name Accessors
   ///@{
   double getMatingProportion ()                       {return _mating_proportion;}
-  double getMeanFecundity    ()                       {return _mean_fecundity;}
+  double getMeanFecundity    (unsigned int patch)     {return _mean_fecundity->get(0, patch);}
   int    getMatingSystem     ()                       {return _mating_system;}
   bool   doInheritance       ()                       {return _do_inherit;}
   double getPoissonFecundity (double mean)            {return RAND::Poisson(mean);}
@@ -97,7 +99,7 @@ public:
   double getGaussianFecundity(double mean)            {
     double fec; do{fec = mean + RAND::Gaussian(_sd_fecundity);}while(fec < 0);
     return fec;}
-  double getFecundity        ()                       {return (this->* FecundityFuncPtr)(_mean_fecundity);}
+  double getFecundity        (unsigned int patch)     {return (this->* FecundityFuncPtr)(_mean_fecundity->get(0, patch));}
   double getFecundity        (double mean)            {return (this->* FecundityFuncPtr)(mean);}
   sex_t  getOffsprgSex       ()                       {return (this->* GetOffsprgSex) ();}
   sex_t  getOffsprgSexRandom ()                       {return (sex_t)RAND::RandBool();}
@@ -221,7 +223,7 @@ public:
   Individual* fullPolyginy (Patch* thePatch, Individual* mother, unsigned int motherIndex)
   { return thePatch->get(MAL, ADLTx, _alpha_male); }
   
-  /**Returns a pointer to one of the first _mating_males first males of the patch.
+  /**Returns a pointer to one of the first _mating_males males of the patch.
     @param thePatch the focal patch.
     @param mother the mother to mate with (unused here).
     @param motherIndex index of the mother in the patch adult female container (unused here)
@@ -325,6 +327,8 @@ public:
   {
     return thePatch->get(FEM, ADLTx, RAND::Uniform(thePatch->size(FEM, ADLTx)) );
   }
+  ///@}
+    
 };
 
 // Class LCE_Breed
@@ -350,7 +354,6 @@ public:
   
   ///@name Implementations
   ///@{
-//  virtual void init (Metapop* popPtr);
   virtual bool setParameters ();
   virtual void  execute (); 
   
@@ -364,80 +367,4 @@ public:
   ///@}
 };
 
-
-class TTWolbachiaFH;
-
-
-/**Breeding LCE when individuals carry the Wolbachia endosymbiotic parasite. 
- * See the user manual for an explanation of the parameters defined here.
- */
-class LCE_Breed_Wolbachia : public virtual LCE_Breed_base  {
-  
-  double _incomp_cost;
-  double _fec_cost;
-  double _infected_fec;
-  unsigned int _inoculum_size;
-  unsigned int _inoculum_time;
-  unsigned int _model;
-  
-  void (LCE_Breed_Wolbachia::* _breed_func_ptr) ();
-  
-  TTWolbachiaFH* _writer;
-  
-  void inoculate_wolbachia();
-  double hasInfectedFemale ();
-  
-public:
-	
-	LCE_Breed_Wolbachia ( );
-  
-  virtual ~LCE_Breed_Wolbachia ( );
-  
-  void wolbachia_model_1 ();
-  void wolbachia_model_2 ();
-  
-  virtual bool setParameters ();
-  virtual void  execute ();
-  
-  virtual LifeCycleEvent* clone ( ) 
-  { return new LCE_Breed_Wolbachia(); }
-  
-  
-  virtual void loadFileServices ( FileServices* loader );
-  virtual void loadStatServices ( StatServices* loader ) {}
-  virtual age_t removeAgeClass ( ) {return 0;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
-  virtual age_t requiredAgeClass () {return ADULTS;}
-};
-
-/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
-
-//                               ****** TTWolbachiaFH ******
-
-/*_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\*/
-/**FileHandler of the Wolbachia trait.
- Records the last generation of each replicate; i.e. the generation at which infection is 
- either lost, fixed, or incomplete due to generation time limit.
- */
-class TTWolbachiaFH: public EventFileHandler<LCE_Breed_Wolbachia> {
-  
-  map< unsigned int, unsigned int > _times;
-  vector< double > _rate;
-  
-public:
-	
-  TTWolbachiaFH ( LCE_Breed_Wolbachia* TP )
-  : EventFileHandler<LCE_Breed_Wolbachia> (TP, ".wolb")
-  { }
-  
-  //TTWolbachiaFH ( ) { }
-  virtual ~TTWolbachiaFH ( ) { }
-  
-  void record (unsigned int repl, unsigned int gen, double infection);
-  
-  virtual void FHwrite  ();
-  
-  virtual void FHread (string& filename) {}
-  
-};
 #endif //LCEBREED_H

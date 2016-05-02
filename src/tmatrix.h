@@ -1,10 +1,10 @@
-/** $Id: tmatrix.h,v 1.7 2013-12-04 11:29:47 fred Exp $
+/** $Id: tmatrix.h,v 1.11 2016-02-03 14:13:05 fred Exp $
  *
  *  @file tmatrix.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -38,6 +38,9 @@
 #endif
 
 #include <string.h>
+#include <sstream>
+#include <string>
+#include <assert.h>
 #include "output.h"
 
 using namespace std;
@@ -56,13 +59,9 @@ public:
   /**copy constructor.**/
   TMatrix  (const TMatrix& mat)
   {
-    _rows = mat._rows;
-    _cols = mat._cols;
-    _length = _rows*_cols;
-    _val = new double [_length];
-    memcpy(_val,mat._val,_length*sizeof(double));
+    copy(mat);
   } 
-  /**@brief Creates an array of doubles of size = rows*cols**/
+  /**Creates an array of doubles of size = rows*cols**/
   TMatrix ( unsigned int rows, unsigned int cols )
   {
     _length = rows*cols;
@@ -72,6 +71,15 @@ public:
   
   ~TMatrix () {if(_val != NULL) delete [] _val;}
   
+  /**Copy a matrix.*/
+  void copy (const TMatrix& mat)
+  {
+    _rows = mat._rows;
+    _cols = mat._cols;
+    _length = _rows*_cols;
+    _val = new double [_length];
+    memcpy(_val,mat._val,_length*sizeof(double));
+  }
   /**Sets element at row i and column j to value val**/
   void set (unsigned int i, unsigned int j, double val) {
     if( i*j < _length)
@@ -202,7 +210,7 @@ public:
     else
       error("TMatrix::set overflow!\n"); 
   }
-  
+  /**Transpose the matrix, swaps columns for rows*/
   void transpose ()
   {
     TMatrix tmp(_cols, _rows);
@@ -213,6 +221,26 @@ public:
     
     reset(_cols, _rows, tmp.get());
   }
+  /**Sum all elements in a column.*/
+  double colSum (unsigned int col)
+  {
+    assert(col < _cols); //has to be [0, _cols-1]
+    double sum = 0;
+    for (unsigned int i = 0; i < _rows; ++i) {
+      sum += _val[i*_cols + col];
+    }
+    return sum;
+  }
+  /**Sum all elements in a row.*/
+  double rowSum (unsigned int row)
+  {
+    assert(row < _rows); // has to be [0, _rows-1]
+    double sum = 0;
+    for (unsigned int i = 0; i < _cols; ++i) {
+      sum += _val[row*_cols + i];
+    }
+    return sum;
+  }
   
   void show_up()
   {
@@ -222,6 +250,23 @@ public:
         message("%.3f ",_val[i*_cols + j]);
       message("\n");
     }
+  }
+  /**Writes the matrix into a string in Nemo's matrix input format.*/
+  string to_string ()
+  {
+    ostringstream OUT;
+    
+    OUT << "{";
+    for(unsigned int i = 0; i < _rows; i++) {
+      OUT<<"{";
+      for(unsigned int j = 0; j < _cols-1; j++) {
+        OUT<<_val[i*_cols + j]<<",";
+      }
+      OUT<<_val[i*_cols + _cols-1]<<"}";
+    }
+    OUT << "}";
+    
+    return OUT.str();
   }
   
 #ifdef HAS_GSL

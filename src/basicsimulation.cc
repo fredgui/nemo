@@ -1,10 +1,10 @@
-/** $Id: basicsimulation.cc,v 1.13 2014-03-21 12:25:49 fred Exp $
+/** $Id: basicsimulation.cc,v 1.18 2016-05-02 12:06:53 fred Exp $
 *
 *  @file basicsimulation.cc
 *  Nemo2
 *
-*  Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*  Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -208,20 +208,23 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
   vector<string> currCombinArg;
   vector<unsigned int> currCombinPos;
   string NAME;
+  string ARG;
   bool SEQUENCE = 0;
     
-  //find sequencial and combinatorial parameters:
+  //find sequential and combinatorial parameters:
   for(Pit = initParams.begin(); Pit != initParams.end(); ++Pit) {
-	if(Pit->second.size() > 1) {
+
+    if(Pit->second.size() > 1) {
       //fetch the number of the current sequence parameter:
       sequence.push_back(Pit->second.size());
       num_seq_arg++;
       //increase the total number of simulations records:
       RecNb *= Pit->second.size();
-    } else if(Pit->second[0].find_first_of('[') != string::npos) {
-      //process sequential arg
-    }
 
+    } else if(Pit->second[0].find_first_of('[') != string::npos) {
+      //@TODO process true sequential arg
+    }
+    
   }
   
   if(RecNb > 1)
@@ -258,17 +261,26 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           //we store the argument position in its sequence and the actual argument string to build the filename:
           currSeqPos.push_back( seq_pos );
           currSeqArg.push_back(Pit->second[ seq_pos ]);
+          
           //assign the right argument to the parameter:
-          params[Pit->first] = Pit->second[ seq_pos ];
+          //params[Pit->first] = Pit->second[ seq_pos ];
+          
+          ARG =  Pit->second[ seq_pos ];
+          //we can expand a string argument of a sequential parameter as well
+          if(ARG.find_first_of('%') != string::npos)
+            paramsToExpand[Pit->first] = ARG;
+          else 
+            params[Pit->first] = ARG;
           
         } else if (ArgNb == 1) {
           //the current param isn't a sequence param but gets an argument
           //we might have to do some name expansion:
-          string arg =  Pit->second[0];
-          if(arg.find_first_of('%') != string::npos)
-            paramsToExpand[Pit->first] = arg;
+          ARG =  Pit->second[0];
+          
+          if(ARG.find_first_of('%') != string::npos)
+            paramsToExpand[Pit->first] = ARG;
           else 
-            params[Pit->first] = arg;
+            params[Pit->first] = ARG;
           
         } else
           //current param has no argument (bool type param) we give it value 1 (true)
@@ -290,15 +302,24 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
         
       } else if (Pit->first.compare("postexec_args") == 0){
         
-        params["postexec_args"].assign("");
-        //build a string with all the stats arguments
+        ARG = "";
+
+        //build a string with all the postexec arguments
         for(unsigned int k = 0; k < Pit->second.size(); ++k)
-          params["postexec_args"] += Pit->second[k] + " ";
+          ARG += Pit->second[k] + " ";
+          
+        params["postexec_args"] = ARG;
+        
+#ifdef NEMOSUB
+        if(ARG.find_first_of('%') != string::npos)
+          paramsToExpand["postexec_args"] = ARG;
+#endif
         
       }
     }
     
-    if(SEQUENCE) {
+    if(SEQUENCE) { //perform expansion of param arguments containing the '%' marker
+      
       params["filename"] = setFilename(NAME, i+1, currSeqArg, currSeqPos, true);
       
       for(param_iter = paramsToExpand.begin(); param_iter != paramsToExpand.end(); param_iter++)

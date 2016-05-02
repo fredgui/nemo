@@ -1,10 +1,10 @@
-/**  $Id: simulation.cc,v 1.12 2014-04-08 14:30:48 fred Exp $
+/**  $Id: simulation.cc,v 1.19 2016-03-09 14:31:45 fred Exp $
  *
  *  @file simulation.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -95,7 +95,7 @@ bool SimRunner::init()
       _doRun = false;
       _mode = 3;
       SILENT_RUN = false;
-    } else if(_modeArg == "create_init"){
+    } else if(_modeArg == "create_init"){ //the logWriter creates an ini file, see FileServices::log_simparams() 
       _FileServices.setMode(4);
       _doRun = false;
       _mode = 4;
@@ -272,7 +272,7 @@ bool SimRunner::init_components (map< string,string >& simparams)
     LCE_ParamUpdaterNotifier* updater = new LCE_ParamUpdaterNotifier();
     updater->setManager( &_ParamUpdaterManager );
     updater->init(_thePop);
-    _LifeCycle[ -1 ] = updater;
+    _LifeCycle[ -1 ] = updater; //this is never destroyed...
   }
   
   return true;
@@ -302,7 +302,7 @@ bool SimRunner::run ( int ARGC, char **ARGV )
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2014 Frederic Guillaume");
+    message("\n  Copyright (C) 2006-2016 Frederic Guillaume");
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
@@ -486,7 +486,7 @@ void SimRunner::Replicate_LOOP()
     _meanGenLength += _currentGeneration - 1;
     
     //call the file services to print the replicate stats in case of pop extinction 
-    if( !_thePop->isAlive() && _currentGeneration-1 < _generations ) {
+    if( !_thePop->isAlive() && _currentGeneration-1 <= _generations ) {
       _currentGeneration = _generations;
       _thePop->setCurrentGeneration(_generations);
       _FileServices.notify();
@@ -495,7 +495,7 @@ void SimRunner::Replicate_LOOP()
   }
   //--------------------------------- /REPLICATE LOOP -------------------------------------
   
-  if( !_thePop->isAlive() && _currentGeneration < _generations ) {
+  if( !_thePop->isAlive() && _currentGeneration <= _generations ) {
     _currentGeneration = _generations;
     _currentReplicate  = _replicates;
     _thePop->setCurrentGeneration(_generations);
@@ -566,7 +566,7 @@ void SimRunner::Cycle(char* startTime)
 	
     // -------------------------- PRINT STUFF ------------------------------
 #if !defined(LOW_VERBOSE) && !defined(USE_MPI)
-    if( !(_currentGeneration % 100) ){
+    if( !(_currentGeneration % 100) || _currentGeneration < 100){
       message("\r    replicate %i/%i [%s] %i/%i", _currentReplicate, _replicates
 			  ,startTime, _currentGeneration, _generations);
 	  fflush(stdout);

@@ -1,10 +1,10 @@
-/** $Id: paramsparser.cc,v 1.10 2014-03-21 12:44:29 fred Exp $
+/** $Id: paramsparser.cc,v 1.14 2016-05-02 12:05:17 fred Exp $
 *
 *  @file paramsparser.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -389,18 +389,11 @@ bool StreamParser::readArguments(istream & IN, int& l_count, string& args)
     else if(c == '#') {
       if(!removeComment(IN, l_count))
         return false; // reached end of line
+
     //argument in external file
-    } else if (c == '@') {  
+    } else if (c == '&') {
       
-//      if (IN.peek() != ':') {
-//        error("error reading input file on line %i: character \"@\" not followed by \":\" \
-//              or inclosed in parentheses\n",l_count);
-//      }
-      //      const char* cdir = getcwd(NULL, 0);
-//      string dir;
-//      if(!cdir) error("could not get cwd: %s\n",strerror(errno));
-//      else dir += cdir;
-      
+      //IN.putback(c);
       //read the file name
       string file;
       int extcnt = 1;
@@ -411,13 +404,22 @@ bool StreamParser::readArguments(istream & IN, int& l_count, string& args)
         }
         file += c;
       }
-      if(c==EOL) IN.putback(c);
+      if(c==EOL || isspace(c)) IN.putback(c);
+
       //open the external file and read the parameter argument from it
-      ifstream EXT(file.c_str());
-      if(!EXT) fatal("External parameter file '%s' could not be found!\n", file.c_str());
-      while(readArguments(EXT, extcnt, args));
-      EXT.close();
+      //put the argument in a dummy string, this is only as a check
+//      ifstream EXT(file.c_str());
+//      string dummy;
+
+//      if(!EXT) fatal("External parameter file '%s' could not be found!\n", file.c_str());
+
+//      while(readArguments(EXT, extcnt, dummy));
+
+//      EXT.close();
       
+      //put the file name back into the arg, will be processed later
+      args = "&" + file;
+
     } else
       args += c;
     

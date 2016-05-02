@@ -1,10 +1,10 @@
-/** $Id: stats_fstat.cc,v 1.10 2014-04-08 14:30:48 fred Exp $
+/** $Id: stats_fstat.cc,v 1.14 2016-02-03 14:12:18 fred Exp $
 *  
 *  @file stats_fstat.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -85,9 +85,13 @@ void TTNeutralGenesSH::setAlleleTables(age_t AGE)
   age_idx age_pos = (AGE == ADULTS ? ADLTx : OFFSx);
   Patch* crnt_patch;
   
+  //check if the population size has changed:
+  if(_alleleCountTable.getNumGroups() != patchNbr)
+    allocateTables(_SHLinkedTrait->get_locus_num(), _SHLinkedTrait->get_allele_num());
+  
   _alleleCountTable.init(0);
-//cout << "\nallele cnt table pop 0 loc 0:"<<_alleleCountTable.get(0,0,0)<<" "<<_alleleCountTable.get(0,0,1)<<endl;
-  //counting the copies of each allele present in the pop:
+
+  //counting the copies of each allele present in each patch:
   for(unsigned int k = 0; k < patchNbr; ++k) {
 
     crnt_patch = _pop->getPatch(k);
@@ -216,6 +220,35 @@ void TTNeutralGenesSH::setHeteroTable (age_t AGE)
 
 }
 // ----------------------------------------------------------------------------------------
+// setHeteroTable
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesSH::setHeterozygosity (age_t AGE)
+{
+  unsigned int patchNbr  = this->_pop->getPatchNbr();
+  unsigned int nb_locus  = this->_SHLinkedTrait->get_locus_num();
+  unsigned int nb_allele = this->_SHLinkedTrait->get_allele_num();
+  Patch* patch;
+  age_idx age_pos = (AGE == ADULTS ? ADLTx : OFFSx);
+
+  setHeteroTable(AGE);
+  
+  for (unsigned int i = 0, size; i < patchNbr; ++i) {
+    
+    patch = _pop->getPatch(i);
+    size = patch->size(age_pos);
+    
+    if(!size) continue;
+
+    for (unsigned int l = 0; l < nb_locus; ++l) {
+      for (unsigned int u = 0; u < nb_allele; ++u) {
+        _heteroTable.divide(i, l , u, size);
+      }
+    }
+  }
+  
+  
+}
+// ----------------------------------------------------------------------------------------
 // setFstat
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesSH::setFstat(age_t AGE)
@@ -234,14 +267,14 @@ void TTNeutralGenesSH::setFstat(age_t AGE)
 
   //harmonic mean of patch sizes:
   for (unsigned int i = 0; i < patchNbr; ++i){
-	
+    
     nbind = _pop->size(AGE, i);
-	if(nbind != 0){
+    if(nbind != 0){
       nbpatch++;
-	  harmonic += 1.0/nbind;
+      harmonic += 1.0/nbind;
     }
   }
-
+  
   harmonic = nbpatch / harmonic;
   
   _ho = setHo(age_pos);
@@ -333,8 +366,6 @@ double TTNeutralGenesSH::setHo (age_idx age_pos)
   double indloc = 0, hetero = 0;
   unsigned char** genes;
   Patch* current_patch;
-  
-  indloc = _pop->size(age_pos) * _SHLinkedTrait->get_locus_num();
   
   for (unsigned int i = 0; i < nbpatch; ++i) {
     
@@ -443,7 +474,191 @@ double TTNeutralGenesSH::setHt (age_idx age_pos)
   }
   
   return (ht/nbLoc);
-} 
+}
+
+// ----------------------------------------------------------------------------------------
+// setFstat2
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesSH::setFstat2(age_t AGE)
+{
+  double harmonic = 0, nbpatch = 0, nbind;
+  unsigned int patchNbr = _pop->getPatchNbr();
+  age_idx age_pos = (AGE == ADULTS ? ADLTx : OFFSx);
+  unsigned int nloc = _SHLinkedTrait->get_locus_num();
+  
+  //check if the population size has changed:
+  if(_alleleCountTable.getNumGroups() != patchNbr)
+    allocateTables(_SHLinkedTrait->get_locus_num(), _SHLinkedTrait->get_allele_num());
+  
+  setAlleleTables(AGE);
+  
+  setLociDivCounter(AGE);
+  
+  //harmonic mean of patch sizes:
+  for (unsigned int i = 0; i < patchNbr; ++i){
+    
+    nbind = _pop->size(AGE, i);
+    if(nbind != 0){
+      nbpatch++;
+      harmonic += 1.0/nbind;
+    }
+  }
+  
+  harmonic = nbpatch / harmonic;
+  
+  deque<double> ho = setHo2(age_pos);
+  deque<double> hs = setHs2(age_pos);
+  deque<double> ht = setHt2(age_pos);
+  
+  _fis = _fit = _fst = 0;
+  
+  double hsnei, htnei;
+  
+  for (unsigned int l = 0; l < nloc; ++l) {
+  
+  //Nei's corrections:
+  hsnei = (nbpatch != 0 ? harmonic/(harmonic-1.0)*(hs[l]-(ho[l]/(2.0*harmonic))) : nanf("NULL") );
+  htnei = (nbpatch != 0 ? ht[l] + (hsnei/(harmonic*nbpatch))
+            -(ho[l]/(2.0*harmonic*nbpatch)) : 0 );
+  _hsnei += hsnei;
+  _htnei += htnei;
+//    _hsnei += hs[l];
+//    _htnei += ht[l];
+    _ho += ho[l];
+//  _fis = ( _hsnei ? 1.0-(_ho/_hsnei) : nanf("NULL") );
+//  _fit = ( _htnei ? 1.0-(_ho/_htnei) : nanf("NULL") );
+    if(ht[l] == 0) nloc--; //would mean locus is fixed
+    _fst += ( ht[l] != 0 ? 1.0-(hsnei/htnei) : 0);
+
+//    if(ht[l] == 0) nloc--;
+//    
+//    _fst += (ht[l] != 0 ? 1 - (hs[l]/ht[l]) : 0);
+  }
+  _hsnei /= nloc;
+  _htnei /= nloc;
+  _ho /= nloc;
+  _fst /= nloc;
+}
+// ----------------------------------------------------------------------------------------
+// setHo2
+// ----------------------------------------------------------------------------------------
+deque<double> TTNeutralGenesSH::setHo2 (age_idx age_pos)
+{
+  unsigned int nloc = _SHLinkedTrait->get_locus_num(), nbpatch = _pop->getPatchNbr();
+  unsigned int msize, fsize, psize;
+  deque<double> hetero(nloc,0);
+  unsigned char** genes;
+  Patch* current_patch;
+    
+  for (unsigned int i = 0; i < nbpatch; ++i) {
+    
+    current_patch = _pop->getPatch(i);
+    
+    fsize = current_patch->size(FEM, age_pos);
+    
+    for(unsigned int j = 0; j < fsize; ++j) {
+      
+      genes = (unsigned char**)current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (genes[0][k] != genes[1][k]);
+    }
+        
+    msize = current_patch->size(MAL, age_pos);
+    
+    for(unsigned int j = 0; j < msize; ++j) {
+      
+      genes = (unsigned char**)current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (genes[0][k] != genes[1][k]);
+    }
+    
+  }
+
+  psize = _pop->size(age_pos);
+  
+  if(psize != 0) 
+    for (unsigned int k = 0; k < nloc; ++k)  
+      hetero[k] /= psize;
+  
+  return hetero;
+}
+
+// ----------------------------------------------------------------------------------------
+// setHs
+// ----------------------------------------------------------------------------------------
+deque<double> TTNeutralGenesSH::setHs2 (age_idx age_pos)
+{
+  unsigned int i, k, x, nb_patch = 0;
+  unsigned int nbLoc = _SHLinkedTrait->get_locus_num(), nbAll = _SHLinkedTrait->get_allele_num();
+  unsigned int patchNbr = _pop->getPatchNbr();
+  deque<double>genehet(nbLoc,1);
+  deque<double>hsloc(nbLoc,0);
+  double freq;
+  Patch* current_patch;
+  
+  for (i = 0; i < patchNbr; ++i) {
+    if(_pop->size(age_pos, i) != 0)
+      nb_patch++;
+  }
+  
+  //compute the expected heterozygosity for each patch and return average:
+  for (k = 0; k < nbLoc; ++k) {    
+    
+    for (i = 0; i < patchNbr; ++i) {
+      
+      current_patch = _pop->getPatch(i);
+      
+      genehet[k] = 1;
+      
+      if(current_patch->size(age_pos) != 0) {
+        
+        for (x = 0; x < nbAll; ++x) {
+          
+          freq = _alleleFreqTable.get(i, k, x);
+          
+          freq *= freq; //squared frequencies (expected _homozygosity)
+          
+          genehet[k] -= freq; //1 - sum of p2 = expected heterozygosity
+        }
+        
+      }//end_if size!=0
+      
+      hsloc[k] += genehet[k];
+      
+    }//end patch loop
+    
+    if(nb_patch !=0) hsloc[k] /= nb_patch;
+    
+  }//end loci loop
+  
+  return  hsloc;
+}
+// ----------------------------------------------------------------------------------------
+//  setHt
+// ----------------------------------------------------------------------------------------
+deque<double> TTNeutralGenesSH::setHt2 (age_idx age_pos)
+{
+  unsigned int nbLoc = _SHLinkedTrait->get_locus_num(), nbAll = _SHLinkedTrait->get_allele_num();
+  deque<double> genehet(nbLoc, 1);
+  double freq;
+  
+  //get global allele frequencies per locus
+  for (unsigned int l = 0; l < nbLoc; ++l) {
+  
+    for (unsigned int u = 0; u < nbAll; ++u) {
+      
+      freq = _globalAlleleFreq.get(l, u);
+      
+      freq *= freq; //squared frequencies
+      
+      genehet[l] -= freq;  //1 - sum of p2 = expected heterozygosity
+    }
+  }
+  
+  return genehet;
+}
+
+
 // ----------------------------------------------------------------------------------------
 // setFstMatrix
 // ----------------------------------------------------------------------------------------
@@ -586,7 +801,9 @@ void TTNeutralGenesSH::setFstatWeirCockerham(age_t AGE)
   
   double var;
   double s2, pbar, hbar;
-  double s2_denom = 1.0/((extantPs-1)*nbar), r = (double)(extantPs-1)/extantPs, hbar_factor=(2*nbar-1)/(4*nbar);
+  double s2_denom = 1.0/((extantPs-1)*nbar),
+		  r = (double)(extantPs-1)/extantPs,
+		  hbar_factor=(2*nbar-1)/(4*nbar);
   double a = 0, b = 0, c = 0, x;
   
   for (unsigned int l = 0; l < nb_locus; ++l) {
@@ -630,6 +847,209 @@ void TTNeutralGenesSH::setFstatWeirCockerham(age_t AGE)
   _fis_WC = b / (b + c);
   
   delete [] pop_sizes;   
+}
+// ----------------------------------------------------------------------------------------
+// setFstatWeirCockerham_MS
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesSH::setFstatWeirCockerham_MS(age_t AGE)
+{ /**Computes W&C F-stats using the Mean Squares approach, similar to the implementation in Hierfstat.
+     This code gives the exact same results as the other version.
+  */
+	unsigned int patchNbr = this->_pop->getPatchNbr();
+	unsigned int nb_locus = this->_SHLinkedTrait->get_locus_num();
+	unsigned int nb_allele = this->_SHLinkedTrait->get_allele_num();
+	//age_idx age_pos = (AGE == ADULTS ? ADLTx : OFFSx);
+
+	setAlleleTables(AGE);
+	setHeteroTable(AGE);
+
+	//init
+	double *pop_sizes = new double [patchNbr];
+	double tot_size;
+	double sum_weights = 0;
+	double nc;
+	unsigned int extantPs = 0;
+
+	tot_size = _pop->size(AGE);
+
+	for(unsigned int i = 0; i < patchNbr; i++) {
+		pop_sizes[i] = _pop->size(AGE, i);
+		if(pop_sizes[i]) {
+			extantPs++;
+			sum_weights += (pop_sizes[i] * pop_sizes[i] / tot_size);
+		}
+	}
+
+	nc = (tot_size - sum_weights)/(extantPs-1);
+
+//	unsigned int np = extantPs;
+	unsigned int npl = extantPs; //all loci typed in all patches
+
+	//p = _alleleFreqTable
+	//pb = _globalAlleleFreq
+
+	unsigned int *alploc = new unsigned int [nb_locus];
+
+	unsigned int **alploc_table = new unsigned int* [nb_locus];
+
+	for(unsigned int i = 0; i < nb_locus; ++i)
+		alploc_table[i] = new unsigned int[nb_allele];
+
+	unsigned int tot_num_allele = 0;
+
+	for(unsigned int l = 0; l < nb_locus; ++l){
+
+		alploc[l] = 0;
+
+		for(unsigned int cnt,  a = 0; a < nb_allele; ++a) {
+
+			cnt=0;
+
+			for(unsigned int i = 0; i < patchNbr; i++) {
+
+				 cnt += _alleleCountTable.get(i,l,a);
+
+			}
+			alploc_table[l][a] = (cnt != 0);
+			alploc[l] += (cnt != 0);
+		}
+
+		tot_num_allele += alploc[l];
+	}
+
+	//n, and nal are given by pop_sizes, same num ind typed at all loci in each patch
+	//nc is the same for each locus
+	//nt is given by tot_size, same tot num of ind typed for all loci
+
+	//SSG: het/2 for each allele
+	double *SSG = new double[tot_num_allele];
+	double *SSP = new double[tot_num_allele];
+	double *SSi = new double[tot_num_allele];
+
+	unsigned int all_cntr = 0;
+
+	double het, freq, var;
+
+	for(unsigned int l = 0; l < nb_locus; ++l) {
+
+		for(unsigned int a = 0; a < nb_allele & all_cntr < tot_num_allele; ++a) {
+
+			if(alploc_table[l][a] == 0) continue; //do not consider alleles not present in the pop
+
+			SSG[all_cntr] = 0;
+			SSi[all_cntr] = 0;
+			SSP[all_cntr] = 0;
+
+			for(unsigned int p = 0; p < patchNbr; ++p){
+
+				if(!_pop->size(AGE, p)) continue; //skip empty patches
+
+				het = _heteroTable.get(p, l, a);
+
+				freq = _alleleFreqTable.get(p, l, a);
+
+				var = freq - _globalAlleleFreq.get(l, a); //(p_liu - pbar_u)^2
+
+				var *= var;
+
+				SSG[all_cntr] += het;
+
+				SSi[all_cntr] += 2*pop_sizes[p]*freq*(1-freq) - het/2;
+
+				SSP[all_cntr] += 2*pop_sizes[p]*var;
+			}
+
+			all_cntr++;
+		}
+
+	}
+
+
+	assert(all_cntr == tot_num_allele);
+
+	double *MSG = new double[tot_num_allele];
+	double *MSP = new double[tot_num_allele];
+	double *MSI = new double[tot_num_allele];
+	double *sigw = new double[tot_num_allele];
+	double *siga = new double[tot_num_allele];
+	double *sigb = new double[tot_num_allele];
+
+//	double *FST_pal = new double[tot_num_allele];
+//	double *FIS_pal = new double[tot_num_allele];
+
+	double SIGA = 0, SIGB = 0, SIGW = 0;
+
+	for(unsigned int i = 0; i < tot_num_allele; ++i){
+
+		MSG[i] = SSG[i] / (2 * tot_size);
+		sigw[i] = MSG[i]; //wasted!
+
+		MSP[i] = SSP[i] / (npl-1);
+
+		MSI[i] = SSi[i]/ (tot_size - npl);
+
+		sigb[i] = 0.5*(MSI[i] - MSG[i]);
+
+		siga[i] = (MSP[i] - MSI[i])/(2*nc);
+
+//		FST_pal[i] = siga[i]/(siga[i]+sigb[i]+sigw[i]);
+//		FIS_pal[i] = sigb[i]/(sigb[i]+sigw[i]);
+
+		SIGA += siga[i];
+		SIGB += sigb[i];
+		SIGW += sigw[i];
+	}
+
+	//per locus stats:
+	if(_fst_WC_loc) delete [] _fst_WC_loc; _fst_WC_loc = new double [nb_locus];
+	if(_fis_WC_loc) delete [] _fis_WC_loc; _fis_WC_loc = new double [nb_locus];
+	if(_fit_WC_loc) delete [] _fit_WC_loc; _fit_WC_loc = new double [nb_locus];
+
+	double lsiga, lsigb, lsigw;
+
+//	cout<<"  computing sigma per locus\n";
+
+	for(unsigned int allcntr = 0, i = 0; i < nb_locus; ++i) {
+
+		lsiga = lsigb = lsigw = 0;
+
+		for(unsigned int l = 0; l < alploc[i]; ++l) {
+
+			lsiga += siga[allcntr];
+			lsigb += sigb[allcntr];
+			lsigw += sigw[allcntr];
+
+			allcntr++;
+
+		}
+
+		_fst_WC_loc[i] = lsiga /(lsiga + lsigb + lsigw);
+		_fis_WC_loc[i] = lsigb /(lsigb + lsigw);
+		_fit_WC_loc[i] = (lsiga +lsigb) /(lsiga + lsigb + lsigw);
+
+	}
+
+
+	// Total F-stats
+	_fst_WC = SIGA / (SIGA + SIGB + SIGW);
+	_fit_WC = (SIGA + SIGB) / (SIGA + SIGB + SIGW);
+	_fis_WC = SIGB / (SIGB + SIGW);
+
+	delete[]pop_sizes;
+	delete[]alploc;
+	for(unsigned int i = 0; i < nb_locus; ++i)
+		delete[]alploc_table[i];
+	delete[]alploc_table;
+	delete[]SSG;
+	delete[]SSi;
+	delete[]SSP;
+	delete[]MSG;
+	delete[]MSI;
+	delete[]MSP;
+	delete[]sigw;
+	delete[]siga;
+	delete[]sigb;
+
 }
 // ----------------------------------------------------------------------------------------
 // setFstMatrix
@@ -746,7 +1166,7 @@ void TTNeutralGenesSH::setNeiGeneticDistance(age_t AGE)
         sum += p1*p1;
       }
       
-      sum_square[i] += (sample_size[i] * sum -1) / (sample_size[i] -1); //unbiased estimate
+      sum_square[i] += (sample_size[i] * sum -1) / (sample_size[i] -1); //unbiased estimate, equ. 6 in Nei 1978 (Genetics)
     }
   }
   
@@ -783,4 +1203,124 @@ void TTNeutralGenesSH::setNeiGeneticDistance(age_t AGE)
   
   delete [] sum_square;
   delete [] sample_size;
+}
+// ----------------------------------------------------------------------------------------
+// getDxy
+// ----------------------------------------------------------------------------------------
+double TTNeutralGenesSH::getDxy(unsigned int age_class)
+{
+  double D = 0;
+  unsigned int p = 0;
+  
+  age_t AGE = (static_cast<age_idx>(age_class) == OFFSx ? OFFSPRG : ADULTS);
+  
+  for (unsigned int p1 = 0; p1 < _pop->getPatchNbr(); ++p1) {
+    
+    if( !_pop->size( AGE , p1) ) continue;
+      
+    for (unsigned int p2 = p1 + 1; p2 < _pop->getPatchNbr(); ++p2) {
+      
+      if( !_pop->size( AGE , p2) ) continue;
+
+      D += getDxyPerPatch(static_cast<age_idx>(age_class), p1, p2);
+    
+      p++;
+    }
+  }
+  
+  return (p != 0 ? D/p : nanf("NULL"));
+}
+// ----------------------------------------------------------------------------------------
+// getDxy
+// ----------------------------------------------------------------------------------------
+double TTNeutralGenesSH::getDxyPerPatch (age_idx age, unsigned int patch1, unsigned patch2)
+{
+  double D = 0;
+  Patch* patch_1 = _pop->getPatchPtr(patch1);
+  Patch* patch_2 = _pop->getPatchPtr(patch2);
+  unsigned int size_1 = patch_1->size(FEM, age);
+  unsigned int size_2 = patch_2->size(FEM, age);
+  unsigned int N = 0;//4*size_1 * size_2;// (2N)^2, tot num of haplotype comparisons
+  
+  
+  unsigned int num_loc = _SHLinkedTrait->get_locus_num();
+  
+  unsigned char **seq_1, **seq_2;
+  
+  //females:
+  for (unsigned int i = 0; i < size_1; ++i) {
+    
+    seq_1 = (unsigned char**)patch_1->get(FEM, age, i)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+    
+    for (unsigned int j = 0; j < size_2; ++j) {
+      
+      seq_2 = (unsigned char**)patch_2->get(FEM, age, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int l = 0; l < num_loc; ++l) {
+        D += (seq_1[0][l] != seq_2[0][l]);
+        D += (seq_1[1][l] != seq_2[1][l]);
+        D += (seq_1[0][l]!=seq_2[1][l]);
+        D += (seq_1[1][l]!=seq_2[0][l]);
+      } 
+      N += 4;
+    }
+    
+    for (unsigned int j = 0; j < patch_2->size(MAL, age); ++j) {
+      
+      seq_2 = (unsigned char**)patch_2->get(MAL, age, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int l = 0; l < num_loc; ++l) {
+        D += (seq_1[0][l]!=seq_2[0][l]);
+        D += (seq_1[1][l]!=seq_2[1][l]);
+        D += (seq_1[0][l]!=seq_2[1][l]);
+        D += (seq_1[1][l]!=seq_2[0][l]);
+      } 
+      N += 4;
+      
+    }
+  }
+  
+  //same for the males:
+  size_1 = patch_1->size(MAL, age);
+  size_2 = patch_2->size(MAL, age);
+  
+//  N += 4 * size_1 * size_2;
+  
+//  if( N == 0) return 0; //needless to go further
+  
+  for (unsigned int i = 0; i < size_1; ++i) {
+    
+    seq_1 = (unsigned char**)patch_1->get(MAL, age, i)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+    
+    for (unsigned int j = 0; j < size_2; ++j) {
+      
+      seq_2 = (unsigned char**)patch_2->get(MAL, age, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int l = 0; l < num_loc; ++l) {
+        D += seq_1[0][l]!=seq_2[0][l];
+        D += seq_1[1][l]!=seq_2[1][l];
+        D += seq_1[0][l]!=seq_2[1][l];
+        D += seq_1[1][l]!=seq_2[0][l];
+      } 
+      N += 4;
+    }
+    
+    for (unsigned int j = 0; j < patch_2->size(FEM, age); ++j) {
+      
+      seq_2 = (unsigned char**)patch_2->get(FEM, age, j)->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      
+      for (unsigned int l = 0; l < num_loc; ++l) {
+        D += seq_1[0][l]!=seq_2[0][l];
+        D += seq_1[1][l]!=seq_2[1][l];
+        D += seq_1[0][l]!=seq_2[1][l];
+        D += seq_1[1][l]!=seq_2[0][l];
+      } 
+      N += 4;
+      
+    }
+  }
+  
+  if( N == 0) return 0;
+
+  return D/N;
 }

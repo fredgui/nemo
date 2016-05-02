@@ -1,10 +1,10 @@
-/** $Id: param.cc,v 1.9 2014-04-08 14:30:48 fred Exp $
+/** $Id: param.cc,v 1.14 2016-03-10 14:56:14 fred Exp $
  *
  *  @file param.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -41,8 +41,9 @@
 // ----------------------------------------------------------------------------------------
 Param::Param (string& Name,param_t Type,bool mandatory,bool bounded,double low_bnd,double up_bnd,
               SimComponent* owner, ParamUpdaterBase* updater)
-: _name(Name),_arg(""),_type(Type),_isSet(0),_isBounded(bounded),_isRequired(mandatory),_setAtGeneration(0),
-_myOwner(owner), _myUpdater(updater),_isTemporal(0)
+: _name(Name),_arg(""),_type(Type),_isSet(0),_isBounded(bounded),_isRequired(mandatory),
+  _setAtGeneration(0),_myOwner(owner), _myUpdater(updater),_hasExternalFile(0),_isTemporal(0),
+  _hasMultipleArgs(0)
 
 {
   _bounds[0] = low_bnd;
@@ -54,7 +55,7 @@ _myOwner(owner), _myUpdater(updater),_isTemporal(0)
 Param::Param (const Param& P)
 : _name(P._name),_arg(P._arg),_type(P._type),_isSet(P._isSet),_isBounded(P._isBounded),
 _isRequired(P._isRequired),_setAtGeneration(P._setAtGeneration),_myOwner(P._myOwner),
-_myUpdater(0)
+_myUpdater(0),_hasExternalFile(P._hasExternalFile),_hasMultipleArgs(P._hasMultipleArgs)
 {
   _bounds[0] = P._bounds[0];
   _bounds[1] = P._bounds[1];
@@ -74,6 +75,8 @@ void Param::reset ()
   _arg = "";
   _isSet = 0;
   _setAtGeneration = 0;
+  _multiArgs.clear();
+  _externalFile.clear();
 }
 // ----------------------------------------------------------------------------------------
 // getUpdatingDate
@@ -102,16 +105,40 @@ deque< string > Param::getTemporalArgs()
   return args;
 }
 // ----------------------------------------------------------------------------------------
+// getTemporalArgs
+// ----------------------------------------------------------------------------------------
+vector< string > Param::getMultiArgs()
+{
+  if (!_hasMultipleArgs) {
+    _multiArgs.clear();
+    _multiArgs.push_back(_arg);
+  }
+  return _multiArgs;
+}
+// ----------------------------------------------------------------------------------------
 // set
 // ----------------------------------------------------------------------------------------
 bool Param::set (string arg, string& errmsg)
 {  
-  //cout << "Param::set ("<<arg<<")\n";
-  if( arg[0] == '(' ) 
+//  cout << "Param::set ("<<arg<<")\n";
+
+  _input_arg = arg; //backup the input parameter argument string
+
+  _externalFile.clear(); //ext. file names will be pushed here
+  //check if argument is in an external file, and read it from that file
+  if (arg[0] == '&') {
+      //read the argument from an external file, file name is stored within the call.
+      string expanded = checkArgumentForExpansion(arg);
+      arg = expanded;
+    }
+
+  if( arg[0] == '(' ) {
     if( !parseArgument( arg ) ) {
       errmsg = "could not parse the argument string";
       return false;
     }
+  }
+
   //integer or decimal: 
   if(_type == INT || _type == DBL) {
     //!!a matrix may also be specified!! in that case, we don't check values here
@@ -147,26 +174,30 @@ bool Param::set (string arg, string& errmsg)
   // else if(_type == P || _type == S): no conditions to check
   
   _isSet = (_type == BOOL && tstring::str2int(arg) == 0 ? false : true);
+
+  //now we set the value of the parameter to the value of the argument read in the file
   _arg = arg;
-  return true;	
+
+  return true;
 }
 // ----------------------------------------------------------------------------------------
 // parseArgument
 // ----------------------------------------------------------------------------------------
 bool Param::parseArgument (string& arg)
-{
+{/**Parse an argument string enclosed in '( )', might hold temporal or multiple values.*/
+
   arg = tstring::removeEnclosingChar(arg, '(', ')');
   
   vector< string > args = tstring::splitExcludeEnclosedDelimiters(arg);
   
   _temporalArgs.clear();
-  //  _ageSpecArgs.clear();
-  //  _subParams.clear();
+  _multiArgs.clear();
   
-  //  cout<< "Param::parseArgument:" << endl;
+//  cout<< "Param::parseArgument: " << endl;
+
   
   for(unsigned int i = 0; i < args.size(); ++i) {
-    //cout << args[i] << endl;
+//    cout << args[i] << endl;
     if(args[i][0] == '@') {
       if(args[i][1] == 'g') {if(!parseTemporalArgument(args[i])) return false;}
       else if(args[i][1] == 'a') {if(!parseAgeSpecArgument(args[i])) return false;}
@@ -174,10 +205,14 @@ bool Param::parseArgument (string& arg)
         error("parameter \"%s\" has unrecognized specifier in its argument string \"%s\".\n", _name.c_str(), args[i].c_str());
         return false;
       }
-    } else
-      parseSubParamArgument(args[i]);
+    } else { // (arg1, arg2, arg3, ...)
+      //values might still be in external files
+      _multiArgs.push_back( checkArgumentForExpansion(args[i]) );
+    }
   }
   
+  if(_multiArgs.size() != 0) _hasMultipleArgs = true;
+  else _hasMultipleArgs = false;
   
   if(_temporalArgs.size() != 0) {
     
@@ -251,8 +286,8 @@ string Param::checkArgumentForExpansion (string arg)
 {
   string expanded;
   
-  if (arg[0] == '@') { //it is assumed here that this does not belong to a temporal tag
-    expanded = getArgumentFromFile(tstring::removeFirstCharOf(arg, '@'));
+  if (arg[0] == '&') { //this is the char indicating an external argument file
+    expanded = getArgumentFromFile(arg);
   } else
     expanded = arg;
   
@@ -263,15 +298,19 @@ string Param::checkArgumentForExpansion (string arg)
 // ----------------------------------------------------------------------------------------
 string Param::getArgumentFromFile (string file)
 {
-  StreamParser Parser(file.c_str());
+  StreamParser Parser(tstring::removeFirstCharOf(file, '&').c_str());
   int dummyCnt;
   string arg;
   
-  ifstream EXT(file.c_str());
+  ifstream EXT(tstring::removeFirstCharOf(file, '&').c_str());
   if(!EXT) fatal("External parameter file '%s' could not be found!\n", file.c_str());
   while(Parser.readArguments(EXT, dummyCnt, arg));
   EXT.close();
   
+  //add the external file name to the list
+  _externalFile.push_back(file);
+  _hasExternalFile = true;
+
   return arg;
 }
 // ----------------------------------------------------------------------------------------
@@ -367,6 +406,69 @@ void Param::parse_matrix (TMatrix* mat)
 //    delete &(tmpMat[i]);
 //  }
   tmpMat.clear();
+}
+// ----------------------------------------------------------------------------------------
+// getVariableMatrix
+// ----------------------------------------------------------------------------------------
+void Param::getVariableMatrix (vector< vector< double > >* mat)
+{
+  if( isMatrix() && _isSet ){
+    
+    parse_variable_matrix(mat);
+    
+  } else
+    warning("param \"%s\" is not a (variable) matrix!\n",_name.c_str());
+}
+// ----------------------------------------------------------------------------------------
+// parse_variable_matrix
+// ----------------------------------------------------------------------------------------
+void Param::parse_variable_matrix (vector< vector< double > >* mat)
+{
+  //  std::vector< std::vector<double> > tmpMat;
+  std::istringstream IN;
+  
+  IN.str(_arg);
+  
+  double elmnt;
+  char c;
+  
+  //purge the input matrix:
+  mat->clear();
+  
+  int rows = -1, pos = -1;
+  //we count the number of rows
+  do {
+    pos = _arg.find("{", pos + 1);
+    //message("pos %i, arg %s\n",pos,_arg.c_str());
+    rows++;
+  }while(pos != (int)string::npos);
+  //decrement by 1, the first doesn't count for a row
+  rows--;
+  
+  for(int i = 0; i < rows; i++)
+    mat->push_back( vector<double>()  );
+  
+  //remove the first enclosing bracket
+  IN>>c;
+  //then read the rows
+  for(unsigned int i = 0; i < mat->size(); i++) {
+    
+    //read a row enclosed by {...}:
+    while(IN) {
+      
+      //first character:
+      IN>>c;
+      
+      if(c == '{' || c == ',' || c == ';') {
+        //read a row element:
+        IN>>elmnt;
+        (*mat)[i].push_back(elmnt);
+        
+      } else if(c == '}')
+        //go to next row
+        break;
+    }
+  }
 }
 // ----------------------------------------------------------------------------------------
 // update
@@ -502,7 +604,7 @@ Param* ParamSet::get_param (string Name)
     return param->second;
   else
     fatal("parameter \"%s\" is not a member of \"%s\".\n", Name.c_str(), _name.c_str());
-	//return NULL;
+  //return NULL;
   return NULL;
 }
 // ----------------------------------------------------------------------------------------
@@ -590,30 +692,47 @@ void ParamSet::print (ofstream& FILE)
     param = paramRec->second;
     
     if(param->isSet()){
-      //	  FILE.width(20);
-      //	  FILE.setf(ios::left,ios::adjustfield);
+      //    FILE.width(20);
+      //    FILE.setf(ios::left,ios::adjustfield);
       
       FILE<<param->getName()<<" ";
       
-      if (param->isTemporal()) {
-        
-        deque< unsigned int > gen = param->getUpdatingDates();
-        deque< string > args = param->getTemporalArgs();
-        
-        FILE<<"(";
-        
-        for (unsigned int i = 0, size = gen.size(); i < size; i++) {
-          
-          FILE<<"@g"<<gen[i]<<" "<<args[i];
-          
-          if (i < size-1) {
-            FILE << ", ";
-          } 
-          else FILE << ")";
-        }
-        
-      } 
-      else FILE<<param->getArg();
+//      if (param->isTemporal()) {
+//
+//        deque< unsigned int > gen = param->getUpdatingDates();
+//        deque< string > args = param->getTemporalArgs();
+//
+//        FILE<<"(";
+//
+//        for (unsigned int i = 0, size = gen.size(); i < size; i++) {
+//
+//          FILE<<"@g"<<gen[i]<<" "<<args[i];
+//
+//          if (i < size-1) {
+//            FILE << ", ";
+//          }
+//          else FILE << ")";
+//        }
+//
+//      } else if (param->hasExternalFile()) {
+//
+//    	vector<string> ext_files = param->getExternalFiles();
+//
+//    	if(ext_files.size() == 1) {
+//
+//          FILE<<ext_files[0];
+//
+//    	} else {
+//
+//          FILE<<"(";
+//          for (unsigned int i = 0; i < ext_files.size() -1; ++i) {
+//            FILE<<ext_files[i]<<", ";
+//          }
+//          FILE<<ext_files[ ext_files.size() -1 ]<<")";
+//    	}
+//
+//      } else
+          FILE<<param->getArg();
       
       FILE<<endl;
     }

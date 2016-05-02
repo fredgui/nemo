@@ -1,10 +1,10 @@
-/** $Id: indfactory.cc,v 1.10 2014-03-21 12:34:06 fred Exp $
+/** $Id: indfactory.cc,v 1.11 2015-07-13 08:52:59 fred Exp $
 *
 *  @file indfactory.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

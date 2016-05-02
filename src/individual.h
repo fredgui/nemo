@@ -1,10 +1,10 @@
-/**  $Id: individual.h,v 1.8 2012-02-17 15:02:41 fred Exp $
+/**  $Id: individual.h,v 1.9 2015-07-13 08:52:58 fred Exp $
 *
 *  @file individual.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

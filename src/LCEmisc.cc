@@ -1,10 +1,10 @@
-/** $Id: LCEmisc.cc,v 1.19 2014-04-08 14:30:48 fred Exp $
+/** $Id: LCEmisc.cc,v 1.21 2015-07-13 08:57:31 fred Exp $
  *
  *  @file LCEmisc.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -521,8 +521,8 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
   Individual *sire, *dam;
   
   if(!_doReplace && nsire * _nDam > patch->size(FEM,ADLTx)) {
-    warning("LCE_Cross:: total num of dam greater than available females in patch %i, reseting.\n",patch->getID());
     ndam = patch->size(FEM,ADLTx)/nsire;
+    warning("LCE_Cross:: total num of dam greater than available females in patch %i, reseting num_dam to %i.\n",patch->getID(), ndam);
   } else
     ndam = _nDam;
   
@@ -554,14 +554,14 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
     }
   }
 }
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
-//                             LCE_Resize/
+//                             LCE_Resize
 // ----------------------------------------------------------------------------------------
 // LCE_Resize::execute
 // ----------------------------------------------------------------------------------------
-LCE_Resize::LCE_Resize() : LifeCycleEvent("resize",""), _atGeneration(0),
-_do_flush(0), _do_fill(0), _do_regulate(0)
+LCE_Resize::LCE_Resize() : LifeCycleEvent("resize",""), _genITER(0), _atGeneration(0),
+_do_flush(0), _do_fill(0), _do_regulate(0), _setAge(0), _patchBackup(0)
 {
   ParamUpdater< LCE_Resize > * updater = new ParamUpdater< LCE_Resize > (&LCE_Resize::setParameters);
   add_parameter("resize_at_generation", INT, 1, 0, 0, 0, updater);
@@ -651,7 +651,7 @@ bool LCE_Resize::updateParameters ( )
 // ----------------------------------------------------------------------------------------
 void LCE_Resize::execute ()
 {
-  
+
   if(_atGeneration > 0)
     if(_popPtr->getCurrentGeneration() != (unsigned)_atGeneration) return;
   
@@ -934,5 +934,3 @@ void LCE_Resize::regulateAgeClassNoBackup(Patch *patch, age_idx age)
   }
   
 }
-
-

@@ -1,10 +1,10 @@
-/** $Id: fileservices.h,v 1.8 2014-02-07 16:59:05 fred Exp $
+/** $Id: fileservices.h,v 1.9 2015-07-13 08:52:57 fred Exp $
 *
 *  @file fileservices.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

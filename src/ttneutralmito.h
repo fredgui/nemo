@@ -1,10 +1,10 @@
-/**  $Id: ttneutralmito.h,v 1.6 2014-05-12 09:36:42 fred Exp $
+/**  $Id: ttneutralmito.h,v 1.7 2016-03-03 15:20:13 fred Exp $
 *
 *  @file ttneutralgenes.h
 *  Nemo2
 *
 *   Copyright (C) 2012 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -116,8 +116,10 @@ public:
   virtual void    reset                ( );
   virtual void*   set_trait            (void* value)           {return NULL;}
   inline virtual void**  get_sequence  ( )  const              {return (void**)_sequence;}
-  inline virtual void*   get_allele    (int loc, int all)  const  
-    {return ( !(loc<(int)_locus_num) ? 0 : (void*)&_sequence[loc]);}
+  virtual double   get_allele_value    (int loc, int all)  
+    {return ( !(loc<(int)_locus_num) ? 0 : _sequence[loc]);}
+  virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value)  
+    {assert (locus<_locus_num); _sequence[locus] = value;}
   virtual void    set_sequence         (void** seq);
   inline virtual trait_t get_type      ( )  const               {return _type;}
   virtual void   set_value             ( )                      { }

@@ -1,10 +1,10 @@
-/** $Id: basicsimulation.h,v 1.7 2014-03-21 12:26:15 fred Exp $
+/** $Id: basicsimulation.h,v 1.8 2015-07-13 08:52:59 fred Exp $
 *
 *  @file basicsimulation.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *

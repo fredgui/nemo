@@ -1,0 +1,1079 @@
+/**  $Id: ttneutralgenes.cc,v 1.9 2007/04/09 22:51:48 freg Exp $
+*
+*  @file ttneutralgenes.cc
+*  Nemo2
+*
+*   Copyright (C) 2006 Frederic Guillaume
+*   guillaum@zoology.ubc.ca
+*
+*   This file is part of Nemo
+*
+*   Nemo is free software; you can redistribute it and/or modify
+*   it under the terms of the GNU General Public License as published by
+*   the Free Software Foundation; either version 2 of the License, or
+*   (at your option) any later version.
+*
+*   Nemo is distributed in the hope that it will be useful,
+*   but WITHOUT ANY WARRANTY; without even the implied warranty of
+*   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*   GNU General Public License for more details.
+*
+*   You should have received a copy of the GNU General Public License
+*   along with this program; if not, write to the Free Software
+*   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+*
+*  Created on @date 08.05.2004
+*  @author fred
+*/
+
+#include <string.h>
+#include <iostream>
+#include <sstream>
+#include <iomanip>
+#include <fstream>
+#include "ttneutralgenes.h"
+#include "Uniform.h"
+#include "stathandler.cc"
+#include "output.h"
+
+unsigned int *TTNeutralGenes::_recomb_template = 0;
+
+void    TTNeutralGenes::set_recomb_template(unsigned int size)
+{
+  if(_recomb_template != NULL) delete [] _recomb_template;
+  
+  _recomb_template = new unsigned int [size];
+  
+  for(unsigned int i = 0; i < size; ++i) _recomb_template[i] = i;
+}
+
+// ----------------------------------------------------------------------------------------
+// cstor
+// ----------------------------------------------------------------------------------------
+TProtoNeutralGenes::TProtoNeutralGenes( ) :_nb_allele(0), _nb_locus(0), _ploidy(2), _mut_rate(0),
+  _mut_model(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _writer(0),
+  _stats(0), _type(NTRL)
+{
+  set_paramset("neutralgenes");
+  get_paramset()->set_isRequired(false);
+
+  add_parameter("ntrl_all",INT,true,true,1,256);
+  add_parameter("ntrl_loci",INT,true,false,0,0);
+  add_parameter("ntrl_mutation_rate",DBL,true,true,0,1);
+  add_parameter("ntrl_mutation_model",INT,true,true,0,2);
+  add_parameter("ntrl_init_model",INT,false,true,0,2);
+  add_parameter("ntrl_recombination_rate",DBL,false,true,0,0.5);
+  
+  add_parameter("ntrl_save_genotype",BOOL,false,false,0,0);
+  add_parameter("ntrl_save_fsti",BOOL,false,false,0,0);
+  add_parameter("ntrl_save_freq",BOOL,false,false,0,0);
+  add_parameter("ntrl_output_dir",STR,false,false,0,0);
+  add_parameter("ntrl_output_logtime",INT,false,false,0,0);
+}
+// ----------------------------------------------------------------------------------------
+// cstor
+// ----------------------------------------------------------------------------------------
+TProtoNeutralGenes::TProtoNeutralGenes(const TProtoNeutralGenes& T) 
+: _nb_allele(T._nb_allele), _nb_locus(T._nb_locus), _ploidy(2), _mut_rate(T._mut_rate),
+_mut_model(T._mut_model), _init_model(T._init_model), _recomb_rate(T._recomb_rate), 
+_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _type(NTRL)
+{
+  _paramSet = new ParamSet( *(T._paramSet) ) ;
+}  
+// ----------------------------------------------------------------------------------------
+// dstor
+// ----------------------------------------------------------------------------------------
+TProtoNeutralGenes::~TProtoNeutralGenes ()
+{
+  if(_stats != NULL)      {delete _stats; _stats = NULL;}
+  if(_writer != NULL)     {delete _writer; _writer = NULL;}
+}
+// ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+void TProtoNeutralGenes::init ()
+{
+  _nb_allele = (unsigned int)get_parameter_value("ntrl_all");
+  _nb_locus =  (unsigned int)get_parameter_value("ntrl_loci");
+  _ploidy = 2;
+  _mut_rate =  get_parameter_value("ntrl_mutation_rate");
+  _mut_model = (unsigned int)get_parameter_value("ntrl_mutation_model");
+  
+  if(get_parameter("ntrl_init_model")->isSet())
+    _init_model = (unsigned short)get_parameter_value("ntrl_init_model");
+  else
+    _init_model = 1; //maximum variance
+  
+  if(get_parameter("ntrl_recombination_rate")->isSet())
+    _recomb_rate = get_parameter_value("ntrl_recombination_rate");
+  else
+    _recomb_rate = 0.5;
+  
+  if( _recomb_rate == 0.5 )
+    _inherit_func_ptr = &TTNeutralGenes::inherit_free;
+  else
+    _inherit_func_ptr = &TTNeutralGenes::inherit_low;
+      
+  switch(_mut_model) {
+    case 0:
+    {
+      _mutate_func_ptr = &TTNeutralGenes::mutate_NULL;
+      break;
+    }
+    case 1:
+    {
+      _mutate_func_ptr = &TTNeutralGenes::mutate_SSM;
+      break;
+    }
+    case 2:
+    {
+      _mutate_func_ptr = &TTNeutralGenes::mutate_KAM;
+      break;
+    }
+    default:
+    {
+      error("wrong parameter value for parameter \"ntrl_mutation_model\", max is 2\n");
+      break; //should return false
+    }
+  }
+  
+  TTNeutralGenes::set_recomb_template(_nb_locus);
+}
+// ----------------------------------------------------------------------------------------
+// loadFileServices
+// ----------------------------------------------------------------------------------------
+void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
+{ 
+  //writer
+  if(get_parameter("ntrl_save_genotype")->isSet() || get_parameter("ntrl_save_fsti")->isSet()
+     || get_parameter("ntrl_save_freq")->isSet()) {
+    
+    if(_writer == NULL) _writer = new TTNeutralGenesFH(this);
+    
+    Param* param = get_parameter("ntrl_output_logtime");
+    
+    int logtime = (param->isSet() ? (int)param->get_value() : 0);
+    
+    //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
+    _writer->set(true, (logtime != 0), 1, logtime, 0, get_parameter("ntrl_output_dir")->get_arg(), this);
+    
+    if( get_parameter("ntrl_save_genotype")->isSet() ) {
+    
+      _writer->set_write_fct( &TTNeutralGenesFH::write_FSTAT );
+    
+    } else if( get_parameter("ntrl_save_fsti")->isSet() ) {
+    
+      _writer->set_write_fct( &TTNeutralGenesFH::write_Fst_i );
+      
+      _writer->set_extension(".fsti");
+      
+    } else if( get_parameter("ntrl_save_freq")->isSet() ) {
+      
+      _writer->set_write_fct( &TTNeutralGenesFH::write_freq );
+      
+      _writer->set_extension(".freq");
+    }      
+    
+    loader->attach(_writer);
+    
+  } else if(_writer != NULL) {
+    delete _writer;
+    _writer = NULL;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// loadStatServices
+// ----------------------------------------------------------------------------------------
+void TProtoNeutralGenes::loadStatServices  (StatServices* loader)
+{
+  //allocate the stat handler
+  if(_stats == NULL)
+    _stats = new TTNeutralGenesSH(this);
+  
+  if(_stats != NULL) {
+    loader->attach(_stats);
+  }
+}
+// ----------------------------------------------------------------------------------------
+// hatch
+// ----------------------------------------------------------------------------------------
+TTNeutralGenes* TProtoNeutralGenes::hatch ()
+{
+  TTNeutralGenes* new_trait = new TTNeutralGenes();
+  
+  new_trait->set_nb_locus(_nb_locus);
+  new_trait->set_nb_allele(_nb_allele);
+  new_trait->set_init_model(_init_model);
+  new_trait->set_mut_model(_mut_model);
+  new_trait->set_mut_rate(_mut_rate);
+  new_trait->set_mut_func_ptr(_mutate_func_ptr);
+  new_trait->set_recomb_rate(_recomb_rate);
+  new_trait->set_inherit_func_ptr(_inherit_func_ptr);
+  
+  return new_trait;
+}
+// ----------------------------------------------------------------------------------------
+// retrieve_data
+// ----------------------------------------------------------------------------------------
+bool TProtoNeutralGenes::retrieve_data ( BinaryStorageBuffer* reader )
+{
+  int dummy;
+  reader->read(&dummy, sizeof(int));
+  if(dummy != _nb_locus ){
+    error("TProtoDeletMutations::retrieve_data:nb locus in file differ from parameter value!\n");
+    _nb_locus = dummy;
+  }
+  return true;
+}
+//----------------------------------------------------------------------------------------
+// operator=
+// ----------------------------------------------------------------------------------------
+TTNeutralGenes& TTNeutralGenes::operator= (const TTrait& T)
+{
+  const TTNeutralGenes& TN = dynamic_cast<const TTNeutralGenes&> (T);
+  
+  if(this != &TN) {
+    _nb_allele = TN._nb_allele;
+    _nb_locus = TN._nb_locus;
+//    _ploidy = 2;
+    _init_model = TN._init_model;
+    _mut_rate = TN._mut_rate;
+    _mut_model = TN._mut_model;
+    _mutate_func_ptr = TN._mutate_func_ptr;
+    _recomb_rate = TN._recomb_rate;
+    _inherit_func_ptr = TN._inherit_func_ptr;
+    
+    reset();
+    
+    init();
+    
+    for(unsigned int i = 0; i < _nb_locus; ++i) {
+//      for(int j = 0; j < _ploidy; ++j) 
+        sequence[0][i] = TN.sequence[0][i];
+        sequence[1][i] = TN.sequence[1][i];
+     }
+  }
+  
+  return *this;
+}
+//----------------------------------------------------------------------------------------
+// operator==
+// ----------------------------------------------------------------------------------------
+bool TTNeutralGenes::operator== (const TTrait& T)
+{
+  if(_type.compare(T.get_type()) != 0) return false;
+  const TTNeutralGenes& TN = dynamic_cast<const TTNeutralGenes&> (T);
+  
+  if(this != &TN) {
+    if(_nb_allele != TN._nb_allele) return false;
+    if(_nb_locus != TN._nb_locus) return false;
+    if(_mut_rate != TN._mut_rate) return false;
+    if(_mut_model != TN._mut_model) return false;
+    if(_recomb_rate != TN._recomb_rate) return false;
+  }
+  return true;
+}
+//----------------------------------------------------------------------------------------
+// operator!=
+// ----------------------------------------------------------------------------------------
+bool TTNeutralGenes::operator!= (const TTrait& T)
+{
+  if(!((*this) == T))
+    return true;
+  else
+    return false;
+}
+// ----------------------------------------------------------------------------------------
+// Destructor
+// ----------------------------------------------------------------------------------------
+TTNeutralGenes::~TTNeutralGenes()
+{
+  if(sequence != NULL){
+    for(unsigned int i = 0; i < _ploidy; i++)
+      delete [] sequence[i];
+    delete [] sequence;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::init ()
+{
+  if(sequence != NULL)
+    fatal("TTNeutralGenes::init::sequence is not NULL !\n");
+
+  sequence = new unsigned char* [_ploidy];
+  for(unsigned int i = 0; i < _ploidy; i++)
+    sequence[i] = new unsigned char[_nb_locus];
+}
+// ----------------------------------------------------------------------------------------
+// init_sequence
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::init_sequence ()
+{
+  if(sequence == NULL) {
+    sequence = new unsigned char* [_ploidy];
+    for(unsigned int i = 0; i < _ploidy; i++)
+      sequence[i] = new unsigned char[_nb_locus];
+  }
+  
+  if(_init_model == 1)
+    for(unsigned int i = 0; i < _ploidy; ++i)
+      for(unsigned int j = 0; j < _nb_locus; j++)
+        sequence[i][j] = (unsigned char)RAND::Uniform(_nb_allele);
+  else
+  for(unsigned int i = 0; i < _ploidy; ++i)
+    for(unsigned int j = 0; j < _nb_locus; j++)
+      sequence[i][j] = 0;
+
+}
+// ----------------------------------------------------------------------------------------
+// reset
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::reset()
+{
+  if(sequence != NULL) {
+
+    for(unsigned int i = 0; i < _ploidy; i++)  delete [] sequence[i];
+
+    delete [] sequence;
+
+    sequence = NULL;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// inherit
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::inherit_free (TTrait* mother, TTrait* father)
+{
+  unsigned char** mother_seq = (unsigned char**)mother->get_sequence();
+  unsigned char** father_seq = (unsigned char**)father->get_sequence();
+  // !! only for diploids !!
+  /**@todo add inheritance for arbitrary _ploidy level?*/
+  for(unsigned int i = 0; i < _nb_locus; ++i) {
+    sequence[0][i] = mother_seq[RAND::RandBool()][i];
+    sequence[1][i] = father_seq[RAND::RandBool()][i];
+  }
+}
+// ----------------------------------------------------------------------------------------
+// inherit
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::inherit_low (TTrait* mother, TTrait* father)
+{
+  unsigned char** mother_seq = (unsigned char**)mother->get_sequence();
+  unsigned char** father_seq = (unsigned char**)father->get_sequence();
+
+  unsigned int *rSites = new unsigned int [_nb_locus -1];
+  memcpy(rSites,_recomb_template, (_nb_locus-1)*sizeof(unsigned int));
+  
+  unsigned char *sites = new unsigned char [_nb_locus -1];
+  memset(sites, 0, _nb_locus -1);
+  
+  unsigned int rs, rSize = _nb_locus -1, tmp;
+  
+  unsigned int nbRec, prev;
+  
+  //create mother's gamete:
+  do {
+    nbRec = RAND::Poisson( _nb_locus * _recomb_rate );
+  } while ( nbRec > _nb_locus -1);
+  
+  for(unsigned int i = 0; i < nbRec; i++) {
+    rs = RAND::Uniform(rSize);
+    rSize--; //here because we start with _nb_locus
+    tmp = rSites[rs];
+    rSites[rs] = rSites[rSize];
+    sites[tmp] = 1;
+  }
+  
+  bool side = RAND::RandBool();
+  
+  if(nbRec == 0) {
+  
+    memcpy(sequence[0], mother_seq[side], _nb_locus * sizeof(unsigned char));
+  
+  } else {
+    
+    for(unsigned int r = 0; r < _nb_locus; ) {
+    
+      prev = r;
+      
+      while( !sites[r++] && r < _nb_locus );
+      
+      memcpy(&sequence[0][prev], &mother_seq[side][prev], (r - prev) * sizeof(unsigned char));
+            
+      side = !side;
+    }
+  }  
+  //-----------------------------------------------------
+  //father's gamete:
+  memcpy(rSites,_recomb_template, (_nb_locus-1)*sizeof(unsigned int));
+  memset(sites, 0, _nb_locus -1);
+  
+  do {
+    nbRec = RAND::Poisson( _nb_locus * _recomb_rate );
+  } while ( nbRec > _nb_locus -1 );
+  
+  rSize = _nb_locus -1;
+  
+  for(unsigned int i = 0; i < nbRec; i++) {
+    rs = RAND::Uniform(rSize);
+    rSize--; //here because we start with _nb_locus
+    tmp = rSites[rs];
+    rSites[rs] = rSites[rSize];
+    sites[tmp] = 1;
+  }
+
+  side = RAND::RandBool();
+  
+  if(nbRec == 0) {
+    
+    memcpy(sequence[1], father_seq[side], _nb_locus * sizeof(unsigned char));
+    
+  } else {
+    
+    for(unsigned int r = 0; r < _nb_locus; ) {
+      
+      prev = r;
+      
+      while( !sites[r++] && r < _nb_locus );
+      
+      memcpy(&sequence[1][prev], &father_seq[side][prev], (r - prev) * sizeof(unsigned char));
+      
+      side = !side;
+    }
+  }  
+  
+  delete [] rSites;
+  delete [] sites;
+}
+
+// ----------------------------------------------------------------------------------------
+// show_up
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::show_up ()
+{
+  message("\n  Trait's type: ntrl\n\
+       locus: %i\n\
+     alleles: %i\n\
+    sequence:",_nb_locus,_nb_allele);
+  for(unsigned int i = 0; (i < _nb_locus && i < 10); i++)
+    message("\n              %i %i",(int)sequence[0][i],(int)sequence[1][i]);
+  message("\n");
+}
+// ----------------------------------------------------------------------------------------
+// mutate_SSM
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::mutate_SSM ()
+{
+  unsigned int NbMut,mutAll,mutLocus;
+  bool direction;
+
+  for(NbMut = RAND::Poisson(_ploidy*_nb_locus*_mut_rate) ; NbMut != 0; NbMut--) {
+    mutLocus = RAND::Uniform( _nb_locus);
+    mutAll = RAND::Uniform( _ploidy);
+    direction = RAND::RandBool();
+    //alleles values are from 0 to NtrlAll - 1 !!!
+    if(direction && sequence[mutAll][mutLocus] < _nb_allele-1)
+      sequence[mutAll][mutLocus] += 1; //one step to the right
+    else if(sequence[mutAll][mutLocus] > 0) // !direction || all==_nb_allele
+      sequence[mutAll][mutLocus] -= 1; //one step to the left
+    else //!direction && all == 0
+      sequence[mutAll][mutLocus] += 1;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// mutate_KAM
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::mutate_KAM ()
+{
+  unsigned int NbMut,mutAll,mutLocus;
+  unsigned char mut;
+
+  for(NbMut = RAND::Poisson(_ploidy*_nb_locus*_mut_rate) ; NbMut != 0; NbMut--) {
+    mutLocus = RAND::Uniform( _nb_locus);
+    mutAll = RAND::Uniform( _ploidy);
+    //assign an arbytrary allele value:
+    do{
+      mut = (unsigned char) (RAND::Uniform(_nb_allele));
+    } while (mut == sequence[mutAll][mutLocus]);
+    sequence[mutAll][mutLocus] = mut;
+  }
+}
+/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
+
+//                             ******** FSTAT file writer ********/
+
+// ----------------------------------------------------------------------------------------
+// FHwrite
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesFH::write_FSTAT ()
+{
+  /**The file format is FSTAT-like, with age class and sex added after the pop id. The file
+   * extension is ".dat".*/
+  unsigned int position;
+  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
+  unsigned int nb_all   = _FHLinkedTrait->get_nb_allele();
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+  unsigned int patchNbr = get_pop_ptr()->getPatchNbr();
+  unsigned char** seq;
+  Patch* current_patch;
+  Individual *ind;
+
+  position = nb_all > 100 ? 3 : 2; //assumes nb_all not sup. to 999
+
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+
+#ifdef _DEBUG_
+  message("TTNeutralGenesFH::FHwrite (%s)\n",filename.c_str());
+#endif
+
+  ofstream FILE (filename.c_str(), ios::out);
+
+  if(!FILE) fatal("could not open FSTAT output file!!\n");
+
+  FILE<<patchNbr<<" "<<nb_locus<<" "<<nb_all<<" "<<position<<"\n";
+
+  for (unsigned int i = 0; i < nb_locus; ++i)
+	FILE<<"loc"<<i+1<<"\n";
+  //add names for the three last fields:
+  FILE<<"age\n"<<"sex\n"<<"ped\n"<<"origin\n";
+  
+  for (unsigned int i = 0; i < patchNbr; ++i) {
+
+    current_patch = get_pop_ptr()->getPatch(i);
+
+    for (unsigned int j = 0; j < current_patch->size(FEM, OFFSx); ++j) {
+
+	  FILE<<i+1<<" ";
+	  ind = current_patch->get(FEM, OFFSx, j);
+      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+	  
+      for(unsigned int k = 0; k < nb_locus; ++k) {
+        for (unsigned int l = 0; l < ploidy; ++l) {
+          FILE.fill('0');
+          FILE.width(position);
+          FILE<<(unsigned int)(seq[l][k]+1);
+        }
+        FILE<<" ";
+      }
+	  FILE << OFFSPRG << " "<< FEM << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
+	}
+	
+    for (unsigned int j = 0; j < current_patch->size(MAL, OFFSx); ++j) {
+	  
+	  FILE<<i+1<<" ";
+	  ind = current_patch->get(MAL, OFFSx, j);
+	  seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+	  
+      for(unsigned int k = 0; k < nb_locus; ++k) {
+        for (unsigned int l = 0; l < ploidy; ++l) {
+          FILE.fill('0');
+          FILE.width(position);
+          FILE<<(unsigned int)(seq[l][k]+1);
+        }
+        FILE<<" ";
+      }
+	  FILE << OFFSPRG << " "<< MAL << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
+	}
+	
+	for (unsigned int j = 0; j < current_patch->size(FEM, ADLTx); ++j) {
+
+      FILE<<i+1<<" ";
+      ind = current_patch->get(FEM, ADLTx, j);
+      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+      for(unsigned int k = 0; k < nb_locus; ++k) {
+        for (unsigned int l = 0; l < ploidy; ++l) {
+          FILE.fill('0');
+          FILE.width(position);
+          FILE<<(unsigned int)(seq[l][k]+1);
+        }
+        FILE<<" ";
+      }
+	  FILE << ADULTS << " "<< FEM << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
+    }
+
+    for (unsigned int j = 0; j < current_patch->size(MAL, ADLTx); ++j) {
+
+      FILE<<i+1<<" ";
+      ind = current_patch->get(MAL, ADLTx, j);
+      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+      for(unsigned int k = 0; k < nb_locus; ++k) {
+        for (unsigned int l = 0; l < ploidy; ++l) {
+          FILE.fill('0');
+          FILE.width(position);
+          FILE<<(unsigned int)(seq[l][k]+1);
+        }
+        FILE<<" ";
+      }
+      FILE << ADULTS << " "<< MAL << " " << ind->getPedigreeClass() << " " << ind->getHome()<<endl;
+    }
+    
+  }
+
+  FILE.close();
+
+}
+// ----------------------------------------------------------------------------------------
+// write_Fst_i
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesFH::write_Fst_i ()
+{  
+  if(get_pop_ptr()->size(ADULTS) == 0) {
+    warning("No adults in pop, not writing the Fst distribution to file.\n");
+    return;
+  }
+
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+  unsigned int patchNbr = get_pop_ptr()->getPatchNbr();
+  double **fst_i;
+  bool added_stater = false;
+  
+  TTNeutralGenesSH* stater = _FHLinkedTrait->get_stater();
+  
+  if(stater == NULL) {
+    stater = new TTNeutralGenesSH(_FHLinkedTrait);
+    stater->allocateTables(_FHLinkedTrait->get_nb_locus() , _FHLinkedTrait->get_nb_allele());
+    added_stater = true;
+  }
+
+  fst_i = new double* [patchNbr];
+  for(unsigned int i = 0; i < patchNbr; i++)
+    fst_i[i] = new double [nb_locus];
+  
+  stater->setFst_li(patchNbr, nb_locus, fst_i);
+  
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+  
+#ifdef _DEBUG_
+  message("TTNeutralGenesFH::FHwrite (%s)\n",filename.c_str());
+#endif
+  
+  ofstream FILE (filename.c_str(), ios::out);
+  
+  if(!FILE) fatal("could not open Fst_i output file!!\n");
+   
+  for(unsigned int i = 0; i < patchNbr; ++i)
+    FILE<<"patch"<<i+1<<" ";
+  
+  FILE<<endl;
+     
+  for(unsigned int j = 0; j < nb_locus; ++j) {
+    
+    for(unsigned int i = 0; i < patchNbr; i++)
+      FILE<<fst_i[i][j]<<" ";
+    
+    FILE<<endl;
+  }
+  
+  FILE.close();
+  
+  if(added_stater) delete stater;
+  
+  for(unsigned int i = 0; i < patchNbr; i++)
+    delete [] fst_i[i];
+  
+  delete [] fst_i;
+  
+}
+
+// ----------------------------------------------------------------------------------------
+// write_freq
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesFH::write_freq ()
+{  
+  if(get_pop_ptr()->size(ADULTS) == 0) {
+    warning("No adults in pop, not writing the Fst distribution to file.\n");
+    return;
+  }
+  
+  unsigned int nb_allele = _FHLinkedTrait->get_nb_allele();
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+  unsigned int patchNbr = get_pop_ptr()->getPatchNbr();
+  bool added_stater = false;
+  
+  TTNeutralGenesSH* stater = _FHLinkedTrait->get_stater();
+  
+  if(stater == NULL) {
+    stater = new TTNeutralGenesSH(_FHLinkedTrait);
+    stater->allocateTables(_FHLinkedTrait->get_nb_locus() , _FHLinkedTrait->get_nb_allele());
+    added_stater = true;
+  }
+  
+  stater->setAlleleTables(ADULTS);
+  
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+  
+#ifdef _DEBUG_
+  message("TTNeutralGenesFH::FHwrite-write_freq (%s)\n",filename.c_str());
+#endif
+  
+  ofstream FILE (filename.c_str(), ios::out);
+  
+  if(!FILE) fatal("could not open allele freq output file!!\n");
+  
+  FILE<<"overall ";
+  for(unsigned int i = 0; i < patchNbr; ++i)
+    FILE<<"patch"<<i+1<<" ";
+  
+  FILE<<endl;
+ 
+  TMatrix *globalFreq = stater->getGlobalFreqs();
+  DataTable<double> *freqTable = stater->getAlleleFreqTable();
+  
+  double mean[nb_allele];
+  
+  for(unsigned int i = 0; i < nb_allele; i++) {
+    mean[i] = 0;
+    for(unsigned int j = 0; j < nb_locus; ++j)
+      mean[i] += globalFreq->get(j, i);
+    mean[i] /= nb_locus;
+  }
+  
+  for(unsigned int i = 0; i < nb_allele; i++) {
+    
+    FILE << mean[i];
+       
+    for(unsigned int k = 0; k < patchNbr; ++k) {
+      
+      mean[i] = 0;
+
+      for(unsigned int j = 0; j < nb_locus; ++j)
+        mean[i] += freqTable->get(k,j,i);
+  
+      mean[i] /= nb_locus;
+    
+      FILE << " " << mean[i];
+    }
+    
+    FILE << endl;
+    
+  }
+  
+  FILE.close();
+}
+  
+/*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
+
+//                             ******** StatHandler ********/
+
+// ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesSH::init()
+{
+  StatHandler<TTNeutralGenesSH>::init();
+  
+  allocateTables(_SHLinkedTrait->get_nb_locus(),_SHLinkedTrait->get_nb_allele());
+}
+// ----------------------------------------------------------------------------------------
+// allocateTable
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesSH::allocateTables (unsigned int loci, unsigned int all)
+{
+  unsigned int nb_patch = _pop->getPatchNbr();
+  unsigned int **sizes;
+  
+  sizes = new unsigned int * [nb_patch];
+  
+  for(unsigned int i = 0; i < nb_patch; ++i) {
+    sizes[i] = new unsigned int [loci];
+    for(unsigned int j = 0; j < loci; ++j)
+      sizes[i][j] = all;
+  }
+
+  _alleleCountTable.allocate(nb_patch, loci, sizes);
+  
+  _alleleFreqTable.allocate(nb_patch, loci, sizes);
+  
+  _globalAlleleFreq.reset(loci, all);
+
+  for(unsigned int i = 0; i < nb_patch; ++i)
+    delete [] sizes[i];
+  delete [] sizes;
+}
+// ----------------------------------------------------------------------------------------
+// setStatsRecorders
+// ----------------------------------------------------------------------------------------
+bool TTNeutralGenesSH::setStatRecorders(std::string& token)
+{
+#ifdef _DEBUG_
+  message("-TTNeutralGenesSH::setStatRecorders ");
+#endif
+  if(token.compare("coa") == 0) {
+	
+	add("Wtn Patch Coancestry (offsprg)","off.theta",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
+	add("Btn Patch Coancestry (offsprg)","off.alpha",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+    
+	add("Wtn Patch Coancestry   (adult)","adlt.theta",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
+	add("Btn Patch Coancestry   (adult)","adlt.alpha",FLAT,ADULTS,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+    
+  } else if(token.compare("adlt.coa") == 0) {
+    
+	add("Wtn Patch Coancestry   (adult)","adlt.theta",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
+	add("Btn Patch Coancestry   (adult)","adlt.alpha",FLAT,ADULTS,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+    
+  } else if(token.compare("off.coa") == 0) {
+    
+    add("Wtn Patch Coancestry (offsprg)","off.theta",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
+	add("Btn Patch Coancestry (offsprg)","off.alpha",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);    
+   	
+  } else if(token.compare("adlt.coa.persex") == 0) {
+	
+	add("Female Theta      (adult)","adlt.theta",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getMeanTheta, 0, 0, &TTNeutralGenesSH::setAdults_Theta);
+	add("Female Theta      (adult)","adlt.thetaFF",FLAT,ADULTS,0,&TTNeutralGenesSH::getTheta_FF,0,0,0);
+	add("Male Theta        (adult)","adlt.thetaMM",FLAT,ADULTS,0,&TTNeutralGenesSH::getTheta_MM,0,0,0);
+	add("Female-Male Theta (adult)","adlt.thetaFM",FLAT,ADULTS,0,&TTNeutralGenesSH::getTheta_FM,0,0,0);
+    
+  } else if(token.compare("adlt.coa.within") == 0) {
+    
+	add("Wtn Patch Coancestry   (adult)","adlt.theta",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaWithin);
+    
+  } else if(token.compare("off.coa.within") == 0) {
+    
+    add("Wtn Patch Coancestry (offsprg)","off.theta",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaWithin);   
+    
+  } else if(token.compare("adlt.coa.between") == 0) {
+    
+	add("Btn Patch Coancestry   (adult)","adlt.alpha",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setAdultsCoaBetween);
+    
+  } else if(token.compare("off.coa.between") == 0) {
+    
+    add("Btn Patch Coancestry (offsprg)","off.alpha",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setOffsprgCoaBetween);   
+    
+  } else if(token.compare("coa.matrix") == 0) {
+    
+    setCoaMatrixRecorders(OFFSPRG, 3);
+    setCoaMatrixRecorders(ADULTS, 3);
+    
+  } else if(token.compare("off.coa.matrix") == 0) {
+        
+    setCoaMatrixRecorders(OFFSPRG, 3);
+    
+  } else if(token.compare("adlt.coa.matrix") == 0) {
+    
+    setCoaMatrixRecorders(ADULTS, 3);
+    
+  } else if(token.compare("coa.matrix.within") == 0) {
+    
+    setCoaMatrixRecorders(OFFSPRG, 1);
+    setCoaMatrixRecorders(ADULTS, 1);
+    
+  } else if(token.compare("off.coa.matrix.within") == 0) {
+    
+    setCoaMatrixRecorders(OFFSPRG, 1);
+    
+  } else if(token.compare("adlt.coa.matrix.within") == 0) {
+    
+    setCoaMatrixRecorders(ADULTS, 1);
+    
+  } else if(token.compare("sibcoa") == 0) {
+
+    add("Proportion of full-sib offspring","prop.fsib",FLAT,OFFSPRG,0,
+        0,0,&TTNeutralGenesSH::getSibProportions,&TTNeutralGenesSH::setSibStats);
+    add("Proportion of paternal half-sib ","prop.phsib",FLAT,OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibProportions,0);
+    add("Proportion of maternal half-sib ","prop.mhsib",FLAT,OFFSPRG,2,0,0, &TTNeutralGenesSH::getSibProportions,0);
+    add("Proportion of non-sib offspring ","prop.nsib",FLAT,OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibProportions,0);
+    add("Coancestry of full-sib offspring","coa.fsib",FLAT,OFFSPRG,0,0,0,&TTNeutralGenesSH::getSibCoaMeans,0);
+    add("Coancestry of paternal half-sib ","coa.phsib",FLAT,OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibCoaMeans,0);
+    add("Coancestry of maternal half-sib ","coa.mhsib",FLAT,OFFSPRG,2,0,0,&TTNeutralGenesSH::getSibCoaMeans,0);
+    add("Coancestry of non-sib offspring ","coa.nsib",FLAT,OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibCoaMeans,0);
+    
+  } else if(token.compare("offsprgfstat") == 0) {
+	
+	add("Nbr of Alleles per Locus - local  (offsprg)","off.allnbp",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getNbAllLocal,0,0,&TTNeutralGenesSH::setOffsprgFstat);
+	add("Nbr of Alleles per Locus - global (offsprg)","off.allnb",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getNbAllGlobal,0,0,0);
+	add("Nbr of Fixed Loci per Patch  (offsprg)","off.fixlocp",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFixLocLocal,0,0,0);
+	add("Nbr of Fixed Loci in the Pop (offsprg)","off.fixloc",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFixLocGlobal,0,0,0);
+	add("Ho     (offsprg)","off.ho",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHo,0,0,0);
+	add("Hs-Nei (offsprg)","off.hsnei",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+	add("Ht-Nei (offsprg)","off.htnei",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+	add("Fis    (offsprg)","off.fis",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFis,0,0,0);
+	add("Fst    (offsprg)","off.fst",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFst,0,0,0);
+	add("Fit    (offsprg)","off.fit",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFit,0,0,0);
+    
+  } else if(token.compare("adultfstat") == 0) {
+
+    add("Nbr of Alleles per Locus - local  (adult)","adlt.allnbp",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getNbAllLocal,0,0,&TTNeutralGenesSH::setAdultsFstat);
+	add("Nbr of Alleles per Locus - global (adult)","adlt.allnb",FLAT,ADULTS,0,&TTNeutralGenesSH::getNbAllGlobal,0,0,0);
+	add("Nbr of Fixed Loci per Patch  (adult)","adlt.fixlocp",FLAT,ADULTS,0,&TTNeutralGenesSH::getFixLocLocal,0,0,0);
+	add("Nbr of Fixed Loci in the Pop (adult)","adlt.fixloc",FLAT,ADULTS,0,&TTNeutralGenesSH::getFixLocGlobal,0,0,0);
+	add("Ho       (adult)","adlt.ho",FLAT,ADULTS,0,&TTNeutralGenesSH::getHo,0,0,0);
+	add("Hs-Nei   (adult)","adlt.hsnei",FLAT,ADULTS,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+	add("Ht-Nei   (adult)","adlt.htnei",FLAT,ADULTS,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+	add("Fis      (adult)","adlt.fis",FLAT,ADULTS,0,&TTNeutralGenesSH::getFis,0,0,0);
+	add("Fst      (adult)","adlt.fst",FLAT,ADULTS,0,&TTNeutralGenesSH::getFst,0,0,0);
+	add("Fit      (adult)","adlt.fit",FLAT,ADULTS,0,&TTNeutralGenesSH::getFit,0,0,0);
+    
+  } else if(token.compare("fstat") == 0) {
+	
+	add("Nbr of Alleles per Locus - local  (offsprg)","off.allnbp",FLAT,OFFSPRG,0,
+        &TTNeutralGenesSH::getNbAllLocal,0,0,&TTNeutralGenesSH::setOffsprgFstat);
+	add("Nbr of Alleles per Locus - global (offsprg)","off.allnb",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getNbAllGlobal,0,0,0);
+	add("Nbr of Fixed Loci per Patch  (offsprg)","off.fixlocp",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFixLocLocal,0,0,0);
+	add("Nbr of Fixed Loci in the Pop (offsprg)","off.fixloc",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFixLocGlobal,0,0,0);
+	add("Ho     (offsprg)","off.ho",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHo,0,0,0);
+	add("Hs-Nei (offsprg)","off.hsnei",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+	add("Ht-Nei (offsprg)","off.htnei",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+	add("Fis    (offsprg)","off.fis",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFis,0,0,0);
+	add("Fst    (offsprg)","off.fst",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFst,0,0,0);
+	add("Fit    (offsprg)","off.fit",FLAT,OFFSPRG,0,&TTNeutralGenesSH::getFit,0,0,0);
+	
+	add("Nbr of Alleles per Locus - local  (adult)","adlt.allnbp",FLAT,ADULTS,0,
+        &TTNeutralGenesSH::getNbAllLocal,0,0,&TTNeutralGenesSH::setAdultsFstat);
+	add("Nbr of Alleles per Locus - global (adult)","adlt.allnb",FLAT,ADULTS,0,&TTNeutralGenesSH::getNbAllGlobal,0,0,0);
+	add("Nbr of Fixed Loci per Patch  (adult)","adlt.fixlocp",FLAT,ADULTS,0,&TTNeutralGenesSH::getFixLocLocal,0,0,0);
+	add("Nbr of Fixed Loci in the Pop (adult)","adlt.fixloc",FLAT,ADULTS,0,&TTNeutralGenesSH::getFixLocGlobal,0,0,0);
+	add("Ho       (adult)","adlt.ho",FLAT,ADULTS,0,&TTNeutralGenesSH::getHo,0,0,0);
+	add("Hs-Nei   (adult)","adlt.hsnei",FLAT,ADULTS,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+	add("Ht-Nei   (adult)","adlt.htnei",FLAT,ADULTS,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+	add("Fis      (adult)","adlt.fis",FLAT,ADULTS,0,&TTNeutralGenesSH::getFis,0,0,0);
+	add("Fst      (adult)","adlt.fst",FLAT,ADULTS,0,&TTNeutralGenesSH::getFst,0,0,0);
+	add("Fit      (adult)","adlt.fit",FLAT,ADULTS,0,&TTNeutralGenesSH::getFit,0,0,0);
+    
+  } else if(token.compare("weighted.fst") == 0) {
+    
+    setFstMatrixRecorders(OFFSPRG, 3);
+    setFstMatrixRecorders(ADULTS, 3);
+    
+  } else if(token.compare("off.weighted.fst") == 0) {
+    
+    setFstMatrixRecorders(OFFSPRG, 3);
+    
+  } else if(token.compare("adlt.weighted.fst") == 0) {
+    
+    setFstMatrixRecorders(ADULTS, 3);
+    
+  } else if(token.compare("weighted.fst.within") == 0) {
+    
+    setFstMatrixRecorders(OFFSPRG, 1);
+    setFstMatrixRecorders(ADULTS, 1);
+    
+  } else if(token.compare("off.weighted.fst.within") == 0) {
+    
+    setFstMatrixRecorders(OFFSPRG, 1);
+    
+  } else if(token.compare("adlt.weighted.fst.within") == 0) {
+    
+    setFstMatrixRecorders(ADULTS, 1);
+    
+  } else
+	return false;
+  
+  return true;
+}
+
+void TTNeutralGenesSH::setCoaMatrixRecorders (age_t AGE, unsigned char dim)
+{
+  std::ostringstream name, sub_name;
+  
+  void (TTNeutralGenesSH::* setter) () = (AGE == ADULTS ?
+                                          ( dim & 3 ? &TTNeutralGenesSH::setAdultsCoaMatrix : 
+                                            dim & 2 ? &TTNeutralGenesSH::setAdultsCoaBetween : 
+                                            &TTNeutralGenesSH::setAdultsCoaWithin ) :
+                                          ( dim & 3 ? &TTNeutralGenesSH::setOffsprgCoaMatrix :
+                                            dim & 2 ? &TTNeutralGenesSH::setOffsprgCoaBetween :
+                                            &TTNeutralGenesSH::setOffsprgCoaWithin) );
+  
+  const char *prefix = (AGE == ADULTS ? "adlt." : "off.");
+  
+  unsigned int nbpatch =  _pop->getPatchNbr();
+  unsigned int scale = (unsigned int)pow(10.0, (int)log10((float)nbpatch) + 1);
+  
+  if(dim & 1) {
+    name<<"Wtn Patch Coancestry ("<<prefix<<")";
+    sub_name<< prefix << "theta";
+    add(name.str(), sub_name.str(), FLAT, AGE, 0, &TTNeutralGenesSH::getMeanTheta, 0, 0, setter);
+    name.str("");
+    sub_name.str("");
+  }
+  if(dim & 2){
+    name<<"Btn Patch Coancestry ("<<prefix<<")";
+    sub_name<< prefix << "alpha";
+    add(name.str(), sub_name.str(), FLAT, AGE, 0, &TTNeutralGenesSH::getMeanAlpha, 0, 0, (!(dim&1) ? setter : 0) );
+    name.str("");
+    sub_name.str("");
+  }  
+  if(dim & 1) {
+    for(unsigned int i = 0; i < nbpatch; ++i) {
+      name<<"coancestry "<<i+1<<"."<<i+1;
+      sub_name<< prefix << "coa" << i+1 << "." << i+1;
+      add(name.str(), sub_name.str(), FLAT, AGE, i*scale + i, 0, 0, &TTNeutralGenesSH::getCoa, 0);
+      name.str("");
+      sub_name.str("");
+    }
+  }
+  if(dim & 2){
+    for(unsigned int i = 0; i < nbpatch; ++i) {
+      for(unsigned int j = i+1; j < nbpatch; ++j) {
+        name<<"coancestry "<<i+1<< "." <<j+1;
+        sub_name<< prefix << "coa" << i+1 << "." << j+1;
+        add(name.str(), sub_name.str(), FLAT, AGE, i*scale + j, 0, 0, &TTNeutralGenesSH::getCoa,0);
+        name.str("");
+        sub_name.str("");
+      }
+    }
+  }
+  
+}
+
+
+void TTNeutralGenesSH::setFstMatrixRecorders (age_t AGE, unsigned char dim)
+{
+  std::ostringstream name, sub_name;
+  
+  void (TTNeutralGenesSH::* setter) () = (AGE == ADULTS ?
+                                          ( dim & 3 ? &TTNeutralGenesSH::setAdultsFstMatrix : 
+                                            dim & 2 ? &TTNeutralGenesSH::setAdultsFstBetween : 
+                                            &TTNeutralGenesSH::setAdultsFstWithin ) :
+                                          ( dim & 3 ? &TTNeutralGenesSH::setOffsprgFstMatrix :
+                                            dim & 2 ? &TTNeutralGenesSH::setOffsprgFstBetween :
+                                            &TTNeutralGenesSH::setOffsprgFstWithin) );
+  
+  const char *prefix = (AGE == ADULTS ? "adlt." : "off.");
+  
+  unsigned int nbpatch =  _pop->getPatchNbr();
+  unsigned int scale = (unsigned int)pow(10.0, (int)log10((float)nbpatch) + 1);
+  
+  name<<"Weir&Hill weighted Fst ("<<prefix<<")";
+  sub_name<< prefix << "fst.WH";
+  add(name.str(), sub_name.str(), FLAT, AGE, 0, &TTNeutralGenesSH::getWeightedFst, 0, 0, setter);
+  name.str("");
+  sub_name.str("");
+  
+  if(dim & 1) {
+    for(unsigned int i = 0; i < nbpatch; ++i) {
+      name<<"Weighted Fst "<<i+1<<"."<<i+1;
+      sub_name<< prefix << "fst" << i+1 << "." << i+1;
+      add(name.str(), sub_name.str(), FLAT, AGE, i*scale + i, 0, 0, &TTNeutralGenesSH::getFst_ij, 0);
+      name.str("");
+      sub_name.str("");
+    }
+  }
+  if(dim & 2){
+    for(unsigned int i = 0; i < nbpatch; ++i) {
+      for(unsigned int j = i+1; j < nbpatch; ++j) {
+        name<<"Weighted Fst "<<i+1<< "." <<j+1;
+        sub_name<< prefix << "fst" << i+1 << "." << j+1;
+        add(name.str(), sub_name.str(), FLAT, AGE, i*scale + j, 0, 0, &TTNeutralGenesSH::getFst_ij,0);
+        name.str("");
+        sub_name.str("");
+      }
+    }
+  }
+  
+}
+

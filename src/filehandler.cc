@@ -1,10 +1,10 @@
-/**  $Id: filehandler.cc,v 1.9 2014-03-21 12:31:31 fred Exp $
+/**  $Id: filehandler.cc,v 1.11 2015-07-13 08:52:57 fred Exp $
 *
 *  @file filehandler.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2015 Frederic Guillaume
+*   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
 *
@@ -272,7 +272,7 @@ void FHLogWriter::open_logfile4writing (ofstream& FH, ios_base::openmode flag)
   FH.open(file.c_str(), flag);
   
   if(!FH) {
-    error("FileServices::init: could not output sim parameters to\"%s\"\n",file.c_str());
+    error("FileServices::could not open simulation log file \"%s\"\n",file.c_str());
     FH.close();
   }
 }

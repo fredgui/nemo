@@ -1,10 +1,10 @@
-/**  $Id: LCEcomposite.cc,v 1.11 2014-04-08 14:30:48 fred Exp $
+/**  $Id: LCEcomposite.cc,v 1.20 2016-05-02 12:07:00 fred Exp $
  *
  *  @file LCEcomposite.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -26,7 +26,7 @@
  *
  *  @author fred
  */
-
+#include <algorithm>   //for 'find' on vector
 #include "LCEcomposite.h"
 
 // ------------------------------------------------------------------------------
@@ -62,6 +62,7 @@ bool LCE_Breed_Disperse::setParameters ()
   
   _num_colonizers = (int)get_parameter_value("breed_disperse_colonizers");
   
+  //some default settings, reset below depending on mating system
   _get_numFemOffspring = (_num_colonizers == -1 ?
                           &LCE_Breed_Disperse::numFemOffspring : 
                           &LCE_Breed_Disperse::numFemOffspring_colonizers);
@@ -85,26 +86,38 @@ bool LCE_Breed_Disperse::setParameters ()
   unsigned int model = this->getMatingSystem();
   
   if(model == 2 || model == 3) {
-    error("Polygyny and Monogamy are not implemented within the breed_disperse LCE.\n");
-    return false;
-  } else if(model == 1) {
+  
+    return error("Polygyny and Monogamy are not implemented within the breed_disperse LCE.\n");
+
+  } else if(model == 1) { //promiscuity/random mating
+    
     _make_offspring = &LCE_Breed_Disperse::mate_random;
+    
     _get_numMalOffspring = (_num_colonizers == -1 ?
                             &LCE_Breed_Disperse::numMalOffspring_random : 
                             &LCE_Breed_Disperse::numMalOffspring_random_colonizers);
-  } else if(model == 4)
+    
+  } else if(model == 4) { //selfing
+    
     if(this->getMatingProportion() != 1)
       _make_offspring = &LCE_Breed_Disperse::mate_selfing;
     else
       _make_offspring = &LCE_Breed_Disperse::mate_full_selfing;
-    else if(model == 5)
-      _make_offspring = &LCE_Breed_Disperse::mate_cloning;
-    else if(model == 6)
-      _make_offspring = &LCE_Breed_Disperse::mate_random_hermaphrodite;
+  
+  } else if(model == 5) { //cloning
+  
+    _make_offspring = &LCE_Breed_Disperse::mate_cloning;
+  
+  } else if(model == 6) { //random mating among hermaphrodites (selfing = 1/N)
+   
+    _make_offspring = &LCE_Breed_Disperse::mate_random_hermaphrodite;
+
+  }
   
   //check dispersal model:
   model = this->getDispersalModel();
-  if(model == 2)
+  
+  if(model == 2) //propagule-pool island model
     _breed_disperse = &LCE_Breed_Disperse::do_breed_disperse_propagule;
   else
     _breed_disperse = &LCE_Breed_Disperse::do_breed_disperse;
@@ -146,8 +159,9 @@ bool LCE_Breed_Disperse::setParameters ()
   if (model > 1 && model < 6) {
     
     if(!_paramSet->isSet("breed_disperse_growth_rate")) {
-      error("parameter \"breed_disperse_growth_rate\" needs to be set\n");
-      return false;
+    
+      return error("parameter \"breed_disperse_growth_rate\" needs to be set\n");
+
     }
     
     if(_growthRates) delete [] _growthRates;
@@ -314,17 +328,22 @@ Individual* LCE_Breed_Disperse::mate_cloning(sex_t SEX, Patch *patch, unsigned i
 Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *local_patch,
                                            unsigned int LocalPatch)
 {
-  unsigned int SourcePatch;
+  unsigned int SourcePatch = 0;
   Patch* src_patch;
-  //  cout << "  getting "<<(DispSex==1?"female":"male")<<" gamete to "<<LocalPatch<<flush;
+    
+  //this algorithm does not check for the availability of migrants in connected patches
+  //it may thus hang if all connected patches are empty
+  //one work around is to impose a maximum number of trials before it abandons the search
+
   do {
     
     SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
     src_patch = _popPtr->getPatchPtr(SourcePatch);
     
+    
   } while (src_patch->size( SEX, ADLTx ) == 0); //redraw if source patch is empty
-  //  cout << " from "<<SourcePatch<<endl;
-  
+    
+  //set migrant counters for the stats
   if(LocalPatch != SourcePatch) {
     src_patch->nbEmigrant++;
     
@@ -336,6 +355,7 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
   } else
     src_patch->nbPhilopat++;
   
+  //return a pointer to an individual randomly choosen from the source patch:
   return src_patch->get(SEX, ADLTx, RAND::Uniform( src_patch->size( SEX, ADLTx ) ) );
 }
 // ------------------------------------------------------------------------------
@@ -358,6 +378,7 @@ bool LCE_Breed_Selection_Disperse::setParameters()
 {
   if(!LCE_Breed_Disperse::setParameters()) return false;
   if(!LCE_Selection_base::setParameters()) return false;
+  if(!LCE_Breed_Selection::setNonSelectedTraitTable()) return false;
   
   if(get_parameter("breed_selection_disperse_fitness_threshold")->isSet())
     _base_fitness = get_parameter_value("breed_selection_disperse_fitness_threshold");
@@ -388,7 +409,7 @@ void LCE_Breed_Selection_Disperse::execute()
   
 #ifdef _DEBUG_
   message("LCE_Breed_Selection_Disperse::execute (mean fitness(adlt): %f, fit scale: %f, offsprg nb: %i, adlt nb: %i, "
-          ,getMeanFitness(ADULTS), _scaling_factor, _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
+          ,getMeanFitness(ADLTx), _scaling_factor, _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
   fflush(stdout);
 #endif
   
@@ -473,12 +494,13 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
 }
 /* _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ */
 
-//                        LCE_Breed_Selection/
+//                                 LCE_Breed_Selection
 
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Selection
 // ----------------------------------------------------------------------------------------
-LCE_Breed_Selection::LCE_Breed_Selection ( ) : LifeCycleEvent("breed_selection",""), _breed_selection(0)
+LCE_Breed_Selection::LCE_Breed_Selection ( ) : LifeCycleEvent("breed_selection",""), 
+_breed_selection(0), _nb_trait(0)
 {
   add_parameter("breed_selection_fecundity_fitness", BOOL, false, false, 0, 0, 0);
 }
@@ -490,10 +512,8 @@ bool LCE_Breed_Selection::setParameters ( )
   if( !LCE_Breed_base::setParameters( ) ||  !LCE_Selection_base::setParameters( ) )
     return false;
   
-  if(getMeanFecundity() <= 0) {
-    error("\"mean_fecundity\" is not set!\n");
-    return false;
-  }
+  if(getMeanFecundity(0) <= 0)
+    return error("\"mean_fecundity\" is not set!\n");
   
   if(get_parameter("breed_selection_fecundity_fitness")->isSet()){
     
@@ -503,7 +523,35 @@ bool LCE_Breed_Selection::setParameters ( )
     _breed_selection = &LCE_Breed_Selection::do_breed_selection_OffSurvival ;
   }
 
-  
+  return setNonSelectedTraitTable();
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Selection::setNonSelectedTraitTable
+// ----------------------------------------------------------------------------------------
+bool LCE_Breed_Selection::setNonSelectedTraitTable() {
+
+  _nb_trait = _popPtr->getIndividualProtoype()->getTraitNumber();
+
+  _nonSelectedTraitIndices.clear();
+
+#ifdef _DEBUG_
+  cout << "@@@@ " << _nb_trait - _TraitIndices.size()<< " trait(s) not under selection\n";
+#endif
+
+  if (_nb_trait > _TraitIndices.size()) { //means we have some traits not under selection
+
+    for (unsigned int i = 0; i < _nb_trait; ++i) {
+      //check which trait is not under selection and add its index into the vector
+      if (find(_TraitIndices.begin(), _TraitIndices.end(), i) == _TraitIndices.end()) {
+        _nonSelectedTraitIndices.push_back(i);
+      }
+    }
+
+    if(_nonSelectedTraitIndices.size() != _nb_trait - _TraitIndices.size())
+      return error("LCE_Breed_Selection::setParameters:: trait not under selection was not found at initialization\n");
+
+  }
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -532,6 +580,7 @@ void LCE_Breed_Selection::execute ()
   
   _scaling_factor = 1;
   _mean_fitness = 0;
+  ind_count = 0;
   
   LCE_Selection_base::resetCounters();
   
@@ -570,7 +619,7 @@ void LCE_Breed_Selection::do_breed_selection_OffSurvival (Patch* patch, unsigned
     
     MotherPtr = patch->get(FEM, ADLTx, indexOfMother);
     
-    nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity() );
+    nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity(patchID) );
     
     (*cntr) += nbBaby;
     //-----------------------------------------------------------------------
@@ -609,7 +658,8 @@ void LCE_Breed_Selection::do_breed_selection_FecFitness (Patch* patch, unsigned 
     
     MotherPtr = patch->get(FEM, ADLTx, indexOfMother);
         
-    nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity(getMeanFecundity()*getFitness(MotherPtr, patchID)) );
+    nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity(getMeanFecundity(patchID)*
+                                                                 getFitness(MotherPtr, patchID)) );
         
     (*cntr) += nbBaby;
     //-----------------------------------------------------------------------
@@ -642,8 +692,9 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
 {
   if(!ind->getMother() || !ind->getFather())
     fatal("found NULL parent ptr in offspring (LCE_Breed_Selection::makeOffspringWithSelection)\n");
-  if(_LCELinkedTraitIndex != -1)
-    ind->createTrait(_LCELinkedTraitIndex, LCE_Breed_base::doInheritance(), true);
+
+  for(unsigned int i = 0; i < _TraitIndices.size(); ++i)
+    ind->createTrait(_TraitIndices[i], LCE_Breed_base::doInheritance(), true);
   
   register double fitness = getFitness(ind, natalpatch);
   register unsigned int cat = ind->getPedigreeClass();
@@ -651,7 +702,7 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
   _fitness[cat] += fitness;
   _ind_cntr[cat]++;
   
-  if(RAND::Uniform() > fitness * _scaling_factor ) {
+  if( RAND::Uniform() > fitness ) {
     //this one dies
     _popPtr->recycle(ind);
     
@@ -670,9 +721,8 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
   }
   
   //compute inheritance and mutation of the other traits:
-  for(int i = 0; i < (int)_nb_trait; i++)
-    if(i != _LCELinkedTraitIndex)
-      ind->createTrait(i, LCE_Breed_base::doInheritance(), true);
+  for(unsigned int i = 0; i < _nonSelectedTraitIndices.size(); i++)
+      ind->createTrait(_nonSelectedTraitIndices[i], LCE_Breed_base::doInheritance(), true);
   
   return ind;
 }

@@ -1,10 +1,10 @@
-/** $Id: metapop.cc,v 1.14 2014-04-08 14:31:14 fred Exp $
+/** $Id: metapop.cc,v 1.18 2015-07-13 08:52:57 fred Exp $
  *
  *  @file metapop.cc
  *  Nemo2
  *
- *  Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *  Copyright (C) 2006-2015 Frederic Guillaume
+ *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
  *
@@ -52,10 +52,15 @@ extern MPIenv *_myenv;
 // ----------------------------------------------------------------------------------------
 // constructor
 // ----------------------------------------------------------------------------------------
-Metapop::Metapop() : _mpimgr(0), _statHandler(), _loader(), _source(0), _source_preserve(0), _source_load(0),
-_source_replicates(0), _source_replicate_digits(0), _source_generation(0), _patchNbr(0), _patchK(0),
-_patchKfem(0), _patchKmal(0), _generations(0), _replicates(0), _currentGeneration(0), _currentReplicate(0),
-_currentAge(NONE),_requiredAge(0)
+Metapop::Metapop() : _mpimgr(0), _statHandler(), _loader(), _source(0), _source_preserve(0), 
+_source_load(0),
+_source_replicates(0), _source_replicate_digits(0), 
+_source_generation(0), _source_load_periodicity(0),
+_patchNbr(0), _patchK(0),
+_patchKfem(0), _patchKmal(0), 
+_generations(0), _replicates(0), 
+_currentGeneration(0), _currentReplicate(0),
+_currentAge(NONE), _requiredAge(0)
 {
   set_paramset("population", true, this);
   ParamUpdater<Metapop>* upd = new ParamUpdater<Metapop>( &Metapop::updatePopulationParameters );
@@ -668,16 +673,19 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
     //delete ind in recycler, needed when dealing with large source pop and lots of replicates:
     purgeRecyclingPOOL();
     
+    _source_load_periodicity = (unsigned int)ceil((double)replicates/_source_replicates);
+    
     if(currentReplicate == 1 ||
        _source_replicates >= replicates || //load from a different source every replicate
-       !(_source_replicates != 0 && (currentReplicate - 1) % (replicates/_source_replicates)) ) //change source every _source_replicates-nth replicates
+       !(_source_replicates != 0 && (currentReplicate - 1) % _source_load_periodicity) ) //change source every _source_replicates-nth replicates
       loadSourcePopulation();
     
     //load in preserve mode, i.e. make a copy of the saved pop
     if(_source_preserve) { 
       //basic checks:
-      if(_source->getPatchNbr() != _patchNbr)
-        fatal("loading population from source file failed: preserve mode forbids difference in number of patches\n");
+      //not necessary anymore, after all...
+//      if(_source->getPatchNbr() != _patchNbr)
+//        fatal("loading population from source file failed: preserve mode forbids difference in number of patches\n");
 
       //have to remove check as K parameters might not reflect state of stored pop
       //this happens when temporal params are present in init files
@@ -710,21 +718,26 @@ void Metapop::setPopulationFromSourceInPreserveMode()
 {
   Patch* src_patch;
   age_t source_age;
-  
+  unsigned int num_patch = (unsigned int)min((double)_vPatch.size(), (double)_source->getPatchNbr());
+   
   if(_requiredAge != NONE && _source->size(_requiredAge) == 0 && _source->size() != 0) {
+    
     source_age = _source->getCurrentAge();
+    
     warning("required age %i not present in source, using age class %i instead (preserve mode).\n"
             ,_requiredAge,source_age);
     
-    for(unsigned int i = 0; i < _patchNbr; ++i) {
+    for(unsigned int i = 0; i < num_patch; ++i) {
       src_patch = _source->getPatchPtr(i);
       fillPatchFromSource(FEM, src_patch, _vPatch[i], source_age);
       fillPatchFromSource(MAL, src_patch, _vPatch[i], source_age);
     }
     
   } else {
+    
     if (_requiredAge == NONE) _requiredAge = ALL;
-    for(unsigned int i = 0; i < _patchNbr; ++i) {
+    
+    for(unsigned int i = 0; i < num_patch; ++i) {
       src_patch = _source->getPatchPtr(i);
       if(_requiredAge & OFFSPRG) {
         fillPatchFromSource(FEM, src_patch, _vPatch[i], OFFSPRG);
@@ -807,9 +820,9 @@ void Metapop::setPopulationFromSource()
   }
   
 } 
-/***********************************************************************
- * Metapop::fillPopulationFromSource
- */
+// ----------------------------------------------------------------------------------------
+// fillPopulationFromSource
+// ----------------------------------------------------------------------------------------
 void Metapop::fillPopulationFromSource(age_idx AGE, sex_t SEX, deque<Individual*>& src_pool)
 {
   unsigned int Ktot = 0;
@@ -834,7 +847,7 @@ void Metapop::fillPopulationFromSource(age_idx AGE, sex_t SEX, deque<Individual*
       
       _vPatch[i]->add( SEX, AGE, &( (*new_ind) = *(src_pool[ ind_pos ]) ) );
       
-      src_pool.erase( src_pool.begin() + ind_pos );
+      src_pool.erase( src_pool.begin() + ind_pos );  //this is without replacement!!!!
       
     }
   }
@@ -857,7 +870,7 @@ void Metapop::loadSourcePopulation( )
       rpl << _currentReplicate + _source_start_at_replicate - 1;
     else if (_source_replicates != 1)
       //less replicates in source, reload the same repl every `source_replicates'
-      rpl << ((_currentReplicate-1) / (_replicates/_source_replicates)) + 1;
+      rpl << ((_currentReplicate-1) / _source_load_periodicity) + 1;
     else
       rpl << 1; //a bit dumb but just in case...
     
@@ -906,15 +919,15 @@ void Metapop::loadPopFromBinarySource( string &filename )
   delete new_ind;
   delete src_tmp;
   
-  if(_source_preserve) {
+//  if(_source_preserve) {
     
     //basic checks:
-    if(_source->getPatchNbr() != _patchNbr)
-      fatal("loading population from source file failed: preserve mode forbids difference in number of patches\n");
+//    if(_source->getPatchNbr() != _patchNbr)
+//      fatal("loading population from source file failed: preserve mode forbids difference in number of patches\n");
     
 //    if(_source->getPatchKFem() != _patchKfem || _source->getPatchKMal() != _patchKmal)
 //      fatal("loading population from source file failed: preserve mode forbids difference in patch sizes\n");
-  }
+//  }
   
 }
 
