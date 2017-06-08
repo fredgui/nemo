@@ -1,4 +1,4 @@
-/**  $Id: LCEmisc.h,v 1.11 2015-07-13 08:57:31 fred Exp $
+/**  $Id: LCEmisc.h,v 1.12 2016-09-28 13:59:08 fred Exp $
 *
 *  @file LCEmisc.h
 *  Nemo2
@@ -141,7 +141,6 @@ public:
   unsigned int get_harvest_size (age_idx AGE, Patch *patch);
   
   //LifeCycleEvent interface:
-//  virtual void init (Metapop* popPtr);
   virtual bool setParameters ();
   virtual void execute ();
   virtual LifeCycleEvent* clone ( ) {return new LCE_Patch_Extinction();}
@@ -154,6 +153,8 @@ public:
   virtual age_t requiredAgeClass () {return 0;}
 };
 
+class FHPedigreeReader;
+
 //CROSSING    
 //
 /**A class to perform crosses within patches, implements the NC1 mating design.*/
@@ -164,29 +165,51 @@ class LCE_Cross : public LifeCycleEvent
   unsigned int _atGeneration;
   bool _doAmongPop, _doWithinPop, _doReplace;
   
+  FHPedigreeReader* _reader;
+  string _pedigree_file;
+  map<unsigned long, Individual* > _pedigree_pop;
   
 public:
     
-    LCE_Cross( );
+  LCE_Cross( );
   virtual ~LCE_Cross( ) { }
     
   void sampleAmongPop(Patch* patch, deque<Individual*>& males, unsigned int nsire);
   void sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<Individual*>& females, unsigned int nsire);
+  void generatePedigree ();
+  bool create_individual_ancestors(Individual* ind);
   
   //LifeCycleEvent interface:
-//  virtual void init (Metapop* poapPtr);
   virtual bool setParameters ();
   virtual void execute ();
   virtual LifeCycleEvent* clone ( ) {return new LCE_Cross();}
   
   //SimComponent interface:
-  virtual void loadFileServices ( FileServices* loader ) {}
+  virtual void loadFileServices ( FileServices* loader );
   virtual void loadStatServices ( StatServices* loader ) {}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return OFFSPRG;}
   virtual age_t requiredAgeClass () {return ADULTS;}
   
 };
+
+//CROSSING FILE READER
+//
+/**A class to read a pedigree from a file.*/
+class FHPedigreeReader : public EventFileHandler<LCE_Cross> {
+public:
+	FHPedigreeReader(LCE_Cross* event); // : EventFileHandler< LCE_Cross > (event, ".ped");
+	virtual ~FHPedigreeReader(){}
+
+	virtual void FHwrite () {}
+	virtual void FHread (string& filename);
+
+	vector< unsigned long * >& getPedigree() {return _pedigree;}
+
+private:
+	vector< unsigned long * > _pedigree;
+};
+
 
 //RESIZE POP    
 //

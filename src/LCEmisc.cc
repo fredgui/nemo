@@ -1,4 +1,4 @@
-/** $Id: LCEmisc.cc,v 1.21 2015-07-13 08:57:31 fred Exp $
+/** $Id: LCEmisc.cc,v 1.22 2016-09-28 13:59:08 fred Exp $
  *
  *  @file LCEmisc.cc
  *  Nemo2
@@ -377,19 +377,22 @@ unsigned int LCE_Patch_Extinction::get_harvest_size (age_idx AGE, Patch *patch)
 // LCE_Cross::execute
 // ----------------------------------------------------------------------------------------
 LCE_Cross::LCE_Cross() : LifeCycleEvent("cross",""), _nSire(0), _nDam(0), _nOffspring(0), 
-_atGeneration(0)
+_atGeneration(0), _reader(0)
 {
   ParamUpdater< LCE_Cross > * updater = new ParamUpdater< LCE_Cross > (&LCE_Cross::setParameters);
-  add_parameter("cross_num_sire", INT, 1, 0, 0, 0, updater);
-  add_parameter("cross_num_dam", INT, 1, 0, 0, 0, updater);
-  add_parameter("cross_num_offspring", INT, 1, 0, 0, 0, updater);
+  add_parameter("cross_num_sire", INT, 0, 0, 0, 0, updater);
+  add_parameter("cross_num_dam", INT, 0, 0, 0, 0, updater);
+  add_parameter("cross_num_offspring", INT, 0, 0, 0, 0, updater);
   add_parameter("cross_at_generation", INT, 1, 0, 0, 0, updater);
   add_parameter("cross_do_among_pop", BOOL, 0, 0, 0, 0, updater);
   add_parameter("cross_do_within_pop", BOOL, 0, 0, 0, 0, updater);
   add_parameter("cross_with_replacement", BOOL, 0, 0, 0, 0, updater);
+
+  add_parameter("cross_with_pedigree_file", STR, 0, 0, 0, 0, updater);
+
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Cross::init
+// LCE_Cross::setParameters
 // ----------------------------------------------------------------------------------------
 bool LCE_Cross::setParameters ( )
 {
@@ -425,6 +428,25 @@ bool LCE_Cross::setParameters ( )
   return true;
 }
 // ----------------------------------------------------------------------------------------
+// LCE_Cross::loadFileServices
+// ----------------------------------------------------------------------------------------
+void LCE_Cross::loadFileServices ( FileServices* loader )
+{
+	if( ! get_parameter("cross_with_pedigree_file")->isSet() ) return;
+
+	if(_reader) delete _reader;
+	_reader = new FHPedigreeReader(this);
+	//set to read mode:
+	_reader->set_isInputHandler(true);
+	//attach to file manager:
+	loader->attach_reader(_reader);
+
+	_pedigree_file = get_parameter("cross_with_pedigree_file")->getArg();
+
+	_reader->set(true, false, 1, _atGeneration, 0, "", this);
+
+}
+// ----------------------------------------------------------------------------------------
 // LCE_Cross::execute
 // ----------------------------------------------------------------------------------------
 void LCE_Cross::execute ()
@@ -439,39 +461,187 @@ void LCE_Cross::execute ()
   
   if(_popPtr->getCurrentGeneration() != _atGeneration) return;
   
-  if(_popPtr->size(OFFSPRG) != 0) {
-    warning("Offspring are still present at time of crossing, flushing\n");
-    _popPtr->flush(OFFSPRG);
-  }
+  if(get_parameter("cross_with_pedigree_file")->isSet())
+
+	  generatePedigree();
+
+  else {
   
-  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i ++) {
-    
-    patch = _popPtr->getPatch(i);
-    
-    if(patch->size(MAL, ADLTx) == 0) continue;
-    
-    if(_nSire > patch->size(MAL, ADLTx)) {
-      warning("LCE_Cross:: num_sire greater than actual number of males in patch %i, reseting.\n", patch->size(MAL, ADLTx));
-      nsire = patch->size(MAL, ADLTx);
-    } else
-      nsire = _nSire;
-    
-    males.clear();
-    patch->getCopy(MAL, ADLTx, males);
-    
-    if(_doAmongPop) sampleAmongPop(patch, males, nsire);
-    
-    males.clear();
-    females.clear();
-    
-    if(patch->size(FEM, ADLTx) == 0) continue;
-    
-    patch->getCopy(MAL, ADLTx, males);
-    patch->getCopy(FEM, ADLTx, females);
-    
-    if(_doWithinPop) sampleWithinPop(patch, males, females, nsire);
+	  if(_popPtr->size(OFFSPRG) != 0) {
+		warning("Offspring are still present at time of crossing, flushing\n");
+		_popPtr->flush(OFFSPRG);
+	  }
+
+	  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i ++) {
+
+		patch = _popPtr->getPatch(i);
+
+		if(patch->size(MAL, ADLTx) == 0) continue;
+
+		if(_nSire > patch->size(MAL, ADLTx)) {
+		  warning("LCE_Cross:: num_sire greater than actual number of males in patch %i, reseting.\n", patch->size(MAL, ADLTx));
+		  nsire = patch->size(MAL, ADLTx);
+		} else
+		  nsire = _nSire;
+
+		males.clear();
+		patch->getCopy(MAL, ADLTx, males);
+
+		if(_doAmongPop) sampleAmongPop(patch, males, nsire);
+
+		males.clear();
+		females.clear();
+
+		if(patch->size(FEM, ADLTx) == 0) continue;
+
+
+		if(_doWithinPop) {
+		  patch->getCopy(MAL, ADLTx, males);
+		  patch->getCopy(FEM, ADLTx, females);
+		  sampleWithinPop(patch, males, females, nsire);
+		}
+	  }
   }
-  
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Cross::generatePedigree
+// ----------------------------------------------------------------------------------------
+void LCE_Cross::generatePedigree ()
+{
+	Individual* ind;;
+
+	//read the pedigree file only once per simulation:
+	if(_popPtr->getCurrentReplicate() == 1) {
+
+		_reader->FHread(_pedigree_file);
+
+	}
+
+	vector< unsigned long * > pedigree = _reader->getPedigree();
+
+	_pedigree_pop.clear();
+
+	//read in the individual ID of each record and create individuals
+	for(unsigned int i = 0; i < pedigree.size(); ++i) {
+
+//		cout<<"\nrecord #"<<i+1<<endl;
+
+		if(_pedigree_pop.find(pedigree[i][0]) != _pedigree_pop.end())
+			warning("found duplicated ID %i in pedigree, replacing it with latest record"
+					, pedigree[i][0]);
+		else
+			_pedigree_pop[ pedigree[i][0] ] = _popPtr->getPrototypeClone();
+
+//		cout<<"\nsetting new ind in pedigree: "<<pedigree[i][0]<<" "<<pedigree[i][1]
+//											<<" "<<pedigree[i][2]<<"\n";
+		ind = _pedigree_pop[ pedigree[i][0] ];
+
+		ind->init(); //need to allocate traits' memory; warning: sets parents' ID to 0!!!
+		ind->setID( pedigree[i][0] );
+		ind->setFatherID( pedigree[i][1] );
+		ind->setMotherID( pedigree[i][2] );
+
+//		ind->show_up();
+	}
+
+	//create the genetics
+	map< unsigned long, Individual*>::const_iterator REC = _pedigree_pop.begin();
+
+	while(REC != _pedigree_pop.end()) {
+
+		//recursively create ancestors of an individual, and the individual by inheritance
+		// adding mutations as well
+		if(!create_individual_ancestors( REC->second ))
+			error("while creating individuals on a pedigree (ID=%i)\n",REC->first);
+
+		REC++;
+	}
+
+	//deal with pedigreed population
+	//for now, empty all patches and dump the ped pop in the first patch (offspring fems)
+	_popPtr->flush();
+	_popPtr->setCurrentAge(OFFSPRG);
+
+	Patch* patch = _popPtr->getPatch(0);
+
+	REC = _pedigree_pop.begin();
+	while(REC != _pedigree_pop.end()) {
+
+		patch->add(FEM, OFFSx, REC->second);
+
+		REC++;
+	}
+
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Cross::create_individual_ancestors
+// ----------------------------------------------------------------------------------------
+bool LCE_Cross::create_individual_ancestors(Individual* ind)
+{
+	Individual *mother = ind->getMother();
+	Individual *father = ind->getFather();
+	unsigned long sire = ind->getFatherID();
+	unsigned long dam = ind->getMotherID();
+
+	//the individual is set when the mum and dad ptrs are set, exit
+	if(mother && father) return true;
+
+	//check parents' ID for sampling in the whole pop; choose individuals in first patch
+	if(dam == 0) {
+
+		if(_popPtr->size(FEM, ADLTx, 0) != 0) {
+
+			mother = _popPtr->get(FEM, ADLTx, RAND::Uniform( _popPtr->size(FEM, ADLTx, 0) ), 0);
+
+		} else {
+			mother = _popPtr->makeNewIndividual(0, 0, FEM, 0);
+			mother->create_first_gen();
+		}
+
+		ind->setMother(mother);
+		ind->setMotherID(mother->getID());
+
+	} else if( !mother ) {
+
+		if( create_individual_ancestors( _pedigree_pop[ dam ] ) ) {
+			ind->setMother(_pedigree_pop[ dam ]);
+		}
+	}
+
+	//father
+	if(sire == 0) {
+
+		if(_popPtr->size(MAL, ADLTx, 0) != 0 ) {
+
+			father = _popPtr->get(MAL, ADLTx, RAND::Uniform( _popPtr->size(MAL, ADLTx, 0) ), 0);
+
+		} else {
+			father = _popPtr->makeNewIndividual(0, 0, MAL, 0);
+			father->create_first_gen();
+		}
+
+		ind->setFather(father);
+		ind->setFatherID(father->getID());
+
+	} else if(!father) {
+
+		if( create_individual_ancestors( _pedigree_pop[ sire ] ) )
+			ind->setFather( _pedigree_pop[ sire ] );
+
+	}
+
+	mother = ind->getMother();
+	father = ind->getFather();
+
+	if(mother && father) {
+
+//		cout << "create "<<ind->getID()<<" ("<<mother->getID()<<" + "<<father->getID()<<") "
+//				<<"("<<dam<<" + "<<sire<<")\n";
+
+		ind->create(true, true); //create with inheritance and mutation
+	}
+
+	return( mother && father ); //return false when parents are not created
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Cross::sampleAmongPop
@@ -503,7 +673,7 @@ void LCE_Cross::sampleAmongPop(Patch* patch, deque<Individual*>& males, unsigned
       
       if(dam == NULL) {d--; continue;}
       
-      //mate and breed
+      //mate and breed; ignore sex, put all offs in females' container
       for(unsigned int k = 0; k < _nOffspring; ++k) {
         
         patch->add(FEM, OFFSx, _popPtr->makeOffsprg(dam, sire, FEM, patch->getID()) );
@@ -545,7 +715,7 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
       
       if( !_doReplace ) females.erase(females.begin() + at);
       
-      //now mate and breed
+      //now mate and breed; ignore sex, put all offs in females' container
       for(unsigned int k = 0; k < _nOffspring; ++k) {
         
         patch->add(FEM, OFFSx, _popPtr->makeOffsprg(dam, sire, FEM, patch->getID()) );
@@ -554,6 +724,74 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
     }
   }
 }
+// ----------------------------------------------------------------------------------------
+
+//                             FHPedigreeReader
+// ----------------------------------------------------------------------------------------
+FHPedigreeReader::FHPedigreeReader(LCE_Cross* event):
+		EventFileHandler< LCE_Cross > (event, ".ped")
+{
+
+}
+void FHPedigreeReader::FHread (string& filename)
+{
+	ifstream FILE(filename.c_str(),ios::in);
+
+	if(!FILE) fatal("could not open pedigree input file \"%s\"\n",filename.c_str());
+
+	string ID, sire, dam;
+
+	unsigned int line = 0;
+
+	unsigned long * record = 0;
+
+	_pedigree.clear();
+
+	message("\n++++ reading pedigree file: %s\n",filename.c_str());
+
+	while(FILE){
+
+		line++;
+
+		FILE >> ID >> sire >> dam;
+
+		if(!FILE || FILE.eof()) break;
+
+		record = new unsigned long [3];
+
+		if(tstring::isanumber(ID)) record[0] = tstring::str2ulong(ID);
+		else if(tstring::isNA(ID)) record[0] = 0;
+		else {
+			error("%s: ID on line %i is not a number\n",filename.c_str(),line);
+			delete [] record; record = 0;
+			continue;
+		}
+
+		if(tstring::isanumber(sire)) record[1] = tstring::str2ulong(sire);
+		else if(tstring::isNA(sire)) record[1] = 0;
+		else {
+			error("%s: 'sire' on line %i is not a number\n",filename.c_str(),line);
+			delete [] record; record = 0;
+			continue;
+		}
+
+		if(tstring::isanumber(dam)) record[2] = tstring::str2ulong(dam);
+		else if(tstring::isNA(dam)) record[2] = 0;
+		else {
+			error("%s: 'dam' on line %i is not a number\n",filename.c_str(),line);
+			delete [] record; record = 0;
+			continue;
+		}
+//		cout<<line<<": "<<ID<<" "<<sire<<" "<<dam<<endl;
+
+		_pedigree.push_back(record);
+	}
+
+	if(FILE) FILE.close();
+
+	message("++++ pedigree has %i valid records\n", _pedigree.size());
+}
+
 // ----------------------------------------------------------------------------------------
 
 //                             LCE_Resize

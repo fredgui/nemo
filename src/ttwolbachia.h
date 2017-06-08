@@ -1,4 +1,4 @@
-/**  $Id: ttwolbachia.h,v 1.14 2016-03-03 15:22:17 fred Exp $
+/**  $Id: ttwolbachia.h,v 1.15 2016-10-31 14:37:18 fred Exp $
 *
 *  @file ttwolbachia.h
 *  Nemo2
@@ -192,7 +192,7 @@ class LCE_Breed_Wolbachia : public virtual LCE_Breed_base  {
   double _incomp_cost;
   double _fec_cost;
   double _infected_fec;
-  unsigned int _inoculum_size;
+  TMatrix* _inoculum_size;
   unsigned int _inoculum_time;
   unsigned int _model;
   

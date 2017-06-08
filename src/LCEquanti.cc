@@ -234,7 +234,7 @@ bool LCE_NtrlInit::setParameters ( )
   _paramSet->getMatrix("ntrl_init_patch_freq", &pat_mat);
 
   if( !setSpatialMatrix("ntrl_init_patch_freq", "num of neutral loci", &pat_mat, &_init_freq, _nLoci, patchNbr) )
-	  return false;
+    return false;
 
   return true;
 } 

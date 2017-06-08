@@ -1,4 +1,4 @@
-/**  $Id: simulation.cc,v 1.19 2016-03-09 14:31:45 fred Exp $
+/**  $Id: simulation.cc,v 1.20 2017-02-09 09:05:44 fred Exp $
  *
  *  @file simulation.cc
  *  Nemo2
@@ -302,7 +302,7 @@ bool SimRunner::run ( int ARGC, char **ARGV )
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2016 Frederic Guillaume");
+    message("\n  Copyright (C) 2006-2017 Frederic Guillaume");
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");

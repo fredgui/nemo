@@ -1,4 +1,4 @@
-/** $Id: metapop.h,v 1.15 2016-02-03 14:15:29 fred Exp $
+/** $Id: metapop.h,v 1.16 2016-09-28 14:57:03 fred Exp $
 *
 *  @file metapop.h
 *  Nemo2
@@ -41,10 +41,13 @@
 #include "MPImanager.h"
 #include "tmatrix.h"
 #include "output.h"
+#include "filehandler.h"
 
 class Patch;
 
 class LifeCycleEvent;
+
+class MPFileHandler;
 
 //CLASS METAPOP
 
@@ -79,8 +82,13 @@ class Metapop : public StorableComponent, public SimComponent, public IndFactory
 
 private:
   MPImanager *_mpimgr;
+
   /**The stat handler for the population stats*/
   MPStatHandler _statHandler;
+
+  /**The file handler used to save pedigree info.*/
+  MPFileHandler *_writer;
+
   /**The Patch container*/
   deque< Patch* > _vPatch;
   
@@ -219,7 +227,7 @@ public:
   ///@name Implementations
   ///@{
   //SimComponent implementation:
-  virtual void loadFileServices ( FileServices* loader ) {}
+  virtual void loadFileServices ( FileServices* loader );
   
   virtual void loadStatServices ( StatServices* loader ) {loader->attach(&_statHandler);}
   
@@ -391,8 +399,11 @@ public:
   
   void show_up();
 };
-
-//CLASS PATCH
+//------------------------------------------------------------------------------------------
+//
+//                                        CLASS PATCH
+//
+//------------------------------------------------------------------------------------------
 
 /**Second class in the metapopulation design structure, between the Metapop and Individual classes.
  * The Patch class is an abstraction of a sub-population or patch concept (also called a deme) in a metapopulation context.
@@ -704,6 +715,34 @@ class Patch
   
 };
 
+//------------------------------------------------------------------------------------------
+//
+//                                       MPFileHandler
+//
+//------------------------------------------------------------------------------------------
+class MPFileHandler : public FileHandler {
+
+	int _patch_sample_size;
+
+public:
+	MPFileHandler () : FileHandler(".ped"), _patch_sample_size(0) {}
+
+	virtual ~MPFileHandler() {}
+
+	void setOption(int size){_patch_sample_size = size;}
+
+	virtual void FHwrite();
+	virtual void FHread (string& filename){}
+
+	void createAndPrintSample (age_idx AGE, Patch* patch, ofstream& FH);
+	void printNoSample (sex_t SEX, age_idx AGE, Patch* patch, ofstream& FH);
+};
+
+//------------------------------------------------------------------------------------------
+//
+//                                  Metapop inline functions
+//
+//------------------------------------------------------------------------------------------
 inline unsigned int Metapop::size (age_idx IDX)
 { 
   return size(FEM, IDX) + size(MAL, IDX); 
@@ -801,5 +840,8 @@ inline void Metapop::addPatch (unsigned int num)
   for (unsigned int i = 0; i < num; i++)
     _vPatch.push_back(new Patch());
 }
+
+
+
 
 #endif

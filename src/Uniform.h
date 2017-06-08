@@ -1,4 +1,4 @@
-/**  $Id: Uniform.h,v 1.12 2016-03-09 14:32:31 fred Exp $
+/**  $Id: Uniform.h,v 1.13 2016-10-31 14:35:39 fred Exp $
 *
 *  @file Uniform.h
 *  Nemo2
@@ -508,6 +508,40 @@ public:
   }
 #endif
   
+
+  static inline void Sample (int from, int to, unsigned int num, int* result, bool replace)
+  {
+	  assert(from < to);
+
+	  unsigned int seq_length = to - from; //don't include last (to)
+
+	  assert(num <= seq_length);
+
+	  int *seq = new int [seq_length];
+
+	  seq[0] = from;
+
+	  for(unsigned int i = 1; seq[i-1] < to && i < seq_length; ++i) seq[i] = seq[i-1] + 1;
+
+	  if(!replace) { //without replacement
+
+		unsigned int size = seq_length, pos, last = seq_length - 1;
+
+		for (unsigned int i = 0; i < num; i++) {
+		  pos = RAND::Uniform(size);
+		  result[i] = seq[pos];
+		  seq[pos] = seq[last];
+//		  seq[last] = result[i]; useless operation
+		  size--; last--;
+		}
+
+	  } else { //with replacement
+		for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
+	  }
+
+	  delete [] seq;
+  }
+
   static inline void SampleSeq(int from, int to, int by, unsigned int num, int* result, bool replace = false)
   {
     assert(from < to && by < to && by > 0);
@@ -530,7 +564,7 @@ public:
         pos = RAND::Uniform(size);
         result[i] = seq[pos];
         seq[pos] = seq[last];
-        seq[last] = result[i];
+//        seq[last] = result[i]; useless operation
         size--; last--;
       }
       

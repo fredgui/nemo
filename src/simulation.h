@@ -1,4 +1,4 @@
-/**  $Id: simulation.h,v 1.10 2015-07-13 08:52:56 fred Exp $
+/**  $Id: simulation.h,v 1.11 2017-02-09 09:05:44 fred Exp $
 *
 *  @file simulation.h
 *  Nemo2
@@ -157,7 +157,7 @@ public:
     @param name the name of the (paramSet of the) LifeCycleEvent to execute.*/
   bool                             run_event              (string& name);
   /**Iterates the life cycle.
-    @param nb_gen number of iterations to perform*/
+    @param nb_gen number of iterations to perform. */
   void                             step                   (unsigned int nb_gen);
   
   /**Attach a pop to the simulation. Adds it to the components list.

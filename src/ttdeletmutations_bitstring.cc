@@ -1,4 +1,4 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.26 2016-03-03 15:21:04 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.cc,v 1.27 2016-10-31 14:38:35 fred Exp $
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2
@@ -145,6 +145,7 @@ bool TProtoDeletMutations_bitstring::setSelectionParameters ()
   _dist_p1 = get_parameter_value("delet_effects_dist_param1");
   _dist_p2 = get_parameter_value("delet_effects_dist_param2");
   
+  //for backward compatibility only, param removed
   _dominance_model = (int)get_parameter_value("delet_dominance_model");
   if(_dominance_model == -1) _dominance_model = 1; //1 means continuous; 2 means constant
   
@@ -1069,7 +1070,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   
   ifstream FILE(filename.c_str(),ios::in);
   
-  if(!FILE) fatal("could not open FSTAT input file \"%s\"\n",filename.c_str());
+  if(!FILE) fatal("could not open DELET input file \"%s\"\n",filename.c_str());
   
   unsigned int genot, age, sex, ped, origin, xline = 0;
   int pop;

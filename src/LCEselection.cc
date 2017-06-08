@@ -1,4 +1,4 @@
-/**  $Id: LCEselection.cc,v 1.23 2016-03-03 10:16:30 fred Exp $
+/**  $Id: LCEselection.cc,v 1.25 2016-10-31 15:18:35 fred Exp $
 *
 *  @file LCEselection.cc
 *  Nemo2
@@ -119,6 +119,8 @@ void LCE_Selection_base::loadFileServices ( FileServices* loader )
     
     Param* param = get_parameter("selection_output_logtime");
     
+    if(!param->isSet()) fatal("parameter \"selection_output_logtime\" is missing\n");
+
     if(param->isMatrix()) {
       
       TMatrix temp;
@@ -293,7 +295,7 @@ bool LCE_Selection_base::set_sel_model()
 
   
   // SET FUNCTION POINTERS TO FITNESS FUNCTIONS
-  cout<<"";
+
   string sel_model;
   
   _getRawFitness.clear();
@@ -379,7 +381,7 @@ bool LCE_Selection_base::set_sel_model()
 
       }
 
-    } else return error("wrong selection model, must be either \"fix\", \"direct\", or \"gaussian\".\n");
+    } else return error("wrong selection model, must be either \"fix\", \"direct\", \"quadratic\", or \"gaussian\".\n");
     
   }
   
@@ -835,7 +837,7 @@ void LCE_Selection_base::setScalingFactorMaxLocal (age_idx age, unsigned int p)
 // ----------------------------------------------------------------------------------------
 void LCE_Selection_base::setScalingFactorMaxGlobal (age_idx age, unsigned int p)
 {
-  if(p != 0) return; //we compupte the max fitness only once
+  if(p != 0) return; //we compute the max fitness only once
   _scaling_factor = 1;
   _scaling_factor = 1.0/getMaxFitness(age);
 }

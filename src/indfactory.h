@@ -1,4 +1,4 @@
-/** $Id: indfactory.h,v 1.8 2015-07-13 08:52:57 fred Exp $
+/** $Id: indfactory.h,v 1.9 2016-10-31 14:41:15 fred Exp $
 *
 *  @file indfactory.h
 *  Nemo2
@@ -73,8 +73,11 @@ public:
   void                    makePrototype               (map< trait_t,TraitPrototype* > TTlist);
   
   /**Reset the trait prototypes, mostly done to unregister the genetic maps.*/
-  void clearPrototype ( );
- 
+  void                    clearPrototype              ( );
+
+  /**Return an uninitialized copy of the individual prototype.*/
+  Individual*             getPrototypeClone           ( ) {return _protoIndividual.clone();}
+
   /**Creates a blank individual which has to be "decorated" later.
    * ID is set and new traits are allocated but no genetic data is created (i.e. TTrait::init_sequence() is not called).
    * Sex has to be set later too.

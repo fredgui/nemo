@@ -1,4 +1,4 @@
-/** $Id: param.cc,v 1.14 2016-03-10 14:56:14 fred Exp $
+/** $Id: param.cc,v 1.15 2016-10-31 14:40:00 fred Exp $
  *
  *  @file param.cc
  *  Nemo2
@@ -402,9 +402,7 @@ void Param::parse_matrix (TMatrix* mat)
     for(unsigned int j = 0; j < cols; ++j)
       mat->set(i,j,tmpMat[i][j]);
   
-//  for(int i = 0; i < rows; i++) {
-//    delete &(tmpMat[i]);
-//  }
+
   tmpMat.clear();
 }
 // ----------------------------------------------------------------------------------------

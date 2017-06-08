@@ -1,4 +1,4 @@
-/** $Id: tmatrix.h,v 1.11 2016-02-03 14:13:05 fred Exp $
+/** $Id: tmatrix.h,v 1.12 2016-09-28 14:58:43 fred Exp $
  *
  *  @file tmatrix.h
  *  Nemo2
@@ -57,12 +57,12 @@ public:
 	
   TMatrix  () : _rows(0), _cols(0), _length(0), _val(0) { }
   /**copy constructor.**/
-  TMatrix  (const TMatrix& mat)
+  TMatrix  (const TMatrix& mat) : _rows(0), _cols(0), _length(0), _val(0)
   {
     copy(mat);
   } 
   /**Creates an array of doubles of size = rows*cols**/
-  TMatrix ( unsigned int rows, unsigned int cols )
+  TMatrix ( unsigned int rows, unsigned int cols ) : _rows(0), _cols(0), _length(0), _val(0)
   {
     _length = rows*cols;
     _val = new double [_length];
@@ -77,6 +77,7 @@ public:
     _rows = mat._rows;
     _cols = mat._cols;
     _length = _rows*_cols;
+    if(_val) delete [] _val;
     _val = new double [_length];
     memcpy(_val,mat._val,_length*sizeof(double));
   }

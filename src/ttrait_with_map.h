@@ -1,4 +1,4 @@
-/**  $Id: ttrait_with_map.h,v 1.11 2015-07-13 08:52:58 fred Exp $
+/**  $Id: ttrait_with_map.h,v 1.12 2016-09-28 15:23:53 fred Exp $
  *
  *  @file ttrait_with_map.h
  *  Nemo2
@@ -95,6 +95,8 @@ public:
   
   ~GeneticMap() {reset_tables();}
   
+  bool getGeneticMap (trait_t trait, double** table, unsigned int table_length);
+
   double getResolution ( ) {return _resolution;}
   
   double setResolution (double val) 
@@ -210,7 +212,7 @@ public:
   
   bool setRecombinationMapRandom ();
   
-  bool setRecombinationMapNonRandom (TMatrix& lociPositions);
+  bool setRecombinationMapNonRandom (vector< vector<double> >* lociPositions);
   
   bool setRecombinationMapFixed ();
   

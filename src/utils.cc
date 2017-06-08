@@ -1,4 +1,4 @@
-/** $Id: utils.cc,v 1.5 2015-07-13 08:52:57 fred Exp $
+/** $Id: utils.cc,v 1.6 2016-10-31 14:40:19 fred Exp $
  *
  *  @file utils.cc
  *  Nemo2
@@ -94,7 +94,7 @@ bool setSpatialMatrix (string param, string numColCondition, TMatrix *inMat, TMa
   // 1. ncol == 1; same value for all 'traits' in a patch but varies among patches, with possible repetition of a pattern
   // 2. ncol == no traits && npat <= no patches; trait values change in each patch following a pattern (same if npat == 1)
   if(npat > patchNbr) {
-    error("The number of rows in \"%s\" is greater than the number of patches, must be at least equal to this.", param.c_str());
+    error("The number of rows in \"%s\" is greater than the number of patches, must be at least equal to it.", param.c_str());
     return false;
   }  
   if(ncol != 1 && ncol != nVal) {

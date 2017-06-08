@@ -1,4 +1,4 @@
-/** $Id: ttquanti.cc,v 1.35 2016-02-03 15:47:38 fred Exp $
+/** $Id: ttquanti.cc,v 1.37 2017-02-09 08:49:43 fred Exp $
  *
  *  @file ttquanti.cc
  *  Nemo2
@@ -87,7 +87,7 @@ _freqExtractor(0)
   add_parameter("quanti_allele_model",STR,false,false,0,0);
   add_parameter("quanti_allele_value",DBL,false,false,0,0);
   add_parameter("quanti_init_value",MAT,false,false,0,0);
-  add_parameter("quanti_init_model",INT,false,true,0,3);
+  add_parameter("quanti_init_model",INT,false,true,0,4);
   add_parameter("quanti_environmental_variance",DBL,false,false,0,0);
   
   add_parameter("quanti_mutation_rate",DBL,true,true,0,1, 0);
@@ -103,9 +103,8 @@ _freqExtractor(0)
   add_parameter("quanti_logtime",INT,false,false,0,0);
   add_parameter("quanti_dir",STR,false,false,0,0);
   
-  add_parameter("quanti_extract_freq",BOOL,false,false,0,0);
+  add_parameter("quanti_freq_output",BOOL,false,false,0,0);
   add_parameter("quanti_freq_logtime",INT,false,false,0,0);
-  add_parameter("quanti_freq_grain",DBL,false,false,0,0);
 }
 // ----------------------------------------------------------------------------------------
 // copy cstor
@@ -350,14 +349,14 @@ bool TProtoQuanti::setDiallelicMutationModel ()
         return false;
       }
       
-      if (tmp.nrows() == 1) {
+      if (tmp.nrows() == 1) { // store + and - allelic values
         
         for (unsigned i = 0; i < _nb_locus; ++i) {
           _allele_value[i][0] = tmp.get(0, i);
           _allele_value[i][1] = -_allele_value[i][0];
         }
         
-      } else if (tmp.nrows() == 2) {
+      } else if (tmp.nrows() == 2) { // store A and a allelic values
         
         for (unsigned i = 0; i < _nb_locus; ++i) {
           _allele_value[i][0] = tmp.get(0, i);
@@ -743,23 +742,26 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
   }
   
   //freq extractor
-  if(get_parameter("quanti_extract_freq")->isSet()) {
+  if(get_parameter("quanti_freq_output")->isSet()) {
     
     if(_freqExtractor == NULL) _freqExtractor = new TTQFreqExtractor(this);
     
+    _freqExtractor->resetTable();
+
     Param* param = get_parameter("quanti_freq_logtime");
     
     logtime = (param->isSet() ? (int)param->getValue() : 0);
     
-    _freqExtractor->set(true,(logtime != 0),1,logtime,0,get_parameter("quanti_dir")->getArg(),this);
+    //save multiple generations in a single file:
+    _freqExtractor->set(true, true, 1, logtime, 0, get_parameter("quanti_dir")->getArg(),this);
     
-    param = get_parameter("quanti_freq_grain");
-    
-    if( ! param->isSet() ) {
-      warning(" parameter \"quanti_freq_grain\" is not set, using 0.1\n");
-      _freqExtractor->set_granularity(0.1);
-    } else 
-      _freqExtractor->set_granularity(param->getValue());
+//    param = get_parameter("quanti_freq_grain");
+//
+//    if( ! param->isSet() ) {
+//      warning(" parameter \"quanti_freq_grain\" is not set, using 0.1\n");
+//      _freqExtractor->set_granularity(0.1);
+//    } else
+//      _freqExtractor->set_granularity(param->getValue());
     
     loader->attach(_freqExtractor);
     
@@ -882,6 +884,7 @@ inline void TTQuanti::init_sequence ()
   //1: init value = (trait value)/(2*_nb_locus) + 1 mutation/locus
   //2: init value = (trait value)/(2*_nb_locus) + 1 mutation/locus+make parts ==> mean trait value doesn't change
   //3: init value = (trait value + random deviate N(0,sdVm))/(2*_nb_locus) + 1 mutation/locus+make parts
+  //4: no variation and initialize with opposite effect alleles at alternating loci.
   
   //decide what initial value to use
   
@@ -911,17 +914,37 @@ inline void TTQuanti::init_sequence ()
   
   if(_myProto->_allele_model < 3) { //for the di-allelic models
     
-    for(unsigned int i = 0; i < _nb_locus; i++) {
-      pos = i * _nb_traits;
-      for(unsigned int j = 0; j < _nb_traits; j++) {
-        _sequence[0][pos] = _myProto->_allele_value[i][0]; //set with the positive allele value
-        _sequence[1][pos] = _myProto->_allele_value[i][0];
-        pos++;
-      }
+    if (_doInitMutation != 4){
+        for(unsigned int i = 0; i < _nb_locus; i++) {
+            pos = i * _nb_traits;
+            for(unsigned int j = 0; j < _nb_traits; j++) {
+                _sequence[0][pos] = _myProto->_allele_value[i][0]; //set with the positive allele value
+                _sequence[1][pos] = _myProto->_allele_value[i][0];
+                pos++;
+            }
+        }
+
+    } else {
+        //this is intended for a diallelic model with no initial variance
+        
+        for(unsigned int i = 0; i < _nb_locus; i++) {
+            pos = i * _nb_traits;
+            for(unsigned int j = 0; j < _nb_traits; j++) {
+                if (i % 2 == 0){
+                    _sequence[0][pos] = _myProto->_allele_value[i][0]; //set with the positive allele value
+                    _sequence[1][pos] = _myProto->_allele_value[i][0];
+                    pos++;
+                } else {
+                    _sequence[0][pos] = _myProto->_allele_value[i][0]*-1; //set with the negative allele value
+                    _sequence[1][pos] = _myProto->_allele_value[i][0]*-1;
+                    pos++;
+                }
+            }
+        }
+ 
     }
-    
   } else {
-    
+
     //set the allele values from the trait value
     for(unsigned int i = 0; i < _nb_locus; i++) {
       pos = i * _nb_traits;
@@ -933,8 +956,9 @@ inline void TTQuanti::init_sequence ()
     }
   }
   
+
   //add random effects to allele values if needed
-  if(_doInitMutation != 0) {
+  if(_doInitMutation != 0 & _doInitMutation != 4) {
     
     double *mut1, *mut2;
     unsigned int L;
@@ -2091,193 +2115,186 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
     }
   }
 }
+
 // ----------------------------------------------------------------------------------------
-// FHwrite
+// TTQFreqExtractor::resetTable
+// ----------------------------------------------------------------------------------------
+void TTQFreqExtractor::resetTable()
+{
+  if(_records.size() != 0) _records.clear();
+}
+// ----------------------------------------------------------------------------------------
+// TTQFreqExtractor::FHwrite
 // ----------------------------------------------------------------------------------------
 void TTQFreqExtractor::FHwrite()
 {
+  
   Metapop* pop = get_pop_ptr();
   int patchNbr = pop->getPatchNbr();
   Patch* current_patch;
   Individual* ind;
-  double **seq;
-  double **val_t1, **val_t2, *dist_t1[2];//, *dist_t2[2];
-  unsigned int t1=0, t2=0, bloc, genome_size=_FHLinkedTrait->get_nb_locus(),
-  _nb_trait=_FHLinkedTrait->get_nb_traits(), nb_locus = _FHLinkedTrait->get_nb_locus();
+//  TTQuanti* trait;
+//  double* Tval;
+  double **genes;
+  int total_size = 0;
   
-  std::string filename = get_filename();
+  double *snp_tab;
+//  double *snp_tab2;
   
-  std::ofstream FILE (filename.c_str(), ios::out);
+  double **snp_allele = _FHLinkedTrait->get_allele_values();
   
-  if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
   
-  FILE.close();
+  unsigned int loc, rec;
+  unsigned int nb_trait = _FHLinkedTrait->get_nb_traits();
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
   
-  age_t pop_age = pop->getCurrentAge();
   
-  if( (pop_age & ADULTS) != 0) {
+  snp_tab = new double [ (nb_trait * nb_locus) ];
+  
+//  snp_allele = new double [ (nb_trait * nb_locus)];
+  
+  
+  ostringstream REC;
+  string current;
+  
+  //first generation to record, build the record table;
+  
+  if(pop->getCurrentGeneration() == this->get_GenerationOccurrence() ||
+      pop->getCurrentGeneration() == 1) {
     
-    unsigned int val_size = pop->size(ADULTS) * _nb_trait * 2;
-    //    cout<<"allocating the val arrays (size "<<val_size<<")"<<endl;
-    val_t1 = new double* [ nb_locus ];
-    val_t2 = new double* [ nb_locus ];
+    resetTable();
     
-    for(unsigned int i = 0; i < nb_locus; i++) {
-      val_t1[i] = new double [ val_size ];
-      val_t2[i] = new double [ val_size ];
-    }
-    //    cout<<"getting the values"<<endl;
-    for(int i = 0; i < patchNbr; i++) {
-      
-      current_patch = pop->getPatch(i);
-      
-      for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
-        
-        ind = current_patch->get(FEM, ADLTx, j);
-        
-        seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-        
-        for(unsigned int k = 0; k < nb_locus; ++k) {
-          bloc = k * _nb_trait;
-          t2 = t1 = bloc * 2;
-          val_t1[k][ t1++ ] = seq[0][bloc];
-          val_t1[k][ t1++ ] = seq[1][bloc];
-          val_t1[k][ t1++ ] = seq[0][bloc + genome_size];
-          val_t1[k][ t1 ] = seq[1][bloc + genome_size];
-          bloc++;
-          val_t2[k][ t2++ ] = seq[0][bloc];
-          val_t2[k][ t2++ ] = seq[1][bloc];
-          val_t2[k][ t2++ ] = seq[0][bloc + genome_size];
-          val_t2[k][ t2 ] = seq[1][bloc + genome_size];
-        }
-        
-      }
-      
-      for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
-        ind = current_patch->get(MAL, ADLTx, j);
-        seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-        
-        for(unsigned int k = 0; k < nb_locus; ++k) {
-          bloc = k * _nb_trait;
-          t2 = t1 = bloc * 2;
-          val_t1[k][ t1++ ] = seq[0][bloc];
-          val_t1[k][ t1++ ] = seq[1][bloc];
-          val_t1[k][ t1++ ] = seq[0][bloc + genome_size];
-          val_t1[k][ t1 ] = seq[1][bloc + genome_size];
-          bloc++;
-          val_t2[k][ t2++ ] = seq[0][bloc];
-          val_t2[k][ t2++ ] = seq[1][bloc];
-          val_t2[k][ t2++ ] = seq[0][bloc + genome_size];
-          val_t2[k][ t2 ] = seq[1][bloc + genome_size];
+    //create header
+    _records.push_back("pop trait locus allele g" + tstring::int2str(pop->getCurrentGeneration()));
+    
+    rec = 1;
+    for(int i = 0; i < patchNbr; i++)
+      for(unsigned int k = 0; k < nb_trait; k++) {
+        for(unsigned int l = 0; l < nb_locus; l++) {
+                    
+          REC<<i+1<<" "<<k+1<<" "<<l+1<<" "<<snp_allele[l][0];  //only '+' or 'A' allele
+          
+          _records.push_back(REC.str());
+          
+          REC.str("");
+          
         }
       }
-    }//end for patchNbr
-    //dump the values to a text file
-    filename += "tot";
     
-    FILE.open(filename.c_str(), ios::out);
+  } else { //add a 'column' for each generation recorded
     
-    if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
+    current =  _records[0];
     
-    for(unsigned int j = 0; j < nb_locus; j++)
-      FILE<<"t1.l"<<j+1<<" ";
-    for(unsigned int j = 0; j < nb_locus; j++)
-      FILE<<"t2.l"<<j+1<<" ";
+    _records[0] = current + " g" + tstring::int2str(pop->getCurrentGeneration());
+  }
+  
+  
+  //ONLY IMPLEMENTED FOR DIALLELIC LOCI!
+  
+  rec = 1;
+  for(int i = 0; i < patchNbr; i++) {
     
-    FILE<<endl;
+
+    current_patch = pop->getPatch(i);
     
-    for(unsigned int i = 0; i < val_size; i++) {
-      
-      for(unsigned int j = 0; j < nb_locus; j++)
-        FILE<<val_t1[j][i]<<" ";
-      
-      for(unsigned int j = 0; j < nb_locus; j++)
-        FILE<<val_t2[j][i]<<" ";
-      
-      FILE<<endl;
-    }
-    FILE.close();
+    // fill the SNP_alleles with the first individual's haplotype, for comparison purposes:
+//    ind = current_patch->get(FEM, ADLTx, 0);
+//    genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
     
-    //find min and max:
-    double min1=0, max1=0, range1, min2=0, max2=0, range2;
-    //    cout<<"find the bounds"<<endl;
-    for(unsigned int i = 0; i < nb_locus; i++) 
-      for(unsigned int j = 0; j < val_size; i++) {
-        min1 = (min1 < val_t1[i][j] ? min1 : val_t1[i][j]);
-        max1 = (max1 > val_t1[i][j] ? max1 : val_t1[i][j]);
-        min2 = (min2 < val_t2[i][j] ? min2 : val_t2[i][j]);
-        max2 = (max2 > val_t2[i][j] ? max2 : val_t2[i][j]);
+    for(unsigned int k = 0; k < nb_trait; k++) {
+      for(unsigned int l = 0; l < nb_locus; l++) {
+        loc = l * nb_trait + k;
+        snp_tab [loc] = 0;
       }
+    }
     
-    range1 = max1 - min1;
-    range2 = max2 - min2;
+    total_size = 0;
+    total_size += current_patch->size(FEM, ADLTx);
+    total_size += current_patch->size(MAL, ADLTx);
     
-    //    cout<<"trait1: max "<<max1<<" min "<<min1<<" range "<<range1<<endl;
-    //    cout<<"trait2: max "<<max2<<" min "<<min2<<" range "<<range2<<endl;
-    max1 = (max1 > max2 ? max1 : max2);
-    min1 = (min1 < min2 ? min1 : min2);
-    range1 = max1 - min1;
-    //    cout<<"total: max "<<max1<<" min "<<min1<<" range "<<range1<<endl;
     
-    unsigned int dist_size1 = (unsigned int)ceil(range1 / _granularity);
-    //    cout<<"allocating the dist array size "<<dist_size1<<endl;
-    dist_t1[0] = new double [dist_size1];
-    dist_t1[1] = new double [dist_size1];
-    
-    for(unsigned int i = 0; i < dist_size1; ++i) 
-      dist_t1[0][i] = dist_t1[1][i] = 0;
-    
-    //    unsigned int dist_size2 = (unsigned int)ceil(range1 / _granularity);
-    //    cout<<"allocating the dist array size "<<dist_size<<endl;
-    //    dist_t2[0] = new double [dist_size2];
-    //    dist_t2[1] = new double [dist_size2];    
-    //    
-    //    for(unsigned int i = 0; i < dist_size2; ++i) 
-    //      dist_t2[0] = dist_t2[1] = 0;
-    
-    for(unsigned int i = 0; i < nb_locus; i++)
-      for(unsigned int j = 0; j < val_size; j++) {
-        val_t1[i][j] -= min1;
-        dist_t1[1][ (unsigned int)floor(val_t1[i][j] / _granularity) ]++;
+    for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
+      
+      ind = current_patch->get(FEM, ADLTx, j);
+      
+      genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+      
+      
+      for(unsigned int k = 0; k < nb_trait; k++) {
+        for(unsigned int l = 0; l < nb_locus; l++) {
+          loc = l * nb_trait + k;
+          
+          if (genes[0][loc] == snp_allele[l][0]){
+            snp_tab [loc] += 1;
+          }
+          
+          if (genes[1][loc] == snp_allele[l][0]){
+            snp_tab [loc] += 1;
+          }
+          
+        }
+      }
+      
+      
+    }
+
+
+    for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
+      
+      ind = current_patch->get(MAL, ADLTx, j);
+      
+      genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+      
+      for(unsigned int k = 0; k < nb_trait; k++) {
+        for(unsigned int l = 0; l < nb_locus; l++) {
+          loc = l * nb_trait + k;
+          
+          if (genes[0][loc] == snp_allele[l][0]){
+            snp_tab [loc] += 1;
+          }
+          if (genes[1][loc] == snp_allele[l][0]){
+            snp_tab [loc] += 1;
+          }
+        }
+      }
+      
+      
+    }
+
+    //calculate and record frequencies
+    for(unsigned int k = 0; k < nb_trait; k++) {
+      for(unsigned int l = 0; l < nb_locus; l++) {
         
-        val_t2[i][j] -= min1;
-        dist_t1[1][ (unsigned int)floor(val_t2[i][j] / _granularity) ]++;
+        loc = l * nb_trait + k;
+        //rec = i*nb_trait*nb_locus + k*nb_locus + l;
+        
+        assert(rec < _records.size());
+        
+        current = _records[ rec ];
+        
+        _records[ rec ] = _records[ rec ] + " " + tstring::dble2str( (snp_tab[loc] / (2 * total_size)) );
+        
+        rec++;
       }
+    }    
+  }
+  
+  
+  delete [] snp_tab;
+  
+  if(pop->getCurrentGeneration() == pop->getGenerations() ) { //have we reached the last generation?
     
-    min1 += _granularity/2.0;
-    //    min2 += _granularity/2.0;
-    filename = get_filename();
+    std::string filename = get_path() + get_service()->getReplicateFileName() + get_extension();
+    std::ofstream FILE ;
     
+    //open for writing
     FILE.open(filename.c_str(), ios::out);
     
-    if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
+    if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
     
-    FILE<<"val freq"<<endl;
-    
-    val_size *= 2 * nb_locus;
-    for(unsigned int i = 0; i < dist_size1; ++i) {
-      dist_t1[1][i] /= val_size;
-      dist_t1[0][i] = min1 + i * _granularity;
-      FILE<<dist_t1[0][i]<<" "<<dist_t1[1][i]<<endl;
-    }
+    for(unsigned int i = 0; i < _records.size(); ++i)
+      FILE<<_records[i]<<endl;
     
     FILE.close();
-    
-    //    cout<<"trait2 distribution:"<<endl;
-    //    for(unsigned int i = 0; i < dist_size2; ++i) {
-    //      dist_t2[1][i] /= val_size;
-    //      dist_t2[0][i] = min2 + i * _granularity;
-    //      cout<<dist_t2[0][i]<<"\t"<<dist_t2[1][i]<<endl;
-    //    }
-    
-    for(unsigned int i = 0; i < nb_locus; i++){
-      delete [] val_t1[i];
-      delete [] val_t2[i];
-    }
-    
-    delete [] val_t1;
-    delete [] val_t2;
-    
-  } else
-    warning("TTQuantiFH::FHwrite:metapop empty or age flag not set, not writing.\n");
+  }
 }

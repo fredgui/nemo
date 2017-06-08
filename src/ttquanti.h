@@ -1,4 +1,4 @@
-/** $Id: ttquanti.h,v 1.17 2016-03-03 15:20:13 fred Exp $
+/** $Id: ttquanti.h,v 1.19 2017-02-09 08:49:43 fred Exp $
 *
 *  @file ttquanti.h
 *  Nemo2
@@ -61,7 +61,7 @@ public:
                 _mutationFuncPtr(0),_doInitMutation(1),_inherit(0),_eVariance(0)
   { }
   
-  TTQuanti (const TTQuanti& T)  : _sequence(0),_nb_locus(T._nb_locus),_nb_traits(T._nb_traits),
+  TTQuanti (const TTQuanti& T) : _sequence(0),_nb_locus(T._nb_locus),_nb_traits(T._nb_traits),
     _seq_length(T._seq_length),_genomic_mutation_rate(T._genomic_mutation_rate),
     _myProto(T._myProto),_getMutationValues(T._getMutationValues),
     _mutationFuncPtr(T._mutationFuncPtr),_doInitMutation(T._doInitMutation),_inherit(T._inherit),
@@ -297,8 +297,11 @@ public:
   double getEigenVectorEltPerPatch (unsigned int p, unsigned int v) {return _peigvect[p][v];}
   double getSkewPerPatch           (unsigned int i, unsigned int p);
 };
-
-
+// ------------------------------------------------------------------------------
+/**
+ *  TTQuantiFH
+ */
+// ------------------------------------------------------------------------------
 class TTQuantiFH : public TraitFileHandler<TProtoQuanti> {
 
   string _output_option;
@@ -313,12 +316,20 @@ public:
   void print(ofstream& FH, age_idx Ax, bool print_gene, bool print_genotype);
   virtual void FHread (string& filename) {}
 };
-
+// ------------------------------------------------------------------------------
+/**
+ *  TTQFreqExtractor
+ */
+// ------------------------------------------------------------------------------
 class TTQFreqExtractor : public TraitFileHandler<TProtoQuanti> {
-  double _granularity;
+
+  vector< string > _records;
+
 public:
-  TTQFreqExtractor(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".qfreq"), _granularity(0) {}
-  void set_granularity (double val) {_granularity = val;}
+  TTQFreqExtractor(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".qfreq") {}
+
+  void resetTable();
+
   virtual ~TTQFreqExtractor () {}
   virtual void FHwrite ();
   virtual void FHread (string& filename) {}

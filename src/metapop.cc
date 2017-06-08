@@ -1,4 +1,4 @@
-/** $Id: metapop.cc,v 1.18 2015-07-13 08:52:57 fred Exp $
+/** $Id: metapop.cc,v 1.19 2016-09-28 14:57:03 fred Exp $
  *
  *  @file metapop.cc
  *  Nemo2
@@ -43,7 +43,6 @@
 #include "lifecycleevent.h"
 #include "simulation.h"
 #include "simenv.h"
-#include "filehandler.h"
 
 using namespace std;
 
@@ -52,15 +51,11 @@ extern MPIenv *_myenv;
 // ----------------------------------------------------------------------------------------
 // constructor
 // ----------------------------------------------------------------------------------------
-Metapop::Metapop() : _mpimgr(0), _statHandler(), _loader(), _source(0), _source_preserve(0), 
-_source_load(0),
-_source_replicates(0), _source_replicate_digits(0), 
-_source_generation(0), _source_load_periodicity(0),
-_patchNbr(0), _patchK(0),
-_patchKfem(0), _patchKmal(0), 
-_generations(0), _replicates(0), 
-_currentGeneration(0), _currentReplicate(0),
-_currentAge(NONE), _requiredAge(0)
+Metapop::Metapop() : _mpimgr(0), _statHandler(), _writer(0),_loader(), _source(0),
+_source_preserve(0), _source_load(0), _source_replicates(0), _source_replicate_digits(0),
+_source_start_at_replicate(1), _source_generation(0), _source_load_periodicity(0),
+_patchNbr(0), _patchK(0), _patchKfem(0), _patchKmal(0), _generations(0), _replicates(0),
+_currentGeneration(0), _currentReplicate(0), _currentAge(NONE), _requiredAge(0)
 {
   set_paramset("population", true, this);
   ParamUpdater<Metapop>* upd = new ParamUpdater<Metapop>( &Metapop::updatePopulationParameters );
@@ -69,6 +64,11 @@ _currentAge(NONE), _requiredAge(0)
   add_parameter("patch_nbmal",INT,false,false,0,0, upd);
   add_parameter("patch_number",INT,false,false,0,0, upd);
   
+  add_parameter("pop_output", BOOL, false, false, 0, 0);
+  add_parameter("pop_output_dir", STR, false, false, 0, 0);
+  add_parameter("pop_output_logtime", INT, false, false, 0, 0);
+  add_parameter("pop_output_patch_sample_size", INT, false, false, 0, 0);
+
   upd = new ParamUpdater<Metapop>( &Metapop::setSourceParameters );
   add_parameter("source_pop",STR,false,false,0,0, upd);
   add_parameter("source_file_type",STR,false,false,0,0, upd);
@@ -239,6 +239,42 @@ bool Metapop::updatePopulationParameters ()
   //fusion of existing pop is not possible here, 
   //the individuals are flushed when deleting the patches
   return true;
+}
+// ----------------------------------------------------------------------------------------
+// loadFileServices
+// ----------------------------------------------------------------------------------------
+void Metapop::loadFileServices ( FileServices* loader )
+{
+
+  if(get_parameter("pop_output")->isSet()){
+
+	  if(_writer == 0) _writer = new MPFileHandler();
+
+	  int size = 0;
+
+	  if(get_parameter("pop_output_patch_sample_size")->isSet())
+		  size = get_parameter_value("pop_output_patch_sample_size");
+
+	  _writer->setOption(size);
+
+	  Param* param = get_parameter("pop_output_logtime");
+
+	  if(param->isMatrix()) {
+
+		TMatrix temp;
+		param->getMatrix(&temp);
+		_writer->set_multi(true, true, 1, &temp, get_parameter("pop_output_dir")->getArg());
+
+	  } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
+		_writer->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
+					 0, get_parameter("pop_output_dir")->getArg());
+
+	  loader->attach(_writer);
+
+  } else if(_writer) {
+	  delete _writer;
+	  _writer = NULL;
+  }
 }
 // ----------------------------------------------------------------------------------------
 // buildPatchArray
@@ -1031,3 +1067,118 @@ void Metapop::show_up()
     _vPatch[i]->show_up();
 }
 
+//------------------------------------------------------------------------------------------
+//
+//                                       MPFileHandler
+//
+//------------------------------------------------------------------------------------------
+void MPFileHandler::FHwrite()
+{
+	if (!_pop->isAlive()) return; //don't write anything if pop is extinct
+
+
+	std::string filename = get_filename();
+
+	std::ofstream FILE (filename.c_str(), ios::out);
+
+	if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
+
+	FILE << "ID dad mum sex age home pop\n";
+
+	Patch* patch;
+
+	if(_patch_sample_size == 0) {
+
+		for(unsigned int i = 0; i < _pop->getPatchNbr(); ++i) {
+
+			patch = _pop->getPatch(i);
+
+			for(unsigned int S = 0; S < 2; ++S){
+
+				printNoSample((sex_t)S, OFFSx, patch, FILE);
+
+				printNoSample((sex_t)S, ADLTx, patch, FILE);
+
+			}
+		}
+
+	} else {
+
+		for(unsigned int i = 0; i < _pop->getPatchNbr(); ++i) {
+
+			patch = _pop->getPatch(i);
+
+			createAndPrintSample(OFFSx, patch, FILE);
+
+			createAndPrintSample(ADLTx, patch, FILE);
+		}
+	}
+
+	FILE.close();
+
+}
+
+void MPFileHandler::printNoSample (sex_t SEX, age_idx AGE, Patch* patch, ofstream& FH )
+{
+	Individual* ind;
+	for(unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
+
+		ind = patch->get(SEX, AGE, j);
+
+		FH<< ind->getID() << " " << ind->getFatherID() << " " << ind->getMotherID()
+			<< " " << SEX << " " << AGE << " " << ind->getHome()+1
+			<< " " << patch->getID()+1 << endl;
+	}
+}
+
+void MPFileHandler::createAndPrintSample (age_idx AGE, Patch* patch, ofstream& FH)
+{
+	Individual* ind;
+	unsigned int size_fem = patch->size(FEM, AGE);
+	unsigned int size_mal = patch->size(MAL, AGE);
+	unsigned int sample_size;
+
+	int* sample = NULL;
+
+	//Females -----------------------------------------------------------------------------
+	sample_size = (_patch_sample_size < size_fem ? _patch_sample_size : size_fem);
+
+	if( sample_size != 0) {
+
+		sample = new int[sample_size];
+
+		RAND::Sample(0, size_fem, sample_size, sample, false);
+
+		for(unsigned int j = 0; j < sample_size; ++j) {
+
+			ind = patch->get(FEM, AGE, sample[j]);
+
+			FH<< ind->getID() << " " << ind->getFatherID() << " " << ind->getMotherID()
+				<< " " << FEM << " " << AGE << " " << ind->getHome()+1
+				<< " " << patch->getID()+1 << endl;
+		}
+	}
+
+	//Males -------------------------------------------------------------------------------
+	sample_size = (_patch_sample_size < size_mal ? _patch_sample_size : size_mal);
+
+	if( sample_size != 0) {
+
+		if(sample) delete [] sample;
+
+		sample = new int[sample_size];
+
+		RAND::Sample(0, size_mal, sample_size, sample, false);
+
+		for(unsigned int j = 0; j < sample_size; ++j) {
+
+			ind = patch->get(MAL, AGE, sample[j]);
+
+			FH<< ind->getID() << " " << ind->getFatherID() << " " << ind->getMotherID()
+				<< " " << MAL << " " << AGE << " " << ind->getHome()+1
+				<< " " << patch->getID()+1 << endl;
+		}
+	}
+
+	if(sample) delete [] sample;
+}

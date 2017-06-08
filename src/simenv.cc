@@ -37,6 +37,7 @@
 #include "LCEselection.h"
 #include "LCEcomposite.h"
 #include "LCEquanti.h"
+#include "LCEmutator.h"
 #include "servicenotifiers.h"
 #include "ttneutralgenes.h"
 #include "ttdeletmutations_bitstring.h"
@@ -82,6 +83,7 @@ void SIMenv::loadDefaultComponents( SimRunner* sim )
   sim->add_LCE(new LCE_QuantiInit());
   sim->add_LCE(new LCE_NtrlInit());
   sim->add_LCE(new LCE_Init_BDMI());
+//  sim->add_LCE(new LCE_Mutator());
   sim->build_allParams();
   
 }

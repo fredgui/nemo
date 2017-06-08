@@ -250,7 +250,7 @@ public:
   void write_GENEPOP();
   void write_FSTAT();
   void write_Fst_i();
-  void write_freq();
+//  void write_freq();
   void write_varcompWC();
   
   void setOutputOption(string opt);

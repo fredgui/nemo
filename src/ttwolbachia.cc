@@ -1,4 +1,4 @@
-/** $Id: ttwolbachia.cc,v 1.16 2015-07-13 08:52:59 fred Exp $
+/** $Id: ttwolbachia.cc,v 1.17 2016-10-31 14:37:18 fred Exp $
 *
 *
 *  @file ttwolbachia.cc
@@ -33,6 +33,7 @@
 #include "metapop.h"
 #include "simenv.h"
 #include "output.h"
+#include "utils.h"
 
 // ----------------------------------------------------------------------------------------
 // 
@@ -112,8 +113,9 @@ bool TTWolbachia::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 bool TTWolbachiaSH::setStatRecorders(string& token)
 {
-  cout << "TTWolbachiaSH::setStatRecorders("<<token<<")\n";
-  if(token.compare("wolbachia") == 0) {
+//  cout << "TTWolbachiaSH::setStatRecorders("<<token<<")\n";
+
+  if(token == "wolbachia") {
     
 	  add("Wolbachia female infection (offsprng)","off.fwoinf",OFFSPRG,1,0,0,&TTWolbachiaSH::getMeanOffsprgInfection,0,0);
 	  add("Wolbachia male infection   (offsprng)","off.mwoinf",OFFSPRG,0,0,0,&TTWolbachiaSH::getMeanOffsprgInfection,0,0);
@@ -123,7 +125,7 @@ bool TTWolbachiaSH::setStatRecorders(string& token)
     add("Wolbachia demic infection variance   ","wolb.infvar",ADULTS,0,0,&TTWolbachiaSH::getDemicInfectionVar,0,0,0);
     add("Wolbachia demic extinction rate      ","wolb.extrate",ADULTS,0,0,&TTWolbachiaSH::getDemicExtinctionRate,0,0,0);
     
-  } else if(token.compare("wolbachia_perpatch") == 0) {
+  } else if(token == "wolbachia_perpatch") {
     
     ostringstream name, sub_name;
     
@@ -173,7 +175,7 @@ _writer(0)
   new ParamUpdater< LCE_Breed_Wolbachia > (&LCE_Breed_Wolbachia::setParameters);
   add_parameter("wolbachia_fecundity_cost",DBL,true,true,-1,1, updater);
   add_parameter("wolbachia_incompatibility_cost",DBL,true,true,-1,1, updater);
-  add_parameter("wolbachia_inoculum_size",INT,true,false,0,0, updater);
+  add_parameter("wolbachia_inoculum_size",MAT,true,false,0,0, updater);
   add_parameter("wolbachia_inoculum_time",INT,true,false,0,0, updater);
   add_parameter("wolbachia_model",INT,false,true,1,2, updater);
   add_parameter("wolbachia_output_dir", STR, false, false, 0, 0);
@@ -193,9 +195,19 @@ bool LCE_Breed_Wolbachia::setParameters ()
   _fec_cost = this->get_parameter_value("wolbachia_fecundity_cost");
   _infected_fec = this->getMeanFecundity(0) * (1 - _fec_cost);
   _incomp_cost = this->get_parameter_value("wolbachia_incompatibility_cost");
-  _inoculum_size = (unsigned int)this->get_parameter_value("wolbachia_inoculum_size");
   _inoculum_time = (unsigned int)this->get_parameter_value("wolbachia_inoculum_time");
   
+  TMatrix tmp;
+
+  get_parameter("wolbachia_inoculum_size")->getMatrix(&tmp);
+
+  if( !_inoculum_size ) _inoculum_size = new TMatrix();
+
+  if(tmp.ncols() == 2 && tmp.nrows() == _popPtr->getPatchNbr())
+	  _inoculum_size->copy(tmp);
+  else
+	  setSpatialMatrix("wolbachia_inoculum_size", "2", &tmp, _inoculum_size, 2, _popPtr->getPatchNbr());
+
   if (get_parameter("wolbachia_model")->isSet()) {
     _model = (unsigned int)get_parameter_value("wolbachia_model");
   } else
@@ -240,7 +252,8 @@ void LCE_Breed_Wolbachia::execute ()
 #endif
   double infection_status;
   
-  if( _popPtr->getCurrentGeneration() == _inoculum_time) inoculate_wolbachia();
+  if( _popPtr->getCurrentGeneration() == _inoculum_time) {
+	   inoculate_wolbachia();}
   
   if( _popPtr->getCurrentGeneration() > _inoculum_time) {
     
@@ -365,7 +378,7 @@ void LCE_Breed_Wolbachia::wolbachia_model_2 ()
 void LCE_Breed_Wolbachia::inoculate_wolbachia ()
 {
   Patch* current_patch;
-  bool T = 1, ok = false;
+  bool T = 1;
   
   for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
@@ -373,16 +386,17 @@ void LCE_Breed_Wolbachia::inoculate_wolbachia ()
     
     if(current_patch->get_isExtinct()) continue;
     
-    if(_inoculum_size <= current_patch->size(FEM, ADLTx) && _inoculum_size <= current_patch->size(MAL, ADLTx)){
-      for (unsigned int j = 0; j < _inoculum_size; j++) {
-        current_patch->get(FEM, ADLTx, j)->setTrait(_LCELinkedTraitIndex,&T);
-        //        current_patch->get(MAL, ADLTx, j)->setTrait(_LCELinkedTraitIndex,&T);
+      for (unsigned int j = 0;
+    		  j < _inoculum_size->get(i, 0) && j < current_patch->size(FEM, ADLTx); j++) {
+        current_patch->get(FEM, ADLTx, j)->setTrait(_LCELinkedTraitIndex, &T);
       }
-      ok = true;
+
+    for (unsigned int j = 0;
+    		j < _inoculum_size->get(i, 1) && j < current_patch->size(MAL, ADLTx); j++) {
+        current_patch->get(MAL, ADLTx, j)->setTrait(_LCELinkedTraitIndex, &T);
     }
-    break;
   }
-  if(!ok) fatal("could not inoculate wolbachia, check the inoculum size!\n");
+//  if(!ok) fatal("could not inoculate wolbachia, check the inoculum size!\n");
 }
 //----------------------------------------------------------------------------------------
 // LCE_Breed_Wolbachia::getFemaleInfection

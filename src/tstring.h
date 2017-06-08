@@ -1,4 +1,4 @@
-/** $Id: tstring.h,v 1.11 2015-07-13 08:52:59 fred Exp $
+/** $Id: tstring.h,v 1.12 2016-09-28 14:59:09 fred Exp $
  *
  *  @file tstring.h
  *  Nemo2
@@ -52,6 +52,17 @@ public:
   {
     istringstream IN(str);
     unsigned int i;
+    IN >> i;
+    return i;
+  }
+  // ----------------------------------------------------------------------------------------
+  // str2uint
+  // ----------------------------------------------------------------------------------------
+  /**Converts a string into an unsigned integer.*/
+  static unsigned long str2ulong (const string& str)
+  {
+    istringstream IN(str);
+    unsigned long i;
     IN >> i;
     return i;
   }
@@ -381,6 +392,24 @@ public:
     return true;
   }
   
+
+  /**Check whether the string is NA | NaN.*/
+   static bool isNA(const string& str)
+   {
+     if("NA" == str) return true;
+
+     if("na" == str) return true;
+
+     if("NaN" == str) return true;
+
+     if("NAN" == str) return true;
+
+     if("nan" == str) return true;
+
+     return false;
+   }
 };
+
+
 
 #endif

@@ -1,4 +1,4 @@
-/** $Id: param.h,v 1.13 2016-03-10 14:56:14 fred Exp $
+/** $Id: param.h,v 1.14 2016-10-31 14:39:40 fred Exp $
  *
  *  @file param.h
  *  Nemo2
@@ -115,7 +115,7 @@ class Param
     /**Sets the parameter's name**/
     void            setName             (string value)          {_name = value;}
     /**Sets the parameter's argument**/
-    void            setArg              (string value)          {_arg = value;}
+    void            setArg              (string value)          {_arg = value; _input_arg = value;}
     /**Sets the parameter's type (see types.h)**/
     void            setType             (param_t value)         {_type = value;}
     /**Sets the _isSet flag**/

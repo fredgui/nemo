@@ -1,4 +1,4 @@
- /**  $Id: ttrait_with_map.cc,v 1.19 2015-07-13 08:52:56 fred Exp $
+ /**  $Id: ttrait_with_map.cc,v 1.20 2016-09-28 15:23:53 fred Exp $
  *
  *  @file ttrait_with_map.cc
  *  Nemo2
@@ -159,38 +159,36 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
       error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",prefix.c_str(), param_name.c_str());
       return false;
     }
-      
-    get_parameter(param_name)->getMatrix(&tmp_matx);
-    
-    _numChromosome = tmp_matx.getNbRows();
-     
     //the genetic map gives the position of each locus on the map
-    if(tmp_matx.length() != _numLoci) {
-      error("Number of loci in \"%s_genetic_map\" different from number of loci for trait \"%s\"\n",prefix.c_str(), prefix.c_str());
-      return false;
-    }
+    vector< vector<double> > tmp_varmatx;
+
+    get_parameter(param_name)->getVariableMatrix(&tmp_varmatx);
     
+    _numChromosome = tmp_varmatx.size();
+     
     param_name = prefix + "_chromosome_num_locus";
+    
     if ( get_parameter(param_name)->isSet() ) {
-      warning("%s\"_chromosome_num_locus\" is not used with %s\"_genetic_map\", ignoring it.\n", prefix.c_str(), prefix.c_str());
+      warning("\"%s_chromosome_num_locus\" is not used with \"%s_genetic_map\", ignoring it.\n", prefix.c_str(), prefix.c_str());
     }
     
-    if(_numLoci % _numChromosome != 0) {
-      
-      error("Loci cannot be evenly distributed on chromosome map for trait %s\n", prefix.c_str());
-      return false;
-      
-    } else {
-      
-      assert(_numLociPerChrmsm == NULL);
-      
-      _numLociPerChrmsm = new unsigned int[_numChromosome];
-      
-      for (unsigned int i = 0; i < _numChromosome; ++i)
-        _numLociPerChrmsm[i] = _numLoci / _numChromosome;
+    assert(_numLociPerChrmsm == NULL);
+
+    _numLociPerChrmsm = new unsigned int[_numChromosome];
+
+    unsigned int length = 0;
+
+    for (unsigned int i = 0; i < _numChromosome; ++i) {
+      _numLociPerChrmsm[i] = tmp_varmatx[i].size();
+      length += _numLociPerChrmsm[i];
     }
     
-    if( !setRecombinationMapNonRandom(tmp_matx) ) return false;
+    if(length != _numLoci) {
+      return error("Number of loci in \"%s_genetic_map\" different from number of loci for trait \"%s\"\n",
+    		       prefix.c_str(), prefix.c_str());
+    }
+
+    if( !setRecombinationMapNonRandom(&tmp_varmatx) ) return false;
     
     map_set = true;
   }
@@ -310,7 +308,7 @@ bool TTProtoWithMap::setNumLociPerChromosome (string prefix)
 //---------------------------------------------------------------------------------------------
 // recombination map
 //---------------------------------------------------------------------------------------------
-bool TTProtoWithMap::setRecombinationMapNonRandom (TMatrix& lociPositions)
+bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >* lociPositions)
 {
   assert(_lociMapPositions == NULL);
 
@@ -322,7 +320,7 @@ bool TTProtoWithMap::setRecombinationMapNonRandom (TMatrix& lociPositions)
   for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
 
     for(unsigned int j = 0; j < _numLociPerChrmsm[i]; j++){
-      _lociMapPositions[stride + j] = lociPositions.get(i, j);
+      _lociMapPositions[stride + j] = (unsigned int)(*lociPositions)[i][j];
 //          cout << _lociMapPositions[stride + j]<<" ";
     }
     stride += _numLociPerChrmsm[i];
@@ -346,11 +344,15 @@ bool TTProtoWithMap::setRecombinationMapFixed ()
   
   //find the minimum recombination rate, this will give the resolution of the map.
   for(unsigned int i = 0; i < _numChromosome; i++)
-    _mapResolution = (_recombRatePerChrmsm[i] / (_mapResolution * 0.01) < 1 ? 
+    _mapResolution = (_recombRatePerChrmsm[i] / (_mapResolution * 0.01) < 1 ?
                       pow(10.0, floor( log10(_recombRatePerChrmsm[i]) ) + 2 ) :  //+2 because relative to cM (0.01 rec rate)
                       _mapResolution);  
   
+//  cout << "   map resolution: "<<_mapResolution<<endl;
+
   interval_scale = 0.01 * _mapResolution;
+
+//  cout << "   interval scale = "<<interval_scale<<endl;
   
   //recombination rates are distance *between* loci!
   double step;
@@ -358,6 +360,8 @@ bool TTProtoWithMap::setRecombinationMapFixed ()
 
     step = round(_recombRatePerChrmsm[i] / interval_scale);
     
+//    cout << "   chrm "<<i<<" [step="<<step<<"] \n";
+
     _lociMapPositions[stride] = 0;
     
     for(unsigned int j = 1, k = 0; j < _numLociPerChrmsm[i]; ++j, ++k){
@@ -453,9 +457,12 @@ bool TTProtoWithMap::setRecombinationMapRandom ()
   map<<"}";
   
   Param* mapParam = get_parameter( _paramPrefix + "_genetic_map" );
+
   mapParam->setArg(map.str());
   mapParam->setIsSet(true);
   mapParam = get_parameter( _paramPrefix + "_random_genetic_map" );
+  mapParam->setIsSet(false);
+  mapParam = get_parameter( _paramPrefix + "_chromosome_num_locus" );
   mapParam->setIsSet(false);
   mapParam = get_parameter( _paramPrefix + "_genetic_map_resolution" );
   mapParam->setArg(tstring::dble2str(_map.getResolution())); // the local resolution is not updated after registering the trait map, other traits might have changed it
@@ -728,6 +735,36 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
   return traitIdx;
 }
 // ----------------------------------------------------------------------------------
+// getGeneticMap
+// ----------------------------------------------------------------------------------
+bool GeneticMap::getGeneticMap (trait_t trait, double** table, unsigned int table_length)
+{
+  map< trait_t, unsigned int>::const_iterator ITER = _traits.find(trait);
+
+  if(ITER == _traits.end())
+    return(error("failed to find trait \"%s\" in genetic map"), trait.c_str());
+
+  unsigned int idx = ITER->second;
+
+  assert(table_length == _numLociPerTrait[idx]);
+
+  unsigned int chr = 0, loc_cnt = _numLociPerChrsmPerTrait[idx][0];
+
+  for(unsigned int i = 0; i < table_length; ++i) {
+
+      if(i >= loc_cnt) {
+        chr++;
+        loc_cnt += _numLociPerChrsmPerTrait[idx][chr];
+      }
+
+      table[i][0] = chr;
+      table[i][1] = _locPositionsPerTrait[idx][i]*_resolution;
+
+  }
+
+  return true;
+}
+// ----------------------------------------------------------------------------------
 // rescaleMap
 // ----------------------------------------------------------------------------------
 void GeneticMap::rescaleMap (double val)
@@ -821,7 +858,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
   cout << "\nGeneticMap::setLookupTable ("<<idx<<")\n";
   
   cout << "lookup table: [";
-  for(unsigned int i = 0; i < _totalLength; ++i)
+  for(unsigned int i = 0; i < _totalLength+1; ++i)
     if( i < 100 || !(i % 100) ) cout << _lociLookupTable[idx][i] << " ";
   cout << "] (truncated if > 100 positions)\n";
   
@@ -896,9 +933,12 @@ void GeneticMap::recombine (sex_t SEX)
     for(unsigned int i = 0; i < nbRec; i++) {
       
       //draw position of x-over:
-      pos[i] = RAND::Uniform()*_totalLength;
-      
+      pos[i] = RAND::Uniform()*_totalLength +1;
+      //the +1 is necessary because the lookupTable (the map) starts with position 0
+      //position 0 should never be drawn as it would suppress recombination b/n two first loci
+      //it is safe so because the lookupTable has _totalLength +1 elements
     }
+
     //the (automatically sorted) table of < locus number, num of x-over at locus position >
     map< unsigned int, unsigned int> cumul_rec_positions;
     
@@ -926,14 +966,16 @@ void GeneticMap::recombine (sex_t SEX)
         //indicates that one more x-over happened b/n two loci
         
        }
-      
+//      cout<<" --- recording rec position: ";
       // record only the positions at which an odd number of x-over happened:
       for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
         
-        if(recIter->second % 2) _recPositions[SEX][t].push_back(recIter->first); //add locus position
+        if(recIter->second % 2) {_recPositions[SEX][t].push_back(recIter->first); //add locus position
         
+//        cout<<recIter->first<<", ";
+        }
       }
-      
+//      cout<<endl;
     }// end_for_traits
     
     delete [] pos;
