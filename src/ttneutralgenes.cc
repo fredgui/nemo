@@ -1039,7 +1039,8 @@ second allele value %i is greater than the max value specified (%i)!\n", lnbr, i
     }
 
     //@TODO don't do the check
-    agex = age; //(age == ADULTS ? ADLTx : OFFSx);
+    //agex = age; //(age == ADULTS ? ADLTx : OFFSx);
+    agex = static_cast<age_idx>(age);
 
     ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
