@@ -1264,7 +1264,6 @@ second allele value %i is greater than the max value specified (%i)!\n", lnbr, i
 
       if(is_extended) {
 
-<<<<<<< HEAD
         FILE >> age >> sex >> ped >> origin;
         //age index now saved in the FSTAT file
         agex = (static_cast<age_idx> (age) == ADLTx ? ADLTx : OFFSx);
@@ -1277,11 +1276,6 @@ second allele value %i is greater than the max value specified (%i)!\n", lnbr, i
         origin = 0;
 
       }
-=======
-    //@TODO don't do the check
-    //agex = age; //(age == ADULTS ? ADLTx : OFFSx);
-    agex = static_cast<age_idx>(age);
->>>>>>> CBR_init
 
 
       ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
