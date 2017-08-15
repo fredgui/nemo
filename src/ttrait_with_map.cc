@@ -928,17 +928,6 @@ void GeneticMap::recombine (sex_t SEX)
   
   if(nbRec > 0) {
     
-    unsigned int* pos = new unsigned int [nbRec];
-    
-    for(unsigned int i = 0; i < nbRec; i++) {
-      
-      //draw position of x-over:
-      pos[i] = RAND::Uniform()*_totalLength +1;
-      //the +1 is necessary because the lookupTable (the map) starts with position 0
-      //position 0 should never be drawn as it would suppress recombination b/n two first loci
-      //it is safe so because the lookupTable has _totalLength +1 elements
-    }
-
     //the (automatically sorted) table of < locus number, num of x-over at locus position >
     map< unsigned int, unsigned int> cumul_rec_positions;
     
@@ -956,8 +945,12 @@ void GeneticMap::recombine (sex_t SEX)
       for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; i++) {
       
         
-        hit = _lociLookupTable[t][ pos[i] ]; 
-        //this gives the locus to the right of that 'hit' position
+    	  // RAND::Uniform() : draw position of x-over
+    	  // _totalLength+1 : the +1 is necessary because the lookupTable (the map) starts with position 0
+    	  // 	position 0 should never be drawn as it would suppress recombination b/n two first loci
+    	  // 	it is safe so because the lookupTable has _totalLength +1 elements
+    	  // _lociLookupTable : gives the locus to the right of that 'hit' position
+    	  hit = _lociLookupTable[t][(size_t)RAND::Uniform()*_totalLength+1];
       
         num_interleaved_xover = cumul_rec_positions[hit];
         //returns 0 if position hit was not yet recorded
@@ -977,8 +970,6 @@ void GeneticMap::recombine (sex_t SEX)
       }
 //      cout<<endl;
     }// end_for_traits
-    
-    delete [] pos;
     
   } // end_if_nbRec 
   
