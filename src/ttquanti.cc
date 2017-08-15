@@ -1383,9 +1383,9 @@ void TTQuantiSH::addQuanti (age_t AGE)
   if (_nb_trait > 1) {
     unsigned int c = 0;
     for(unsigned int t = 0; t < _nb_trait; ++t) {
-      for(unsigned int v = t + 1, cov = (t+1)*10+(v+1) ; v < _nb_trait; ++v) {
-        t1 = tstring::int2str(cov);
-        add("", name + t1 +".cov",AGE,c++,0,0,&TTQuantiSH::getCovar,0,0);
+      for(unsigned int v = t + 1; v < _nb_trait; ++v) {
+        t1 = tstring::int2str((t+1)*10+(v+1));
+        add("", name + t1 +".cov", AGE, c++, 0,0,&TTQuantiSH::getCovar,0,0);
       }
     }
   }
