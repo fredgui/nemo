@@ -1,4 +1,4 @@
-/**  $Id: ttneutralgenes.h,v 1.19 2016-05-02 12:06:15 fred Exp $
+/**  $Id: ttneutralgenes.h,v 1.20 2017-06-20 08:35:36 fred Exp $
 *
 *  @file ttneutralgenes.h
 *  Nemo2
@@ -247,6 +247,8 @@ public:
   virtual void FHread (string& filename);
 
   void write_TAB();
+  void write_PLINK ();
+  void write_PLINK_BED (ofstream &BED);
   void write_GENEPOP();
   void write_FSTAT();
   void write_Fst_i();
