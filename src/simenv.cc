@@ -37,10 +37,6 @@
 #include "LCEselection.h"
 #include "LCEcomposite.h"
 #include "LCEquanti.h"
-<<<<<<< HEAD
-=======
-//#include "LCEmutator.h"
->>>>>>> CBR_init
 #include "servicenotifiers.h"
 #include "ttneutralgenes.h"
 #include "ttdeletmutations_bitstring.h"
