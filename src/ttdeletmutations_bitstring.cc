@@ -1087,16 +1087,14 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   effects[0] = new double [nb_locus];
   effects[1] = new double [nb_locus];
   
-  cout<<"file state: "<<FILE<<endl;
-  
   string str;
   for (unsigned int i = 0; i < nb_locus+5; ++i) {
     FILE>>str;
   }
-  cout<<"str: "<<str<<endl;
+
   while(FILE>>pop) {
     //FILE;
-    cout<<"pop "<<pop<<endl;
+
     if(pop > (int)patchNbr)
       fatal("Patch number found in file exceeds number of patches in the population.\n");
     
@@ -1108,20 +1106,22 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       
       for(unsigned int i = 0; i < 4; ++i)
         FILE>>str;
-      
-      cout<<"read effects line "<<xline<<" last was "<<effects[xline][nb_locus-1]<<endl;
+
       xline++;
     }
     else {
       
       for(unsigned int i = 0; i < nb_locus; ++i) {
+        
         FILE>>genot;
         
         all0 = (unsigned char) genot/10;
         all1 = (unsigned char) genot%10;
         
         if(all0 <= 2) {
+        
           if(all0) seq[0]->set(i);
+        
         } else {
           error("in DELET input file at line %i, locus %i : \
                 first allele value %d is greater than 2!\n", lnbr, i+1, all0);
@@ -1129,7 +1129,9 @@ void TTDeletMutBitstrFH::FHread (string& filename)
         }
         
         if(all1 <= 2){
+          
           if(all1) seq[1]->set(i);
+        
         } else {
           error("in DELET input file at line %i, locus %i : \
                 second allele value %i is greater than 2!\n", lnbr, i+1, all1);
@@ -1139,7 +1141,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       
       FILE >> age >> sex >> ped >> origin;
       
-      message("age %i sex %i ped %i origin %i\n", age , sex , ped , origin);
+//      message("age %i sex %i ped %i origin %i\n", age , sex , ped , origin);
       
       agex = (age == ADULTS ? ADLTx : OFFSx);
       
@@ -1156,8 +1158,8 @@ void TTDeletMutBitstrFH::FHread (string& filename)
     lnbr++;
     
   }
-  cout<<"pop size after loading: "<<_pop->size()<<endl;
-  FILE.close();  
+
+  FILE.close();
   
   delete seq[0];
   delete seq[1];
