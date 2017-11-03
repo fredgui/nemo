@@ -396,11 +396,14 @@ TTNeutralGenes& TTNeutralGenes::operator= (const TTrait& T)
 
       init();
 
-      for(unsigned int i = 0; i < _locus_num; ++i) {
-        //      for(int j = 0; j < _ploidy; ++j)
-        _sequence[0][i] = TN._sequence[0][i];
-        _sequence[1][i] = TN._sequence[1][i];
-      }
+      memcpy(_sequence[0], TN._sequence[0], _locus_num);
+      memcpy(_sequence[1], TN._sequence[1], _locus_num);
+
+//      for(unsigned int i = 0; i < _locus_num; ++i) {
+//        //      for(int j = 0; j < _ploidy; ++j)
+//        _sequence[0][i] = TN._sequence[0][i];
+//        _sequence[1][i] = TN._sequence[1][i];
+//      }
   }
 
   return *this;
@@ -449,13 +452,20 @@ void TTNeutralGenes::init ()
   if(_sequence != NULL)
     fatal("TTNeutralGenes::init::_sequence is not NULL !\n");
 
-  _sequence = new unsigned char* [_ploidy];
+  //assume _ploidy = 2;
 
-  for(unsigned int i = 0; i < _ploidy; i++) {
-      _sequence[i] = new unsigned char[_locus_num];
-      for(unsigned int j = 0; j < _locus_num; ++j)
-      _sequence[i][j] = 1;
-  }
+  _sequence = new unsigned char* [2];
+
+  _sequence[0] = new unsigned char[_locus_num];
+  _sequence[1] = new unsigned char[_locus_num];
+
+  memset(_sequence[0], 1, _locus_num);
+  memset(_sequence[1], 1, _locus_num);
+
+//  for(unsigned int i = 0; i < _ploidy; i++) {
+//      for(unsigned int j = 0; j < _locus_num; ++j)
+//      _sequence[i][j] = 1;
+//  }
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -480,17 +490,23 @@ void TTNeutralGenes::init_sequence ()
 
   } else if (_init_model == 3 ) {
 
-      for(unsigned int i = 0; i < _ploidy; ++i)
-        for(unsigned int j = 0; j < _locus_num; j++)
-          _sequence[i][j] = 0;
+    memset(_sequence[0], 0, _locus_num);
+    memset(_sequence[1], 0, _locus_num);
+
+//      for(unsigned int i = 0; i < _ploidy; ++i)
+//        for(unsigned int j = 0; j < _locus_num; j++)
+//          _sequence[i][j] = 0;
 
       mutate(); //do one round of mutation
 
   } else { //model 0; all monomorphic
 
-    for(unsigned int i = 0; i < _ploidy; ++i)
-      for(unsigned int j = 0; j < _locus_num; j++)
-        _sequence[i][j] = 0;
+    memset(_sequence[0], 0, _locus_num);
+    memset(_sequence[1], 0, _locus_num);
+
+//    for(unsigned int i = 0; i < _ploidy; ++i)
+//    for(unsigned int j = 0; j < _locus_num; j++)
+//        _sequence[i][j] = 0;
   }
 }
 // ----------------------------------------------------------------------------------------
@@ -1597,7 +1613,7 @@ void TTNeutralGenesFH::write_varcompWC ()
   if(_output_option == "locus") {
 
 
-      double lsiga, lsigb, lsigw, max_all_frq, het;
+      double lsiga, lsigb, lsigw, max_all_frq;
       unsigned int maj_al;
 
       all_cntr = 0;
