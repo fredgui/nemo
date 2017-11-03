@@ -83,10 +83,10 @@ public:
   bool setIsland_PropagulePool_Matrix();
   bool setSteppingStone1DMatrix();
   bool setLatticeMatrix();
-  bool setBasicLatticeMatrix(int side, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
-  bool setLatticeTorrusMatrix(int side, double disp_mal, double disp_fem, TMatrix* grid);
+  bool setBasicLatticeMatrix(int rows, int cols, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
+  bool setLatticeTorrusMatrix(int rows, int cols, double disp_mal, double disp_fem, TMatrix* grid);
   bool setLatticeAbsorbingMatrix( );
-  bool setLatticeReflectingMatrix(int side, TMatrix* grid);
+  bool setLatticeReflectingMatrix(int rows, int cols, TMatrix* grid);
   ///@}  
   unsigned int getMigrationPatchForward  (sex_t SEX, unsigned int LocalPatch);
   unsigned int getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch);
@@ -179,6 +179,7 @@ class LCE_Disperse_EvolDisp: public virtual LCE_Disperse_base
   unsigned int Migrate_Island (unsigned int home);
   unsigned int Migrate_Island_Propagule (unsigned int home);
   unsigned int Migrate_SteppingStone1D (unsigned int home);
+  unsigned int Migrate_Lattice (unsigned int home);
   void exec_evolmale ();
   void exec_evolfemale ();
   void exec_evol2sex ();
@@ -187,7 +188,6 @@ class LCE_Disperse_EvolDisp: public virtual LCE_Disperse_base
   
   int _fdisp_trait_link, _mdisp_trait_link;
   
-//  typedef LifeCycleEvent< LCE_Disperse_EvolDisp > LCEDispEvol;
 public:
 	
     LCE_Disperse_EvolDisp();
@@ -196,7 +196,6 @@ public:
     
   ///@name Implementations
   ///@{
-//  virtual void init(Metapop* popPtr);
   virtual bool setParameters ();
   virtual void execute ();
   virtual LifeCycleEvent* clone () {return new LCE_Disperse_EvolDisp();}
