@@ -463,44 +463,44 @@ void LCE_Cross::execute ()
   
   if(get_parameter("cross_with_pedigree_file")->isSet())
 
-	  generatePedigree();
+    generatePedigree();
 
   else {
   
-	  if(_popPtr->size(OFFSPRG) != 0) {
-		warning("Offspring are still present at time of crossing, flushing\n");
-		_popPtr->flush(OFFSPRG);
-	  }
+    if(_popPtr->size(OFFSPRG) != 0) {
+      warning("Offspring are still present at time of crossing, flushing\n");
+      _popPtr->flush(OFFSPRG);
+    }
 
-	  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i ++) {
+    for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i ++) {
 
-		patch = _popPtr->getPatch(i);
+      patch = _popPtr->getPatch(i);
 
-		if(patch->size(MAL, ADLTx) == 0) continue;
+      if(patch->size(MAL, ADLTx) == 0) continue;
 
-		if(_nSire > patch->size(MAL, ADLTx)) {
-		  warning("LCE_Cross:: num_sire greater than actual number of males in patch %i, reseting.\n", patch->size(MAL, ADLTx));
-		  nsire = patch->size(MAL, ADLTx);
-		} else
-		  nsire = _nSire;
+      if(_nSire > patch->size(MAL, ADLTx)) {
+        warning("LCE_Cross:: num_sire greater than actual number of males in patch %i, reseting.\n", patch->size(MAL, ADLTx));
+        nsire = patch->size(MAL, ADLTx);
+      } else
+        nsire = _nSire;
 
-		males.clear();
-		patch->getCopy(MAL, ADLTx, males);
+      males.clear();
+      patch->getCopy(MAL, ADLTx, males);
 
-		if(_doAmongPop) sampleAmongPop(patch, males, nsire);
+      if(_doAmongPop) sampleAmongPop(patch, males, nsire);
 
-		males.clear();
-		females.clear();
+      males.clear();
+      females.clear();
 
-		if(patch->size(FEM, ADLTx) == 0) continue;
+      if(patch->size(FEM, ADLTx) == 0) continue;
 
 
-		if(_doWithinPop) {
-		  patch->getCopy(MAL, ADLTx, males);
-		  patch->getCopy(FEM, ADLTx, females);
-		  sampleWithinPop(patch, males, females, nsire);
-		}
-	  }
+      if(_doWithinPop) {
+        patch->getCopy(MAL, ADLTx, males);
+        patch->getCopy(FEM, ADLTx, females);
+        sampleWithinPop(patch, males, females, nsire);
+      }
+    }
   }
 }
 // ----------------------------------------------------------------------------------------
@@ -508,69 +508,69 @@ void LCE_Cross::execute ()
 // ----------------------------------------------------------------------------------------
 void LCE_Cross::generatePedigree ()
 {
-	Individual* ind;;
+  Individual* ind;;
 
-	//read the pedigree file only once per simulation:
-	if(_popPtr->getCurrentReplicate() == 1) {
+  //read the pedigree file only once per simulation:
+  if(_popPtr->getCurrentReplicate() == 1) {
 
-		_reader->FHread(_pedigree_file);
+    _reader->FHread(_pedigree_file);
 
-	}
+  }
 
-	vector< unsigned long * > pedigree = _reader->getPedigree();
+  vector< unsigned long * > pedigree = _reader->getPedigree();
 
-	_pedigree_pop.clear();
+  _pedigree_pop.clear();
 
-	//read in the individual ID of each record and create individuals
-	for(unsigned int i = 0; i < pedigree.size(); ++i) {
+  //read in the individual ID of each record and create individuals
+  for(unsigned int i = 0; i < pedigree.size(); ++i) {
 
-//		cout<<"\nrecord #"<<i+1<<endl;
+    //		cout<<"\nrecord #"<<i+1<<endl;
 
-		if(_pedigree_pop.find(pedigree[i][0]) != _pedigree_pop.end())
-			warning("found duplicated ID %i in pedigree, replacing it with latest record"
-					, pedigree[i][0]);
-		else
-			_pedigree_pop[ pedigree[i][0] ] = _popPtr->getPrototypeClone();
+    if(_pedigree_pop.find(pedigree[i][0]) != _pedigree_pop.end())
+      warning("found duplicated ID %i in pedigree, replacing it with latest record"
+          , pedigree[i][0]);
+    else
+      _pedigree_pop[ pedigree[i][0] ] = _popPtr->getPrototypeClone();
 
-//		cout<<"\nsetting new ind in pedigree: "<<pedigree[i][0]<<" "<<pedigree[i][1]
-//											<<" "<<pedigree[i][2]<<"\n";
-		ind = _pedigree_pop[ pedigree[i][0] ];
+    //		cout<<"\nsetting new ind in pedigree: "<<pedigree[i][0]<<" "<<pedigree[i][1]
+    //											<<" "<<pedigree[i][2]<<"\n";
+    ind = _pedigree_pop[ pedigree[i][0] ];
 
-		ind->init(); //need to allocate traits' memory; warning: sets parents' ID to 0!!!
-		ind->setID( pedigree[i][0] );
-		ind->setFatherID( pedigree[i][1] );
-		ind->setMotherID( pedigree[i][2] );
+    ind->init(); //need to allocate traits' memory; warning: sets parents' ID to 0!!!
+    ind->setID( pedigree[i][0] );
+    ind->setFatherID( pedigree[i][1] );
+    ind->setMotherID( pedigree[i][2] );
 
-//		ind->show_up();
-	}
+    //		ind->show_up();
+  }
 
-	//create the genetics
-	map< unsigned long, Individual*>::const_iterator REC = _pedigree_pop.begin();
+  //create the genetics
+  map< unsigned long, Individual*>::const_iterator REC = _pedigree_pop.begin();
 
-	while(REC != _pedigree_pop.end()) {
+  while(REC != _pedigree_pop.end()) {
 
-		//recursively create ancestors of an individual, and the individual by inheritance
-		// adding mutations as well
-		if(!create_individual_ancestors( REC->second ))
-			error("while creating individuals on a pedigree (ID=%i)\n",REC->first);
+    //recursively create ancestors of an individual, and the individual by inheritance
+    // adding mutations as well
+    if(!create_individual_ancestors( REC->second ))
+      error("while creating individuals on a pedigree (ID=%i)\n",REC->first);
 
-		REC++;
-	}
+    REC++;
+  }
 
-	//deal with pedigreed population
-	//for now, empty all patches and dump the ped pop in the first patch (offspring fems)
-	_popPtr->flush();
-	_popPtr->setCurrentAge(OFFSPRG);
+  //deal with pedigreed population
+  //for now, empty all patches and dump the ped pop in the first patch (offspring fems)
+  _popPtr->flush();
+  _popPtr->setCurrentAge(OFFSPRG);
 
-	Patch* patch = _popPtr->getPatch(0);
+  Patch* patch = _popPtr->getPatch(0);
 
-	REC = _pedigree_pop.begin();
-	while(REC != _pedigree_pop.end()) {
+  REC = _pedigree_pop.begin();
+  while(REC != _pedigree_pop.end()) {
 
-		patch->add(FEM, OFFSx, REC->second);
+    patch->add(FEM, OFFSx, REC->second);
 
-		REC++;
-	}
+    REC++;
+  }
 
 }
 // ----------------------------------------------------------------------------------------
@@ -578,70 +578,70 @@ void LCE_Cross::generatePedigree ()
 // ----------------------------------------------------------------------------------------
 bool LCE_Cross::create_individual_ancestors(Individual* ind)
 {
-	Individual *mother = ind->getMother();
-	Individual *father = ind->getFather();
-	unsigned long sire = ind->getFatherID();
-	unsigned long dam = ind->getMotherID();
+  Individual *mother = ind->getMother();
+  Individual *father = ind->getFather();
+  unsigned long sire = ind->getFatherID();
+  unsigned long dam = ind->getMotherID();
 
-	//the individual is set when the mum and dad ptrs are set, exit
-	if(mother && father) return true;
+  //the individual is set when the mum and dad ptrs are set, exit
+  if(mother && father) return true;
 
-	//check parents' ID for sampling in the whole pop; choose individuals in first patch
-	if(dam == 0) {
+  //check parents' ID for sampling in the whole pop; choose individuals in first patch
+  if(dam == 0) {
 
-		if(_popPtr->size(FEM, ADLTx, 0) != 0) {
+    if(_popPtr->size(FEM, ADLTx, 0) != 0) {
 
-			mother = _popPtr->get(FEM, ADLTx, RAND::Uniform( _popPtr->size(FEM, ADLTx, 0) ), 0);
+      mother = _popPtr->get(FEM, ADLTx, RAND::Uniform( _popPtr->size(FEM, ADLTx, 0) ), 0);
 
-		} else {
-			mother = _popPtr->makeNewIndividual(0, 0, FEM, 0);
-			mother->create_first_gen();
-		}
+    } else {
+      mother = _popPtr->makeNewIndividual(0, 0, FEM, 0);
+      mother->create_first_gen();
+    }
 
-		ind->setMother(mother);
-		ind->setMotherID(mother->getID());
+    ind->setMother(mother);
+    ind->setMotherID(mother->getID());
 
-	} else if( !mother ) {
+  } else if( !mother ) {
 
-		if( create_individual_ancestors( _pedigree_pop[ dam ] ) ) {
-			ind->setMother(_pedigree_pop[ dam ]);
-		}
-	}
+    if( create_individual_ancestors( _pedigree_pop[ dam ] ) ) {
+      ind->setMother(_pedigree_pop[ dam ]);
+    }
+  }
 
-	//father
-	if(sire == 0) {
+  //father
+  if(sire == 0) {
 
-		if(_popPtr->size(MAL, ADLTx, 0) != 0 ) {
+    if(_popPtr->size(MAL, ADLTx, 0) != 0 ) {
 
-			father = _popPtr->get(MAL, ADLTx, RAND::Uniform( _popPtr->size(MAL, ADLTx, 0) ), 0);
+      father = _popPtr->get(MAL, ADLTx, RAND::Uniform( _popPtr->size(MAL, ADLTx, 0) ), 0);
 
-		} else {
-			father = _popPtr->makeNewIndividual(0, 0, MAL, 0);
-			father->create_first_gen();
-		}
+    } else {
+      father = _popPtr->makeNewIndividual(0, 0, MAL, 0);
+      father->create_first_gen();
+    }
 
-		ind->setFather(father);
-		ind->setFatherID(father->getID());
+    ind->setFather(father);
+    ind->setFatherID(father->getID());
 
-	} else if(!father) {
+  } else if(!father) {
 
-		if( create_individual_ancestors( _pedigree_pop[ sire ] ) )
-			ind->setFather( _pedigree_pop[ sire ] );
+    if( create_individual_ancestors( _pedigree_pop[ sire ] ) )
+      ind->setFather( _pedigree_pop[ sire ] );
 
-	}
+  }
 
-	mother = ind->getMother();
-	father = ind->getFather();
+  mother = ind->getMother();
+  father = ind->getFather();
 
-	if(mother && father) {
+  if(mother && father) {
 
-//		cout << "create "<<ind->getID()<<" ("<<mother->getID()<<" + "<<father->getID()<<") "
-//				<<"("<<dam<<" + "<<sire<<")\n";
+    //		cout << "create "<<ind->getID()<<" ("<<mother->getID()<<" + "<<father->getID()<<") "
+    //				<<"("<<dam<<" + "<<sire<<")\n";
 
-		ind->create(true, true); //create with inheritance and mutation
-	}
+    ind->create(true, true); //create with inheritance and mutation
+  }
 
-	return( mother && father ); //return false when parents are not created
+  return( mother && father ); //return false when parents are not created
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Cross::sampleAmongPop
@@ -798,7 +798,7 @@ void FHPedigreeReader::FHread (string& filename)
 // ----------------------------------------------------------------------------------------
 // LCE_Resize::execute
 // ----------------------------------------------------------------------------------------
-LCE_Resize::LCE_Resize() : LifeCycleEvent("resize",""), _genITER(0), _atGeneration(0),
+LCE_Resize::LCE_Resize() : LifeCycleEvent("resize",""), _atGeneration(0),
 _do_flush(0), _do_fill(0), _do_regulate(0), _setAge(0), _patchBackup(0)
 {
   ParamUpdater< LCE_Resize > * updater = new ParamUpdater< LCE_Resize > (&LCE_Resize::setParameters);
@@ -973,14 +973,15 @@ void LCE_Resize::execute ()
   
   // updatePatchCapacities();
   
-  if(_do_regulate)
+  if(_do_regulate) {
     if(_do_flush)  regulate( &LCE_Resize::regulateAgeClassNoBackup );
     else           regulate( &LCE_Resize::regulateAgeClassWithBackup );
+  }
   
-  if(_do_fill)
+  if(_do_fill){
     if(_do_flush) fillPop( &LCE_Resize::fillPatchNoBackup );
     else          fillPop( &LCE_Resize::fillPatchWithBackup );
-  
+  }
 #ifdef _DEBUG_
   message(" ---> (Patch nb: %i offsprg nb: %i adlt nb: %i, do_fill %i, do_flush %i)\n"
           ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ), _do_fill, _do_flush);

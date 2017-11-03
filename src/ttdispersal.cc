@@ -330,9 +330,9 @@ void TTDispersal::mutate ()
     mut_allele = RAND::RandBool();
     
     if(RAND::RandBool())
-      _sequence[mut_allele] = ((_sequence[i] + step) >= 1.0 ? 1.0 : _sequence[mut_allele] + step);
+      _sequence[mut_allele] = ((_sequence[i] + step) > 1.0 ? 1.0 : _sequence[mut_allele] + step);
     else
-      _sequence[mut_allele] = ((_sequence[i] - step) <= 0.0 ? 0.0 : _sequence[mut_allele] - step);
+      _sequence[mut_allele] = ((_sequence[i] - step) < 0.0 ? 0.0 : _sequence[mut_allele] - step);
     
   }
 

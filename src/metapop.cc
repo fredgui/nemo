@@ -1142,7 +1142,7 @@ void MPFileHandler::createAndPrintSample (age_idx AGE, Patch* patch, ofstream& F
 	int* sample = NULL;
 
 	//Females -----------------------------------------------------------------------------
-	sample_size = (_patch_sample_size < size_fem ? _patch_sample_size : size_fem);
+	sample_size = (_patch_sample_size < (int)size_fem ? _patch_sample_size : size_fem);
 
 	if( sample_size != 0) {
 
@@ -1161,7 +1161,7 @@ void MPFileHandler::createAndPrintSample (age_idx AGE, Patch* patch, ofstream& F
 	}
 
 	//Males -------------------------------------------------------------------------------
-	sample_size = (_patch_sample_size < size_mal ? _patch_sample_size : size_mal);
+	sample_size = (_patch_sample_size < (int)size_mal ? _patch_sample_size : size_mal);
 
 	if( sample_size != 0) {
 

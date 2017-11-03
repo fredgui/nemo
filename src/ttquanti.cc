@@ -958,7 +958,7 @@ inline void TTQuanti::init_sequence ()
   
 
   //add random effects to allele values if needed
-  if(_doInitMutation != 0 & _doInitMutation != 4) {
+  if(_doInitMutation != 0 && _doInitMutation != 4) {
     
     double *mut1, *mut2;
     unsigned int L;

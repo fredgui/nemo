@@ -396,7 +396,7 @@ bool StreamParser::readArguments(istream & IN, int& l_count, string& args)
       //IN.putback(c);
       //read the file name
       string file;
-      int extcnt = 1;
+      //int extcnt = 1;
       while(IN.get(c) && IN.good() && !IN.eof() && !isspace(c)){
         if(c=='#'){      // check if a comment is included
           IN.putback(c);                                       // comment

@@ -465,7 +465,8 @@ double TT_BDMI::viability_haplo ( )
   
   for (unsigned int pair = 0, i = 0; pair < npair && i < _nb_locus; ++pair) {
     viab *= 1 + _myProto->getGenoFitnessHaplo( pair , 
-                          _haploGenotCoding[ (*_sequence[0])[i++] ][ (*_sequence[0])[i++] ]);
+                          _haploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[0])[i+1] ]);
+    i += 2;
   }
   return viab;
 }
@@ -484,8 +485,9 @@ double TT_BDMI::viability_diplo ( )
   
   for (unsigned int pair = 0, i = 0; pair < npair && i < _nb_locus; ++pair) {
     viab *= 1 + _myProto->getGenoFitnessDiplo( pair , //locus number
-            _diploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[1])[i++] ], //first locus
-            _diploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[1])[i++] ]); //second locus
+            _diploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[1])[i] ], //first locus
+            _diploGenotCoding[ (*_sequence[0])[i+1] ][ (*_sequence[1])[i+1] ]); //second locus
+    i += 2;
   }
   return viab; 
 }
