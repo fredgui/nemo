@@ -59,13 +59,12 @@ void BinaryDataLoader::clear ( )
 }
 off_t BinaryDataLoader::extractOffsetTable (int FD)
 {
-  int rout, nb_recgen = 1;
+  int rout;
 
   off_t current_pos = 0L;
-  off_t eof_pos = lseek(FD,0,SEEK_END);  //position at the end of the file
   off_t stop_pos = 0L;
 
-  current_pos = lseek(FD,0,SEEK_CUR); //this is eof
+  current_pos = lseek(FD,0,SEEK_END); //this is eof
 
   stop_pos = lseek(FD,current_pos -sizeof(int) - sizeof(off_t) - 3,SEEK_SET); // -3 to get the separator
 
@@ -179,6 +178,8 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
 
   //add the current metapop paramSet:
   _new_sim->add_paramset(_in_pop->get_paramset());
+
+  message("Reading binary file \"%s\"\n",_filename.c_str());
 
   if((FD = open(_filename.c_str(),O_RDONLY)) == -1){
     close(FD);
