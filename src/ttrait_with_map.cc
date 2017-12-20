@@ -985,8 +985,6 @@ void GeneticMap::recombine (sex_t SEX)
   //adjust
   if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
   
-  assert(nbRec < _totalNumLoci);
-
   //determine where the x-over will take place
 
 
