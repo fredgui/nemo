@@ -95,7 +95,7 @@ public:
   int    getMatingSystem     ()                       {return _mating_system;}
   bool   doInheritance       ()                       {return _do_inherit;}
   double getPoissonFecundity (double mean)            {return RAND::Poisson(mean);}
-  double getFixedFecundity   (double mean)            {return mean;}
+  double getFixedFecundity   (double mean)            {return (mean < 0) ? 0 : mean;}
   double getGaussianFecundity(double mean)            {
     double fec; do{fec = mean + RAND::Gaussian(_sd_fecundity);}while(fec < 0);
     return fec;}
