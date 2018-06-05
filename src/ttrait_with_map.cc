@@ -982,11 +982,9 @@ void GeneticMap::recombine (sex_t SEX)
  
 //  cout << "\n@@@ GeneticMap::recombine( SEX = "<<SEX<<" nbRec = "<<nbRec<<")"<<endl;
 
-//  //adjust
-//  if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1;
-//
-//  assert(nbRec < _totalNumLoci);
-
+  //adjust
+  if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
+  
   //now determine where the x-over will take place
   if(nbRec > 0) {
     
