@@ -32,6 +32,7 @@
 #include "ttdispersal.h"
 #include "Uniform.h"
 #include "output.h"
+#include "tstring.h"
 
 /*_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/*/
 
@@ -361,30 +362,91 @@ bool TTDispersalSH::setStatRecorders(std::string& token)
 #ifdef _DEBUG_
   message("-TTDispersalSH::setStatRecorders ");
 #endif
-  if(token.compare("disp") == 0) {
-	
-	add("Dispersal rate (offspring)        ","off.disp",OFFSPRG,0,0,&TTDispersalSH::getOffsprgMeanDispRate,0,0,0);
-	add("Dispersal rate (offspring females)","off.fdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOFD,0,0,0);
-	add("Dispersal rate (offspring males)  ","off.mdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOMD,0,0,0);
-	
-	add("Dispersal rate (adults)       ","adlt.disp",ADULTS,0,0,&TTDispersalSH::getMeanDispRate,0,0,0);
-	add("Dispersal rate (adult females)","adlt.fdisp",ADULTS,0,0,&TTDispersalSH::getmeanFD,0,0,0);
-	add("Dispersal rate (adult males)  ","adlt.mdisp",ADULTS,0,0,&TTDispersalSH::getmeanMD,0,0,0);
-	
-  } else if(token.compare("adlt.disp") == 0) {
-	
-	add("Dispersal rate (adults)       ","adlt.disp",ADULTS,0,0,&TTDispersalSH::getMeanDispRate,0,0,0);
-	add("Dispersal rate (adult females)","adlt.fdisp",ADULTS,0,0,&TTDispersalSH::getmeanFD,0,0,0);
-	add("Dispersal rate (adult males)  ","adlt.mdisp",ADULTS,0,0,&TTDispersalSH::getmeanMD,0,0,0);
-	
-  } else if(token.compare("off.disp") == 0) {
-	
-	add("Dispersal rate (offspring)        ","off.disp",OFFSPRG,0,0,&TTDispersalSH::getOffsprgMeanDispRate,0,0,0);
-	add("Dispersal rate (offspring females)","off.fdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOFD,0,0,0);
-	add("Dispersal rate (offspring males)  ","off.mdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOMD,0,0,0);
-	
+  if(token == "disp") {
+
+    add("Dispersal rate (offspring)        ","off.disp",OFFSPRG,0,0,&TTDispersalSH::getOffsprgMeanDispRate,0,0,0);
+    add("Dispersal rate (offspring females)","off.fdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOFD,0,0,0);
+    add("Dispersal rate (offspring males)  ","off.mdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOMD,0,0,0);
+
+    add("Dispersal rate (adults)       ","adlt.disp",ADULTS,0,0,&TTDispersalSH::getMeanDispRate,0,0,0);
+    add("Dispersal rate (adult females)","adlt.fdisp",ADULTS,0,0,&TTDispersalSH::getmeanFD,0,0,0);
+    add("Dispersal rate (adult males)  ","adlt.mdisp",ADULTS,0,0,&TTDispersalSH::getmeanMD,0,0,0);
+
+  } else if(token == "adlt.disp") {
+
+    add("Dispersal rate (adults)       ","adlt.disp",ADULTS,0,0,&TTDispersalSH::getMeanDispRate,0,0,0);
+    add("Dispersal rate (adult females)","adlt.fdisp",ADULTS,0,0,&TTDispersalSH::getmeanFD,0,0,0);
+    add("Dispersal rate (adult males)  ","adlt.mdisp",ADULTS,0,0,&TTDispersalSH::getmeanMD,0,0,0);
+
+  } else if(token== "off.disp") {
+
+    add("Dispersal rate (offspring)        ","off.disp",OFFSPRG,0,0,&TTDispersalSH::getOffsprgMeanDispRate,0,0,0);
+    add("Dispersal rate (offspring females)","off.fdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOFD,0,0,0);
+    add("Dispersal rate (offspring males)  ","off.mdisp",OFFSPRG,0,0,&TTDispersalSH::getmeanOMD,0,0,0);
+
+  } else if(token == "off.disp.patch") {
+
+    addDispPerPatch(FEM, OFFSPRG);
+    addDispPerPatch(MAL, OFFSPRG);
+
+  } else if(token == "adlt.disp.patch") {
+
+    addDispPerPatch(FEM, ADULTS);
+    addDispPerPatch(MAL, ADULTS);
+
+  } else if(token == "off.fem.disp.patch") {
+
+    addDispPerPatch(FEM, OFFSPRG);
+
+  } else if(token == "adlt.fem.disp.patch") {
+
+    addDispPerPatch(FEM, ADULTS);
+
+  } else if(token == "off.mal.disp.patch") {
+
+    addDispPerPatch(MAL, OFFSPRG);
+
+  } else if(token == "adlt.mal.disp.patch") {
+
+    addDispPerPatch(MAL, ADULTS);
+
   } else
-	return false;
-  
+    return false;
+
   return true;
-}	
+}
+// ----------------------------------------------------------------------------------------
+// setStatsRecorders
+// ----------------------------------------------------------------------------------------
+void TTDispersalSH::addDispPerPatch (sex_t SEX, age_t AGE)
+{
+  string sextag = (SEX == FEM ? "fem." : "mal.");
+  string agetag = (AGE == OFFSPRG ? "off." : "adlt.");
+
+  string statname;
+
+  double (TTDispersalSH::* getter) (unsigned int);
+
+  if(AGE == ADULTS) {
+
+    if(SEX == FEM) getter = &TTDispersalSH::getPatchDisp_AF;
+    else           getter = &TTDispersalSH::getPatchDisp_AM;
+
+  } else {
+
+    if(SEX == FEM) getter = &TTDispersalSH::getPatchDisp_OF;
+    else           getter = &TTDispersalSH::getPatchDisp_OM;
+
+  }
+
+  for(unsigned int p = 0; p < _pop->getPatchNbr(); ++p)  {
+
+    statname = agetag + sextag + "disp.p" + tstring::int2str(p+1);
+
+    add("", statname, AGE, p, 0, 0, getter, 0, 0);
+  }
+  
+}
+
+
+

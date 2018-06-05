@@ -193,6 +193,7 @@ public:
 
   virtual bool setStatRecorders (std::string& token);
   
+  void addDispPerPatch (sex_t SEX, age_t AGE);
   
   double getmeanOFD                        ()            {return _meanOffFemDisp;}
   double getmeanOMD                        ()            {return _meanOffMalDisp;}
@@ -200,11 +201,31 @@ public:
   double getmeanMD                         ()            {return _meanMalDisp;}
   double getMeanDispRate                   ();
   double getOffsprgMeanDispRate            ();
-  double getMeanDispRate                   (bool);
-  double getOffsprgMeanDispRate            (bool);
+  double getMeanDispRate                   (sex_t sex);
+  double getOffsprgMeanDispRate            (sex_t sex);
   double getMeanFemDispRate                ();
   double getMeanMalDispRate                ();
+  double getMeanDispRateInPatch            (sex_t SEX, age_idx age, unsigned int traitidx, unsigned int i);
+
+  double getPatchDisp_OF                   (unsigned int patch)
+  {
+    return getMeanDispRateInPatch(FEM, OFFSx, _fdispIdx, patch);
+  }
+
+  double getPatchDisp_OM                   (unsigned int patch)
+  {
+    return getMeanDispRateInPatch(MAL, OFFSx, _mdispIdx, patch);
+  }
+
+  double getPatchDisp_AF                   (unsigned int patch)
+  {
+    return getMeanDispRateInPatch(FEM, ADLTx, _fdispIdx, patch);
+  }
   
+  double getPatchDisp_AM                   (unsigned int patch)
+  {
+    return getMeanDispRateInPatch(MAL, ADLTx, _mdispIdx, patch);
+  }
 };
 #endif //TTDISPERSALGENE_H
 

@@ -33,7 +33,23 @@
 // ------------------------------------------------------------------------------
 
 //                          dispersal analysis
+// ----------------------------------------------------------------------------------------
+// getMeanDispRateInPatch
+// ----------------------------------------------------------------------------------------
+double TTDispersalSH::getMeanDispRateInPatch(sex_t SEX, age_idx age, unsigned int traitidx, unsigned int i)
+{
+  double meanDisp = 0;
+  unsigned int tot = 0;
 
+  Patch* crnt_patch = _pop->getPatchPtr(i);
+
+  for(unsigned int j = 0; j < crnt_patch->size(SEX, age); ++j) {
+    meanDisp += *(double*)crnt_patch->get(SEX, age, j)->getTraitValue(traitidx);
+    tot++;
+  }
+
+  return (tot != 0 ? meanDisp/tot : nanf("NULL"));
+}
 // ----------------------------------------------------------------------------------------
 // getMeanDispRate
 // ----------------------------------------------------------------------------------------
@@ -67,28 +83,18 @@ double TTDispersalSH::getMeanDispRate()
 // ----------------------------------------------------------------------------------------
 // getMeanDispRate
 // ----------------------------------------------------------------------------------------
-double TTDispersalSH::getMeanDispRate(bool sex)
+double TTDispersalSH::getMeanDispRate(sex_t sex)
 {
   double meanDispRate = 0;
-  unsigned int i,j,indnbr = 0;
+  unsigned int i,j,indnbr = 0, traitidx = (sex == FEM ? _fdispIdx : _mdispIdx);
   Patch* crnt_patch;
-  
-  if(sex) {
-	for( i=0;i<_pop->getPatchNbr();++i) {
-	  crnt_patch = _pop->getPatch(i);
-	  for( j=0;j<crnt_patch->size(FEM, ADLTx);++j) {
-		meanDispRate += *(double*)crnt_patch->get(FEM, ADLTx, j)->getTraitValue( _fdispIdx);
-		indnbr++;
-	  }
-	}
-  } else {
-	for( i=0;i<_pop->getPatchNbr();++i) {
-	  crnt_patch = _pop->getPatch(i);
-	  for( j=0;j<crnt_patch->size(MAL, ADLTx);++j) {
-		meanDispRate += *(double*)crnt_patch->get(MAL, ADLTx, j)->getTraitValue(_mdispIdx);
-		indnbr++;
-	  }
-	}
+
+  for( i=0;i<_pop->getPatchNbr();++i) {
+    crnt_patch = _pop->getPatch(i);
+    for( j=0;j<crnt_patch->size(sex, ADLTx);++j) {
+      meanDispRate += *(double*)crnt_patch->get(sex, ADLTx, j)->getTraitValue( traitidx );
+      indnbr++;
+    }
   }
   
   return (indnbr != 0 ? meanDispRate/indnbr : nanf("NULL"));
@@ -126,11 +132,11 @@ double TTDispersalSH::getOffsprgMeanDispRate()
 // ----------------------------------------------------------------------------------------
 // getOffsprgMeanDispRate
 // ----------------------------------------------------------------------------------------
-double TTDispersalSH::getOffsprgMeanDispRate(bool sex)
+double TTDispersalSH::getOffsprgMeanDispRate(sex_t sex)
 {
   double meanDispRate = 0;
   unsigned int indnbr = 0;
-  int TType = (sex ? _fdispIdx : _mdispIdx);
+  int TType = (sex == FEM ? _fdispIdx : _mdispIdx);
   Patch* crnt_patch;
   
   if(sex) {
