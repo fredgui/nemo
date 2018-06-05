@@ -28,6 +28,7 @@
 */
 
 #include <sstream>
+#include <iostream>
 #include "LCEselection.h"
 #include "Uniform.h"
 #include "utils.h"
