@@ -345,24 +345,45 @@ bool TProtoQuanti::setDiallelicMutationModel ()
       get_parameter("quanti_allele_value")->getMatrix(&tmp);
       
       if (tmp.ncols() != _nb_locus) {
-        fatal("\"quanti_allele_value\" must get a matrix with num. columns = num. loci.\n");
-        return false;
+        warning("\"quanti_allele_value\" has less values than the number of loci, allelic values will be recycled among loci.\n");
+//        return false;
       }
       
+      unsigned int nval = tmp.ncols();
+
       if (tmp.nrows() == 1) { // store + and - allelic values
         
-        for (unsigned i = 0; i < _nb_locus; ++i) {
-          _allele_value[i][0] = tmp.get(0, i);
-          _allele_value[i][1] = -_allele_value[i][0];
+        if(nval < _nb_locus) { // recycle allelic values among loci
+          for (unsigned i = 0; i < _nb_locus; ++i) {
+            _allele_value[i][0] = tmp.get(0, i % nval);
+            _allele_value[i][1] = -_allele_value[i][0];
+          }
+        } else {
+          for (unsigned i = 0; i < _nb_locus; ++i) {
+            _allele_value[i][0] = tmp.get(0, i);
+            _allele_value[i][1] = -_allele_value[i][0];
+          }
+
         }
         
       } else if (tmp.nrows() == 2) { // store A and a allelic values
         
-        for (unsigned i = 0; i < _nb_locus; ++i) {
-          _allele_value[i][0] = tmp.get(0, i);
-          _allele_value[i][1] = tmp.get(1, i);
+        if(nval < _nb_locus) { // recycle allelic values among loci
+
+          for (unsigned i = 0; i < _nb_locus; ++i) {
+            _allele_value[i][0] = tmp.get(0, i % nval);
+            _allele_value[i][1] = tmp.get(1, i % nval);
+          }
+
+        } else {
+
+          for (unsigned i = 0; i < _nb_locus; ++i) {
+            _allele_value[i][0] = tmp.get(0, i);
+            _allele_value[i][1] = tmp.get(1, i);
+          }
+
         }
-        
+
       } else {
         fatal("\"quanti_allele_value\" must get a matrix with a max. of 2 rows (and num. columns = num. loci).\n");
         return false;
