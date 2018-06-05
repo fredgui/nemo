@@ -63,13 +63,13 @@ private:
   
   std::string                      _simElapsedTime;
   /**Clock counter, for logging.**/
-  clock_t _meanReplElapsedTime;
+  clock_t                          _meanReplElapsedTime;
   /**Generation counter, for logging.**/
-  unsigned int _meanGenLength;
+  unsigned int                     _meanGenLength;
   
   //parameters:
   /**Number of generations to iterate.*/
-  unsigned int _generations;
+  unsigned int                     _generations;
   /**Number of replicates to iterate.*/
   unsigned int _replicates;
   /**The current replicate in the replicate loop, starts at 1.*/
@@ -90,6 +90,8 @@ private:
   std::string                      _postexec_script;
   /**Arguments to pass to the post-exec script.*/
   std::string                      _postexec_args;
+  /**Boolean to trigger replicate-wise execution of post script.*/
+  bool                             _do_postexec_replicatewise;
   /**Boolean set when a post-exec script must be executed.*/
   bool                             _do_postexec;
 
@@ -196,7 +198,10 @@ public:
   
   void printLogHeader ();
   void printLog ();
+  /**Run the post-exec script after all simulations have finished.*/
   void runPostExec();
+  /**Run the post-exec script after each replicate, adds filename and replicate number as args. */
+  void runPostExecReplicateWise ( );
 };
 
 

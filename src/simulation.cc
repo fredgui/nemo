@@ -44,16 +44,23 @@
 #include "lifecycleevent.h"
 #include "tstring.h"
 
-MPIenv *_myenv = 0;
+extern MPIenv *_myenv;
 
-#ifndef HAS_SPRNG
-#ifdef HAS_GSL
-gsl_rng * RAND::r = 0;
+#ifdef HAS_SPRNG
+
+// #define SIMPLE_SPRNG
+  #include <sprng_cpp.h>
+  Sprng * RAND::stream = 0;
+
+#elif HAS_GSL
+
+  gsl_rng * RAND::r = 0;
+
 #else
-long RAND::Seed1 = 0;
-long RAND::Seed2 = 98280582;
+  long RAND::Seed1 = 0;
+  long RAND::Seed2 = 98280582;
 #endif
-#endif
+
 
 //----------------------------------------------------------------------------------------
 // init
@@ -90,7 +97,7 @@ bool SimRunner::init()
       _doRun = true;
       _mode = 2;
       SILENT_RUN = false;
-    } else if(_modeArg == "dryrun"){
+    } else if(_modeArg == "dryrun" || _modeArg == "dry"){
       _FileServices.setMode(3);
       _doRun = false;
       _mode = 3;
@@ -100,7 +107,7 @@ bool SimRunner::init()
       _doRun = false;
       _mode = 4;
       SILENT_RUN = false;
-    } else if(_modeArg == "silent_run"){
+    } else if(_modeArg == "silent_run" || _modeArg == "silent"){
       _FileServices.setMode(0);
       _doRun = true;
       _mode = 0;
@@ -136,7 +143,13 @@ bool SimRunner::init()
       _postexec_args = _paramSet.getArg("postexec_args");
     else
       _postexec_args = "";
+    
+    if( _paramSet.isSet("postexec_replicate_wise") )
+      _do_postexec_replicatewise = true;
+    else
+      _do_postexec_replicatewise = false;
 
+    
   } else
     _do_postexec = false;
   
@@ -240,7 +253,8 @@ bool SimRunner::init_components (map< string,string >& simparams)
   }
   
   //initialize the random generator's seed:
-  if(_myenv->isMaster()) init_random_seed();
+  //if(_myenv->isMaster()) // in MPI context, all processes must initialize the generator
+  init_random_seed();
   
   //init the sim and pop (set parameters from input values)
   if( !init() || !_thePop->init() ) return false;
@@ -282,14 +296,30 @@ bool SimRunner::init_components (map< string,string >& simparams)
 // ----------------------------------------------------------------------------------------
 void SimRunner::init_random_seed ()
 {
-    
-  if(this->_paramSet.isSet("random_seed")) {
-    _random_seed = (unsigned long) this->_paramSet.getValue("random_seed");
-    message( "setting random seed from input value: %i\n", _random_seed);
-  } else
-    _random_seed =  2*time(0)+1;
+  if(_myenv->isMaster()) {
+
+    if(this->_paramSet.isSet("random_seed")) {
+
+      _random_seed = (unsigned long) this->_paramSet.getValue("random_seed");
+
+      message( "setting random seed from input value: %i\n", _random_seed);
+
+    } else
+      //set the random seed from the current time
+      _random_seed =  2*time(0)+1;
+  }
   
+#if defined(USE_MPI) && defined(HAS_SPRNG)
+
+  // broadcast the random seed, needs to be equal on all processes with SPRNG
+  MPI_Bcast(&_random_seed,1,MPI_LONG,0,MPI_COMM_WORLD );
+
+#else
+#endif
+
+  //initialization in any case
   RAND::init(_random_seed);
+
 }
 //----------------------------------------------------------------------------------------
 // run
@@ -390,15 +420,15 @@ bool SimRunner::run ( )
     }
     
     if(_thePop->isSourceLoad()) {
-      message("    loading population from: %s_*%s\n",_thePop->getSourceName().c_str(),
+      message("    loading population from: %s (%s)\n",_thePop->getSourceName().c_str(),
               _thePop->getSourceFileType().c_str());
-      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0) {
+      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster()) {
         warning("while resetting genetic map, the locus positions saved in source population are ignored");
         warning("loci positions are set from parameters in the init file only");
         warning("please check manually for mismatch\n");
       }
     }
-    message("\n");
+   if ( _myenv->isMaster() ) message("\n");
     
     //->save simparameters in log files, add the current random seed
     _FileServices.log_simparams();
@@ -491,7 +521,8 @@ void SimRunner::Replicate_LOOP()
       _thePop->setCurrentGeneration(_generations);
       _FileServices.notify();
     }
-    
+   
+    if( _do_postexec_replicatewise ) runPostExecReplicateWise(); //will execute on each node
   }
   //--------------------------------- /REPLICATE LOOP -------------------------------------
   
@@ -586,7 +617,7 @@ void SimRunner::Cycle(char* startTime)
       step(1);
     
     else {
-#if !defined(LOW_VERBOSE) && !defined(USE_MPI)
+#if !defined(LOW_VERBOSE)
       message("\r    replicate %i/%i [%s] %i/%i -> Pop extinction !\n", _currentReplicate, _replicates
               ,startTime, _currentGeneration, _generations); 
 #endif
@@ -746,20 +777,46 @@ void SimRunner::runPostExec ( )
 {
   ifstream script(_postexec_script.c_str(),ios::in);
   string cmd;
+
+  if(!script.is_open()) {
+    error("could not open post simulation shell script!\n");
+    return;
+  }
+
+  message("Executing shell script \"%s\" ",_postexec_script.c_str());
+  fflush(stdout);
+
+  cmd = "sh " + _postexec_script + " " + _postexec_args;
+
+  if(system(cmd.c_str()) < 0){
+    error("execution of `sh %s %s' failed: %s\n",_postexec_script.c_str(), _postexec_args.c_str(),strerror(errno));
+    return;
+  }
+
+  message("...done\n");
+}
+// ----------------------------------------------------------------------------------------
+// SimRunner::runPostExec()
+// ----------------------------------------------------------------------------------------
+void SimRunner::runPostExecReplicateWise ( )
+{
+  ifstream script(_postexec_script.c_str(),ios::in);
+  string cmd;
   
   if(!script.is_open()) {
-	error("could not open post simulation shell script!\n");
-	return;
+    error("could not open post simulation shell script!\n");
+    return;
   }
   
   message("Executing shell script \"%s\" ",_postexec_script.c_str());
   fflush(stdout);
   
-  cmd = "sh " + _postexec_script + " " + _postexec_args;
+  // runs the script with base sim filename and replicate number as two first arguments
+  cmd = "sh " + _postexec_script + _FileServices.getBaseFileName() + tstring::int2str(_currentReplicate) + " " + _postexec_args;
   
   if(system(cmd.c_str()) < 0){
-	error("execution of `sh %s %s' failed: %s\n",_postexec_script.c_str(), _postexec_args.c_str(),strerror(errno));
-	return;
+    error("execution of `sh %s %s' failed: %s\n",_postexec_script.c_str(), _postexec_args.c_str(),strerror(errno));
+    return;
   }
   
   message("...done\n");

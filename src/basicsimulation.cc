@@ -104,6 +104,7 @@ ParamManager::ParamManager()
   _paramSet.add_param("logfile",STR,false,false,0,0);
   _paramSet.add_param("postexec_script",STR,false,false,0,0);
   _paramSet.add_param("postexec_args",STR,false,false,0,0);
+  _paramSet.add_param("postexec_replicate_wise", BOOL, 0,0,0,0);
   _paramSet.add_param("random_seed",INT,false,false,0,0);
   _paramSet.add_param("replicates",INT,true,false,0,0);
   _paramSet.add_param("generations",INT,true,false,0,0);
@@ -154,24 +155,44 @@ bool ParamManager::set_parameters (map< string,string >& simparams, bool silent)
   map< string,string >::iterator IT = _inputParams.begin();
   bool set = false;
   
+  vector< string > unset;
+
+  // we try and assign recorded parameters to a paramset
   while(IT != _inputParams.end()) {
     
     current_paramset = _allParams.begin();
     
+    // go through the list of all paramsets to assign the param to at least one paramset
+    // one parameter can be in multiple paramsets because of inheritance between components
     while(current_paramset != _allParams.end()){
-      set |= (*current_paramset)->set_param((string&)IT->first,IT->second);
+
+      set |= (*current_paramset)->set_param((string&)IT->first, IT->second);
+
       //is true if at least one paramset could set the param
       current_paramset++;
     }
     
-    if(!set && !silent){
-      //error("ParamManager::could not set param \"%s\"\n",IT->first.c_str());
+    if(!set){
+
+      unset.push_back(IT->first);
+
+      // error("ParamManager::could not set param \"%s\"\n",IT->first.c_str());
       //    return false;
     }
     set = false;
     IT++;
   }
   
+  if(unset.size() > 0 && !silent && _myenv->isMaster()) {
+
+    warning(" Unset Parameters!\n>>>> The following parameters do not belong to any simulation component:\n");
+
+    for(unsigned i = 0; i < unset.size(); ++i)
+      message(">>>> \"%s\" \n",unset[i].c_str());
+
+    message("\n");
+  }
+
   return param_consistency_check();
 }
 //----------------------------------------------------------------------------------------
@@ -267,9 +288,13 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           
           ARG =  Pit->second[ seq_pos ];
           //we can expand a string argument of a sequential parameter as well
-          if(ARG.find_first_of('%') != string::npos)
+          if(ARG.find_first_of('%') != string::npos) {
+
+            if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+
             paramsToExpand[Pit->first] = ARG;
-          else 
+
+          } else
             params[Pit->first] = ARG;
           
         } else if (ArgNb == 1) {
@@ -277,9 +302,13 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           //we might have to do some name expansion:
           ARG =  Pit->second[0];
           
-          if(ARG.find_first_of('%') != string::npos)
+          if(ARG.find_first_of('%') != string::npos) {
+
+            if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+
             paramsToExpand[Pit->first] = ARG;
-          else 
+
+          } else
             params[Pit->first] = ARG;
           
         } else

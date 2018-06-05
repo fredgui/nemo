@@ -92,7 +92,10 @@ public:
   ParamManager ( );
   ~ParamManager ( ) {/*message("ParamManager::~ParamManager\n");*/}
   /**Adds a ParamSet to the list of the parameter sets of the simulation. **/
-  void                         add_paramset           (ParamSet* paramset) {_allParams.push_back(paramset);}
+  void                         add_paramset           (ParamSet* paramset)
+  {
+    _allParams.push_back(paramset);
+  }
   /**Looks for paramset with "name" in the list of parameter sets. 
    * @return NULL if parameter set "name" not found
   **/
@@ -102,7 +105,10 @@ public:
   /**Accessor of the whole list of the parameter sets. 
     *@return the reference to the list of ParamSet
    **/
-  list<ParamSet*>&             get_allParams          ( )                      {return _allParams;}
+  list<ParamSet*>&             get_allParams          ( )
+  {
+    return _allParams;
+  }
   
   /**Sets the parameters of the simulation with the argument strings given in input. 
     *Scans the _allParams list to set the parameters present in the input map simparams. Each ParamSet checks 
