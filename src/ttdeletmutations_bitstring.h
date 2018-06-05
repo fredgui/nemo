@@ -139,6 +139,7 @@ public:
   double          viability_epist_continuous    ( );
   void            mutate_redraw                 ( );
   void            mutate_noredraw               ( );
+  void            mutate_noredraw_noBackMutation ();
 
   void            set_sequence                  (bitstring** seq);
   //glob setters:
@@ -187,6 +188,7 @@ public:
   
   int             get_nb_locus     ( )  {return _nb_locus;}
   double          get_mut_rate     ( )  {return _mut_rate;}
+  double          get_backmutation_rate     ( )  {return _back_mutation_rate;}
   double          get_strength     ( )  {return _strength;}
   double          get_dominance    ( )  {return _dominance;}
   int             get_dominance_model( )  {return _dominance_model;}
@@ -234,6 +236,7 @@ private:
   double _fitness_scaling_factor;
   double _init_freq;
   double _mut_rate;
+  double _back_mutation_rate;
   double _strength;
   double _dominance;
   double _dist_p1; //parameter 1 of random effects distribution (mu or shape)

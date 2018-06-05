@@ -49,7 +49,7 @@ void    TTDeletMutations_bitstring::set_effects (float** fx) {_effects = fx;}
 // ----------------------------------------------------------------------------------------
 TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring () 
 : _nb_locus(0), _fitness_model(0), _mutation_model(0), _dominance_model(1), 
-_fitness_scaling_factor(1), _init_freq(0),_mut_rate(0), _strength(0), 
+_fitness_scaling_factor(1), _init_freq(0),_mut_rate(0), _back_mutation_rate(0), _strength(0),
 _dominance(0), _continuous_effects(0), _viability_func_ptr(0), _inherit_func_ptr(0), _stats(0),
 _writer(0), _reader(0), _effects(0)
 {
@@ -58,6 +58,7 @@ _writer(0), _reader(0), _effects(0)
   add_parameter("delet_loci",INT,true,false,0,0);
   
   add_parameter("delet_mutation_rate",DBL,true,true,0,1, 0);
+  add_parameter("delet_backmutation_rate",DBL,false,true,0,1, 0);
   add_parameter("delet_mutation_model",INT,false,true,1,2, 0);
   add_parameter("delet_init_freq",DBL,false,true,0,1, 0);
   
@@ -87,9 +88,10 @@ _writer(0), _reader(0), _effects(0)
 TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring (const TProtoDeletMutations_bitstring& T) 
 : _nb_locus(T._nb_locus), _fitness_model(T._fitness_model), _mutation_model(T._mutation_model),
 _dominance_model(T._dominance_model),_fitness_scaling_factor(T._fitness_scaling_factor), 
-_init_freq(T._init_freq), _mut_rate(T._mut_rate), _strength(T._strength), _dominance(T._dominance),
-_continuous_effects(T._continuous_effects), _viability_func_ptr(T._viability_func_ptr), 
-_inherit_func_ptr(T._inherit_func_ptr), _stats(0), _writer(0), _reader(0), _effects(0)
+_init_freq(T._init_freq), _mut_rate(T._mut_rate), _back_mutation_rate(T._back_mutation_rate),
+_strength(T._strength), _dominance(T._dominance),_continuous_effects(T._continuous_effects),
+_viability_func_ptr(T._viability_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0),
+_writer(0), _reader(0), _effects(0)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }
@@ -120,12 +122,32 @@ bool TProtoDeletMutations_bitstring::setParameters ()
   
   _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
   
+  //reverse mutation rate; we only store the ratio of back/forward mutation rate
+  if( get_parameter("delet_backmutation_rate")->isSet() ) {
+
+    _back_mutation_rate = get_parameter_value("delet_backmutation_rate");
+
+
+    if(_back_mutation_rate > _mut_rate)
+
+      return error("Deleterious mutations: The backward (reverse) mutation rate is larger than\
+the forward mutation rate!\n");
+
+    else
+
+      _back_mutation_rate /= _mut_rate;
+
+
+  } else
+    _back_mutation_rate = 0; //by default we don't process backward mutations
+
   //mutation model
   if( get_parameter("delet_mutation_model")->isSet() )
     _mutation_model = (unsigned int)get_parameter_value("delet_mutation_model");
   else
     _mutation_model = 1;
   
+  //initial allele frequency, applies to all loci equally
   if( (_init_freq = get_parameter_value("delet_init_freq")) == -1.0)
     _init_freq = 0;
   
@@ -507,8 +529,13 @@ void TTDeletMutations_bitstring::set_mutation_func_ptr (unsigned int m_model)
 {  
   switch(m_model) {
     case 1:
-      _mutation_func_ptr = &TTDeletMutations_bitstring::mutate_noredraw;
+    {
+      if(_myProto->get_backmutation_rate() != 0)
+        _mutation_func_ptr = &TTDeletMutations_bitstring::mutate_noredraw;
+      else
+        _mutation_func_ptr = &TTDeletMutations_bitstring::mutate_noredraw_noBackMutation;
       break;
+    }
     case 2:
       _mutation_func_ptr = &TTDeletMutations_bitstring::mutate_redraw;
       break;
@@ -550,7 +577,8 @@ void TTDeletMutations_bitstring::reset ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::set_sequence(bitstring** seq)
 {
-  reset(); init();
+  reset();
+  init();
   sequence[0]->copy(*seq[0]);
   sequence[1]->copy(*seq[1]);
 }
@@ -667,16 +695,55 @@ void TTDeletMutations_bitstring::mutate_redraw ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::mutate_noredraw ()
 {
-  unsigned int NbMut;
+  register unsigned int NbMut, mut_locus, mut_chrom;
   
   NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
-  
+
   while(NbMut != 0) {  
-    
-    sequence[RAND::RandBool()]->set(  RAND::Uniform( _nb_locus ) );
-    
+
+    mut_locus = RAND::Uniform( _nb_locus ); // choose the locus that is going to mutate
+    mut_chrom = RAND::RandBool();     // which chromosome of the two will we mutate
+
+    // has it already mutated in the past?
+    if( (*sequence[mut_chrom])[mut_locus] ) {
+
+      // true if there is already a mutation there because that would =1
+      // maybe backmutate (this has a reduced prob)
+      // draw a new rand num and if of some value, proceed with backmutation
+
+      if(RAND::Uniform() < _myProto->get_backmutation_rate() )
+      { // by default, 1% of the time do a backmutation once we get here
+
+        //backmutate:
+        sequence[mut_chrom]->flip(mut_locus); // change to the other number at that locus (0 to 1 or vice versa)
+
+      }
+
+    } else {
+      // or forward mutate
+      sequence[mut_chrom]->set(mut_locus);
+    }
+
+
+    //sequence[RAND::RandBool()]->set(  RAND::Uniform( _nb_locus ) );
+
     NbMut--;
   }
+}
+// ----------------------------------------------------------------------------------------
+// mutate
+// ----------------------------------------------------------------------------------------
+void TTDeletMutations_bitstring::mutate_noredraw_noBackMutation ()
+{
+  register unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
+
+  while(NbMut != 0) {
+
+    sequence[RAND::RandBool()]->set( RAND::Uniform( _nb_locus ) );
+
+    NbMut--;
+  }
+
 }
 // ----------------------------------------------------------------------------------------
 // set_value
