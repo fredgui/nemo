@@ -32,10 +32,11 @@
 #include <assert.h>
 #include "output.h"
 #include <iostream>
+#include "MPImanager.h"
 
 #ifdef HAS_SPRNG
- #define SIMPLE_SPRNG
- #include <sprng.h>
+// #define SIMPLE_SPRNG
+ #include <sprng_cpp.h>
 #endif
 
 #ifdef HAS_GSL
@@ -48,6 +49,8 @@
  #include <gsl/gsl_permutation.h>
 #endif
 
+extern MPIenv *_myenv;
+
 /**Random number generation class, uses various types of random generators depending on the implementation.*/
 class RAND {
 private:
@@ -55,8 +58,11 @@ private:
   RAND();
   
 public:
+
+#if defined(HAS_SPRNG)
+  static Sprng *stream;
   
-#if defined(HAS_GSL) && !defined(HAS_SPRNG)
+#elif defined(HAS_GSL)
 
   static gsl_rng * r;
   
@@ -66,12 +72,7 @@ public:
     gsl_rng_set(r,seed);
   }
   
-  static void free() 
-  {
-    gsl_rng_free(r);
-  }
-
-#elif !defined(HAS_GSL) && !defined(HAS_SPRNG)
+#else
 
   static long Seed1,Seed2;
   
@@ -80,8 +81,17 @@ public:
   static void init (unsigned long seed) {
 
 #if defined(HAS_SPRNG)
-    
-    init_sprng( SPRNG_LFG, seed, SPRNG_DEFAULT );
+    // initializing the SPRNG stream with default param and LFG (0) generator
+
+    stream = SelectType(4); //MLFG Modified Lagged Fibonacci
+
+    stream->init_sprng( _myenv->slaveRank(), _myenv->slaveCount()+1, seed, SPRNG_DEFAULT );
+
+//    message("--- initialized the SPRNG random generator on rank %i\n", _myenv->slaveRank());
+//
+//    stream->print_sprng();
+//
+//    message("--- process %i random number: %.14f\n", _myenv->slaveRank(), stream->sprng());
   
 #elif defined(HAS_GSL)
     
@@ -93,6 +103,18 @@ public:
     
 #endif
   }
+  /**Memory de-allocation.*/
+  static void free()
+  {
+
+#if defined(HAS_SPRNG)
+    // do nothing with pointer?
+#elif defined(HAS_GSL)
+    gsl_rng_free(r);
+#endif
+
+  }
+
   /**Generates a random number from [0.0, 1.0[ uniformly distributed.
    * If SPRNG or GSL libraries are not used, implement a random generator from:
    * L'Ecuyer, 1988, "Efficient and Portable Combined Random Number Generators",
@@ -101,7 +123,7 @@ public:
   static inline double Uniform () {
 
 #ifdef HAS_SPRNG
-    return sprng();
+    return stream->sprng();
 #elif defined(HAS_GSL)
     return gsl_rng_uniform(r);
 #else
@@ -139,7 +161,7 @@ public:
   static inline bool RandBool() {
     //generate a random int (or long)
 #ifdef HAS_SPRNG
-    static int intrand = isprng();
+    static int intrand = stream->isprng();
 #elif defined(HAS_GSL)
     static unsigned long int intrand =  gsl_rng_get(r);
 #else
@@ -152,7 +174,7 @@ public:
       num = 0;
 
 #ifdef HAS_SPRNG
-      intrand = isprng();
+      intrand = stream->isprng();
 #elif defined(HAS_GSL)
       intrand =  gsl_rng_get(r);
 #else

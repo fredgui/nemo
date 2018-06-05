@@ -510,12 +510,12 @@ void LCE_Cross::generatePedigree ()
 {
   Individual* ind;;
 
-  //read the pedigree file only once per simulation:
-  if(_popPtr->getCurrentReplicate() == 1) {
-
+#ifndef USE_MPI
+  //read the pedigree file only once per simulation (but only for non-MPI jobs):
+  if(_popPtr->getCurrentReplicate() == 1)
+#endif
     _reader->FHread(_pedigree_file);
 
-  }
 
   vector< unsigned long * > pedigree = _reader->getPedigree();
 

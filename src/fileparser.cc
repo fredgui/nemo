@@ -32,8 +32,11 @@
 #include <string.h>
 #include "fileparser.h"
 #include "output.h"
+#include "MPImanager.h"
 
 using namespace std;
+
+extern MPIenv *_myenv;
 
 bool FileParser::read(const char* stream)
 {
@@ -45,8 +48,10 @@ bool FileParser::read(const char* stream)
     fatal("\"%s\": %s\n***ERROR*** Nemo couldn't find an input file (default is `Nemo2.ini')\n",
           stream,
           strerror(errno));
-    
-  message("reading parameters from \"%s\"\n",stream);
+
+#ifndef NEMOSUB
+  if ( _myenv->isMaster() ) message("reading parameters from \"%s\"\n",stream);
+#endif
 
   OUT << FILE.rdbuf();
   

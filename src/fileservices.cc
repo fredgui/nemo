@@ -91,17 +91,20 @@ bool FileServices::init (list< ParamSet* >&  params)
 
   //first, build path and filename for each file handler
   HIT = _writers.begin();
-  message("    outputs: %s{",_root_dir.c_str());
+
+  if(_myenv->isMaster()) message("    outputs: %s{",_root_dir.c_str());
+
   while(HIT != _writers.end()) {
-    message("%s%s*%s",
-            (*HIT)->get_path().c_str(),
-            ((*HIT)->get_path().size() !=0? "/":""),
-            (*HIT)->get_extension().c_str());
+    if(_myenv->isMaster())  message("%s%s*%s",
+                                    (*HIT)->get_path().c_str(),
+                                    ((*HIT)->get_path().size() !=0? "/":""),
+                                    (*HIT)->get_extension().c_str());
     (*HIT)->init();
     HIT++;
-    if(HIT != _writers.end()) message(", ");
+
+    if(HIT != _writers.end() && _myenv->isMaster()) message(", ");
   }
-  message("}\n");
+  if(_myenv->isMaster()) message("}\n");
   //then check if any file already exists
 check:
 
@@ -115,27 +118,33 @@ check:
 
   if(!ok) {
 
+    //file mode is set during simulation setup, in SimRunner::init()
+    if(_mode == 0) { //"run" & "silent_run"
+
 #if defined(_R_OUTPUT_) || defined(LOW_VERBOSE) || defined(USE_MPI)
     yn = 's';
     message("\nPlease choose another base filename or move the existing file(s)\n");
-#else
-    //file mode is set during simulation settup, in SimRunner::init()
-    if(_mode == 0) {
+#endif
+
       message("\nDo you want to overwrite all the files that use it ? (y/n/s(kip)): ");
       cin>>yn;
-    } else if( _mode == 1 ) {
+
+    } else if( _mode == 1 ) { //"overwrite"
+
       warning("Overwriting existing files.\n");
       yn = 'y';
-    } else if( _mode == 2 ) {
+
+    } else if( _mode == 2 ) { //"skip"
+
       message("\nPlease choose another base filename or move the existing file(s)\n");
       yn = 's';
-    } else if( _mode == 3 || _mode == 4) {
+
+    } else if( _mode == 3 || _mode == 4) { // "dryrun" & "create_init"
       //dryrun, pretend overwriting, silently
       yn = 'y';      
     } else {
       fatal("Run mode not properly set, check simulation parameter \"run_mode\".\n");
     }
-#endif
 
     switch(yn) {
       case 'y':

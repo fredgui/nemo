@@ -33,7 +33,7 @@
 #include "metapop.h"
 #include "binarydatasaver.h"
 
-extern MPIenv *_myenv;
+MPIenv *_myenv  = 0;
 
 /*********************************************************************/
 
@@ -328,7 +328,7 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
 unsigned int MPIslave::init( StatServices *StatManager )
 {
 #ifdef DEBUG_MPI
-  message("MPI.Slave: init\n");
+  message("MPI.Slave[%i]: init\n", _myenv->slaveRank());
 #endif
   MPImanager::init( StatManager );
   size = 1;
@@ -337,7 +337,7 @@ unsigned int MPIslave::init( StatServices *StatManager )
   buf_int[0] = new unsigned int[1];
   buf_int[1] = new unsigned int[1];
 #ifdef DEBUG_MPI
-  message("MPI.Slave: init done\n");
+  message("MPI.Slave[%i]: init done\n", _myenv->slaveRank());
 #endif
   return _myenv->slaveRank();
 }
@@ -350,10 +350,15 @@ void MPIslave::iterate( SimRunner *_sim, StatServices *StatManager,
 #ifdef DEBUG_MPI
   message("MPI.Slave[%i]:starting new replicate %i\n", _myenv->slaveRank(), *_repl);
 #endif
-  
+  time_t t;
+  char t_buff[10];
+  t=time(0);
+  //print some output:
+  strftime(t_buff,10,"%H:%M:%S",localtime(&t));
+
   //--- Start a cycle
   _sim->setForFirstGeneration();
-  _sim->Cycle(NULL);
+  _sim->Cycle(t_buff);
   
   //check if extinction occurred, if so, call the FileServices to update the FileHandlers
   if( !_sim->get_pop()->isAlive() && _sim->getCurrentGeneration() < _sim->getGenerations() ) {
@@ -365,6 +370,11 @@ void MPIslave::iterate( SimRunner *_sim, StatServices *StatManager,
   message("MPI.Slave[%i]:done with replicate %i (gen %i)\n",
           _myenv->slaveRank(), *_repl, *_gen);
 #endif
+
+  message("    replicate %i/%i [%s] %i/%i done on slave %i\n", _sim->getCurrentReplicate(),
+          _sim->getReplicates(),
+          t_buff, _sim->getCurrentGeneration(), _sim->getGenerations(), _myenv->slaveRank());
+
 //  buf_int[0][0] = *_gen; 
 //  //record and send the generation counter, may be less than max num generations
 //  MPI::COMM_WORLD.Isend( buf_int[0], 1, MPI::UNSIGNED, 0, 1 );
