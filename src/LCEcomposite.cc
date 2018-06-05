@@ -693,9 +693,11 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
   if(!ind->getMother() || !ind->getFather())
     fatal("found NULL parent ptr in offspring (LCE_Breed_Selection::makeOffspringWithSelection)\n");
 
+  //do inheritance of the traits under selection:
   for(unsigned int i = 0; i < _TraitIndices.size(); ++i)
     ind->createTrait(_TraitIndices[i], LCE_Breed_base::doInheritance(), true);
   
+  //check if the individual survives
   register double fitness = getFitness(ind, natalpatch);
   register unsigned int cat = ind->getPedigreeClass();
   
@@ -712,6 +714,7 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
     return NULL;
     
   } else {
+    //it survived, we'll return it
     
     //update counters
     _survival[cat]++;
@@ -720,7 +723,7 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
     if(cat!=4) ind->getFather()->DidHaveABaby(cat);
   }
   
-  //compute inheritance and mutation of the other traits:
+  //compute inheritance and mutation of the traits not under selection:
   for(unsigned int i = 0; i < _nonSelectedTraitIndices.size(); i++)
       ind->createTrait(_nonSelectedTraitIndices[i], LCE_Breed_base::doInheritance(), true);
   

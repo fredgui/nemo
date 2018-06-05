@@ -218,7 +218,7 @@ bool StreamParser::read(const char* stream)
       //read the parameter name:
       while(IN.get(c) && IN.good() && !IN.eof() && c != EOL && !isspace(c)){
         //whitespace is the split char between a parameter and its argument
-        //this basically does the same as IN>>key, but we have to chek for comments:
+        //this basically does the same as IN>>key, but we have to check for comments:
         if(c == '#'){
           removeComment(IN, linecnt);
           break;
@@ -398,12 +398,14 @@ bool StreamParser::readArguments(istream & IN, int& l_count, string& args)
       string file;
       //int extcnt = 1;
       while(IN.get(c) && IN.good() && !IN.eof() && !isspace(c)){
+
         if(c=='#'){      // check if a comment is included
           IN.putback(c);                                       // comment
           if(!removeSpaceAndComment(IN, l_count)) break;
         }
         file += c;
       }
+
       if(c==EOL || isspace(c)) IN.putback(c);
 
       //open the external file and read the parameter argument from it
@@ -418,7 +420,7 @@ bool StreamParser::readArguments(istream & IN, int& l_count, string& args)
 //      EXT.close();
       
       //put the file name back into the arg, will be processed later
-      args = "&" + file;
+      args += "&" + file + " ";
 
     } else
       args += c;

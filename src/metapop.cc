@@ -689,8 +689,11 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
   
   _currentReplicate = currentReplicate;
   
+
   //reset the population parameters, they may have changed during the life cycle
   setPopulationParameters();
+
+
   //reset the patch array, flush the patches and reset the patch capacities.
   buildPatchArray();
   
@@ -700,10 +703,12 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
   if(_requiredAge == NONE) 
     _requiredAge = SIMenv::MainSim->getFirstRequiredAgeInLifeCycle();
   
+
 #ifdef _DEBUG_
   message("required age is: %i ", _requiredAge);
   fflush(stdout);
 #endif
+
   //load first generation from a source population
   if(_source_load) {    
     
@@ -715,6 +720,7 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
     if(currentReplicate == 1 ||
        _source_replicates >= replicates || //load from a different source every replicate
        !(_source_replicates != 0 && (currentReplicate - 1) % _source_load_periodicity) ) //change source every _source_replicates-nth replicates
+
       loadSourcePopulation();
     
     //load in preserve mode, i.e. make a copy of the saved pop
@@ -765,7 +771,9 @@ void Metapop::setPopulationFromSourceInPreserveMode()
             ,_requiredAge,source_age);
     
     for(unsigned int i = 0; i < num_patch; ++i) {
+
       src_patch = _source->getPatchPtr(i);
+
       fillPatchFromSource(FEM, src_patch, _vPatch[i], source_age);
       fillPatchFromSource(MAL, src_patch, _vPatch[i], source_age);
     }
@@ -775,11 +783,14 @@ void Metapop::setPopulationFromSourceInPreserveMode()
     if (_requiredAge == NONE) _requiredAge = ALL;
     
     for(unsigned int i = 0; i < num_patch; ++i) {
+
       src_patch = _source->getPatchPtr(i);
+
       if(_requiredAge & OFFSPRG) {
         fillPatchFromSource(FEM, src_patch, _vPatch[i], OFFSPRG);
         fillPatchFromSource(MAL, src_patch, _vPatch[i], OFFSPRG);
       }
+
       if(_requiredAge & ADULTS) {
         fillPatchFromSource(FEM, src_patch, _vPatch[i], ADULTS);
         fillPatchFromSource(MAL, src_patch, _vPatch[i], ADULTS);
@@ -805,8 +816,11 @@ void Metapop::fillPatchFromSource(sex_t SEX, Patch* src, Patch* patch, age_t AGE
   Individual* new_ind;
   
   for(unsigned int j = 0; j < src->size(SEX, in_age); ++j) {
+
     new_ind = getNewIndividual(); //this correctly sets pointers to TProto's, and params
+
     (*new_ind) = (*src->get(SEX, in_age, j)); //this should only copy genes
+
     patch->add(SEX , to_age, new_ind );
   }
 }

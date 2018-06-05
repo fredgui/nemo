@@ -295,6 +295,8 @@ TTNeutralGenes* TProtoNeutralGenes::hatch ()
 // ----------------------------------------------------------------------------------------
 inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, unsigned char** parent)
 {
+//  cout << "TProtoNeutralGenes::inherit_free\n";
+  
   for(unsigned int i = 0; i < _locus_num; ++i)
     seq[i] = parent[RAND::RandBool()][i];
 }
@@ -311,7 +313,8 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
 
   unsigned int nbRec = recTable.size();
 
-  //      cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<" nb Rec = "<<nbRec-1<<" (recLoc[0]="<<recTable[0]<<")"<<endl;
+//  cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<"\n +++ nb Rec = "
+//       << nbRec-1 << "\n    (recLoc[0]=" << recTable[0] << ")" << endl;
 
   //  if (!nbRec) {
   //    memcpy(&seq[0], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
@@ -326,12 +329,12 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
       prevLoc = stride; //stride is the first locus of a chromosome
 
       //do recombination chromosome-wise
-      //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//      cout<<"   --chrm "<<c<<" side="<<firstRecPos[c]<<endl;
 
       for(; rec < nbRec && recTable[rec] < chrm_bloc; rec++) {
 
-        //      cout << " --copy from "<<prevLoc<<" to "<<recTable[rec]<<" (side="<<flipper<<")"<<endl;
-        //           <<"("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
+//              cout << "   --copy from "<<prevLoc<<" to "<<recTable[rec] //<<" (side="<<flipper<<")"<<endl
+//                   <<"    ("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
 
         memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
 
@@ -339,26 +342,39 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
 
         flipper = !flipper;
       }
-      //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-      //         <<" ("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-      //    cout << " --copy from "<<prevLoc<<" to "<<chrm_bloc<<" (side="<<flipper<<")"<<endl;
+//          cout <<"   --copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//               <<"   ("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+
       //copy what's left between the last x-over point and the end of the chrmsme
       memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
 
       stride += _numLociPerChrmsm[c];
 
   }
-  //  cout<<" done"<<endl;
-  //  cout << "parent chromosomes:\n --0:";
-  //  for(unsigned int i = 0; i < _locus_num; ++i)
-  //    cout << (int)parent[0][i];
-  //  cout << "\n --1:";
-  //  for(unsigned int i = 0; i < _locus_num; ++i)
-  //    cout << (int)parent[1][i];
-  //  cout << "\ngamete:\n --0:";
-  //  for(unsigned int i = 0; i < _locus_num; ++i)
-  //    cout << (int)seq[i];
-  //  cout << "\n";
+
+//  cout << "parent chromosomes:\n --0:";
+//  unsigned int loc = 0;
+//  for (unsigned int c = 0; c < _numChromosome; ++c) {
+//    cout<<" ";
+//    for(unsigned int i = 0; i < _numLociPerChrmsm[c] && loc < _locus_num; ++i)
+//      cout << (int)parent[0][loc++];
+//  }
+//  cout << "\n --1:";
+//  loc = 0;
+//  for (unsigned int c = 0; c < _numChromosome; ++c) {
+//    cout<<" ";
+//    for(unsigned int i = 0; i < _numLociPerChrmsm[c] && loc < _locus_num; ++i)
+//      cout << (int)parent[1][loc++];
+//  }
+//
+//  cout << "\ngamete:\n --0:";
+//  loc = 0;
+//  for (unsigned int c = 0; c < _numChromosome; ++c) {
+//    cout<<" ";
+//    for(unsigned int i = 0; i < _numLociPerChrmsm[c] && loc < _locus_num; ++i)
+//      cout << (int)seq[loc++];
+//  }
+//    cout << "\n\n";
 
 }
 // ----------------------------------------------------------------------------------------
