@@ -82,17 +82,19 @@ public:
   bool            isInitSet        ( )  {return _isInitSet;}
 
   double          getGenoFitnessHaplo (unsigned int row, unsigned int pos){
-	  assert(pos < 4);
-	  return _genoTable->get(row, pos);
+    assert(pos < 4);
+    return _genoTable->get(row, pos);
   }
-  
-  double          getGenoFitnessDiplo (unsigned int row, unsigned int posA, unsigned int posB){
+
+  double          getGenoFitnessDiplo (unsigned int row, unsigned int posA, unsigned int posB)
+  {
     return _genoTable->get(row, _diploGenotTableCoding[posA][posB] );
   }
-  
-  double          getGenoFitnessDiplo (unsigned int row, unsigned int pos){
-	  assert(pos < 9);
-      return _genoTable->get(row, pos);
+
+  double          getGenoFitnessDiplo (unsigned int row, unsigned int pos)
+  {
+    assert(pos < 9);
+    return _genoTable->get(row, pos);
   }
 
   void            setGenoFitnessValue(unsigned int row, unsigned int geno, double value)
@@ -110,8 +112,12 @@ public:
   virtual   trait_t         get_type () const {return _type;}
   
   //implements StorageComponent
-  virtual   void            store_data    (BinaryStorageBuffer* saver) {}
-  virtual   bool            retrieve_data (BinaryStorageBuffer* reader) {return true;}
+  virtual   void            store_data    (BinaryStorageBuffer* saver)
+  {
+    saver->store(&_nb_locus, sizeof(int));
+    saver->store(&_isHaploid, sizeof(bool));
+  }
+  virtual   bool            retrieve_data (BinaryStorageBuffer* reader);
   //implements SimComponent
   virtual   bool            setParameters ( );
   virtual   void            loadFileServices ( FileServices* loader );
@@ -220,8 +226,8 @@ public:
   virtual   bool             operator== (const TTrait&);
   virtual   bool             operator!= (const TTrait&);
   //implements StorableComponent:
-  virtual void    store_data     (BinaryStorageBuffer* saver) {}
-  virtual bool    retrieve_data  (BinaryStorageBuffer* reader) {return true;}
+  virtual void    store_data     (BinaryStorageBuffer* saver);
+  virtual bool    retrieve_data  (BinaryStorageBuffer* reader);
   ///@}
   
 };

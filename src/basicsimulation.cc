@@ -339,10 +339,10 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           
         params["postexec_args"] = ARG;
         
-#ifdef NEMOSUB
+//#ifdef NEMOSUB
         if(ARG.find_first_of('%') != string::npos)
           paramsToExpand["postexec_args"] = ARG;
-#endif
+//#endif
         
       }
     }

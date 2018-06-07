@@ -420,15 +420,20 @@ bool TProtoDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
 {
   unsigned int dummy_int;
   reader->read(&dummy_int,sizeof(int));
+
   if(dummy_int != _nb_locus ){
-    error("TProtoDeletMutations::retrieve_data:nb locus in file differ from parameter value!\n");
+      warning("Deleterious mutation trait::locus number in binary source file differs from parameter value!\n\
+ >>>> adjusting locus number to match source population: %i set to %i\n", _nb_locus, dummy_int);
     _nb_locus = dummy_int;
   }
   
   char dummy_bool = 0;
   reader->read(&dummy_bool, 1);
+
   if(dummy_bool != _continuous_effects) {
-    error("TProtoDeletMutations::retrieve_data:effects in file differ from parameter value!\n");
+    error("Deleterious mutation trait::mutation effects model in binary source file differ from parameter value!\n\
+ >>>> adjusting model to match source population: continuous = %i to continuous = %i\n",
+         _continuous_effects, (int)dummy_bool);
     _continuous_effects = dummy_bool;
   }
   
@@ -848,6 +853,8 @@ bool TTDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
   reader->read(srce, bytes);
   sequence[1]->set_data(srce,wnb);
   
+  delete [] srce;
+
   return true;
 }
 
@@ -1207,8 +1214,6 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       }
       
       FILE >> age >> sex >> ped >> origin;
-      
-//      message("age %i sex %i ped %i origin %i\n", age , sex , ped , origin);
       
       agex = (age == ADULTS ? ADLTx : OFFSx);
       

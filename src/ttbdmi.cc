@@ -114,12 +114,12 @@ bool TProtoBDMI::setParameters ()
   
   get_parameter("dmi_genot_table")->getMatrix(_genoTable);
   
-  //@TODO add checks on size of genoTable!!
+  //checks on size of genoTable
   if(_isHaploid && _genoTable->getNbCols() != 4)
-    fatal("The genotype fitness table for DMI loci must have 4 columns in the haploid case.");
+    return error("The genotype fitness table for DMI loci must have 4 columns in the haploid case.");
   
   if(!_isHaploid && _genoTable->getNbCols() != 9)
-    fatal("The genotype fitness table for DMI loci must have 9 columns in the diploid case.");
+    return error("The genotype fitness table for DMI loci must have 9 columns in the diploid case.");
   
   
   _isInitSet = 0;
@@ -129,7 +129,7 @@ bool TProtoBDMI::setParameters ()
   showGenoTable(_nb_locus/2);
 #endif
 
- return TTProtoWithMap::setGeneticMapParameters ("dmi");;
+ return TTProtoWithMap::setGeneticMapParameters ("dmi");
 }
 // ----------------------------------------------------------------------------------------
 // loadFileServices
@@ -266,6 +266,30 @@ inline void TProtoBDMI::inherit (sex_t SEX, bitstring* seq, bitstring** parent)
   }
 
 }
+
+bool TProtoBDMI::retrieve_data (BinaryStorageBuffer* reader)
+{
+  int dummy_int;
+  bool dummy_bool;
+
+  reader->read(&dummy_int, sizeof(int));
+
+  if(dummy_int != _nb_locus) {
+    warning("DMI mutation trait::locus number in binary source file differs from parameter value!\n\
+ >>>> adjusting locus number to match source population: %i set to %i\n", _nb_locus, dummy_int);
+    _nb_locus = dummy_int;
+  }
+  reader->read(&_isHaploid, sizeof(bool));
+
+  if(dummy_bool != _isHaploid){
+    warning("DMI mutation trait::haploidy in binary source file differs from parameter value!\n\
+ >>>> adjusting haploidy to match source population: %i set to %i\n", _isHaploid, dummy_bool);
+    _isHaploid = dummy_bool;
+  }
+
+  return true;
+}
+
 
 // ------------------------------------------------------------------------------
 
@@ -516,7 +540,43 @@ void TT_BDMI::show_up ()
   }
   cout<<endl;
 }
+// ----------------------------------------------------------------------------------------
+// store_data
+// ----------------------------------------------------------------------------------------
+void TT_BDMI::store_data(BinaryStorageBuffer* saver)
+{
+  size_t wnb = _sequence[0]->nb_words();
+  size_t bytes = sizeof(bitstring::_ul);
 
+  for(size_t i = 0; i < wnb; i++)
+    saver->store(_sequence[0]->getword_atIdx(i), bytes);
+
+  if(!_isHaploid){
+    for(size_t i = 0; i < wnb; i++)
+      saver->store(_sequence[1]->getword_atIdx(i), bytes);
+  }
+}
+// ----------------------------------------------------------------------------------------
+// store_data
+// ----------------------------------------------------------------------------------------
+bool TT_BDMI::retrieve_data  (BinaryStorageBuffer* reader)
+{
+  size_t wnb = _sequence[0]->nb_words();
+  size_t bytes = wnb * sizeof(bitstring::_ul);
+  bitstring::_ul *srce = new bitstring::_ul [wnb];
+
+  reader->read(srce, bytes);
+  _sequence[0]->set_data(srce,wnb);
+
+  if(!_isHaploid){
+    reader->read(srce, bytes);
+    _sequence[1]->set_data(srce,wnb);
+  }
+
+  delete [] srce;
+
+  return true;
+}
 // ------------------------------------------------------------------------------
 
 //                             TTBDMI_FH/
@@ -822,7 +882,6 @@ void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double 
     }
   }
 }
-
 
 // ------------------------------------------------------------------------------
 

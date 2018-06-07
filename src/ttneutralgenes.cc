@@ -156,44 +156,72 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
       delete _writers[i];
       _writers.clear();
   }
+
   // --- THE READER ---
   // note that this reader only reads in FSTAT format
   //always add the reader:
   writer = new TTNeutralGenesFH(this);
+
   //set to read mode:
   writer->set_isInputHandler(true);
+
   //attach to file manager:
   loader->attach_reader(writer);
+
   //add to list of FileHandlers, will be deleted upon destruction
   _writers.push_back( writer );
+
 
   // --- WRITERS ---
   Param* param = get_parameter("ntrl_output_logtime");
   TMatrix temp;
   bool isMatrix = 0;
 
-  if(param->isMatrix()) {param->getMatrix(&temp); isMatrix = 1;}
+  if(param->isMatrix()) {
+    param->getMatrix(&temp);
+    isMatrix = 1;
+  }
 
   if( get_parameter("ntrl_save_genotype")->isSet() ) {
 
       writer = new TTNeutralGenesFH(this);
 
-      if(isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
-      //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-      else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+      if(isMatrix)
+        writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+
+      else
+        writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+//                 rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
 
       if(get_parameter("ntrl_save_genotype")->getArg().length() == 0 || //default mode is tabular
-        get_parameter("ntrl_save_genotype")->getArg() == "TAB" ||
-        get_parameter("ntrl_save_genotype")->getArg() == "tab")
-      writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
-      else if(get_parameter("ntrl_save_genotype")->getArg() == "FSTAT" || get_parameter("ntrl_save_genotype")->getArg() == "fstat") {
-        writer->set_write_fct( &TTNeutralGenesFH::write_FSTAT );  writer->set_extension(".dat");
-      } else if(get_parameter("ntrl_save_genotype")->getArg() == "GENEPOP" || get_parameter("ntrl_save_genotype")->getArg() == "genepop") {
+         get_parameter("ntrl_save_genotype")->getArg() == "TAB" ||
+         get_parameter("ntrl_save_genotype")->getArg() == "tab"
+        )
+
+        writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
+
+      else if(get_parameter("ntrl_save_genotype")->getArg() == "FSTAT" ||
+              get_parameter("ntrl_save_genotype")->getArg() == "fstat")
+      {
+
+        writer->set_write_fct( &TTNeutralGenesFH::write_FSTAT );
+        writer->set_extension(".dat");
+
+      }
+      else if(get_parameter("ntrl_save_genotype")->getArg() == "GENEPOP" ||
+                get_parameter("ntrl_save_genotype")->getArg() == "genepop")
+      {
+
         writer->set_write_fct( &TTNeutralGenesFH::write_GENEPOP );
-      } else if(get_parameter("ntrl_save_genotype")->getArg() == "PLINK" || get_parameter("ntrl_save_genotype")->getArg() == "plink") {
+
+      }
+      else if(get_parameter("ntrl_save_genotype")->getArg() == "PLINK" ||
+                get_parameter("ntrl_save_genotype")->getArg() == "plink")
+      {
         writer->set_write_fct( &TTNeutralGenesFH::write_PLINK );
-      } else
-      fatal("parameter \"ntrl_save_genotype\" options are \"TAB\", \"FSTAT\" or \"GENEPOP\".\n");
+      }
+      else
+        fatal("parameter \"ntrl_save_genotype\" options are \"TAB\", \"FSTAT\", \"GENEPOP\" or \"PLINK\".\n");
 
       loader->attach(writer);
 
@@ -385,7 +413,8 @@ bool TProtoNeutralGenes::retrieve_data ( BinaryStorageBuffer* reader )
   unsigned int dummy;
   reader->read(&dummy, sizeof(int));
   if(dummy != _locus_num ){
-      error("TProtoDeletMutations::retrieve_data:nb locus in file differ from parameter value!\n");
+      warning("Neutral mutation trait::locus number in binary source file differs from parameter value!\n\
+ >>>> adjusting locus number to match source population: %i set to %i\n", _locus_num, dummy);
       _locus_num = dummy;
   }
   return true;
@@ -415,11 +444,6 @@ TTNeutralGenes& TTNeutralGenes::operator= (const TTrait& T)
       memcpy(_sequence[0], TN._sequence[0], _locus_num);
       memcpy(_sequence[1], TN._sequence[1], _locus_num);
 
-//      for(unsigned int i = 0; i < _locus_num; ++i) {
-//        //      for(int j = 0; j < _ploidy; ++j)
-//        _sequence[0][i] = TN._sequence[0][i];
-//        _sequence[1][i] = TN._sequence[1][i];
-//      }
   }
 
   return *this;
@@ -435,7 +459,7 @@ bool TTNeutralGenes::operator== (const TTrait& T)
   if(this != &TN) {
       if(_locus_num != TN._locus_num) return false;
       if(_allele_num != TN._allele_num) return false;
-      //    if(_ploidy != TN._ploidy) return false;
+      if(_ploidy != TN._ploidy) return false;
   }
   return true;
 }
@@ -478,10 +502,6 @@ void TTNeutralGenes::init ()
   memset(_sequence[0], 1, _locus_num);
   memset(_sequence[1], 1, _locus_num);
 
-//  for(unsigned int i = 0; i < _ploidy; i++) {
-//      for(unsigned int j = 0; j < _locus_num; ++j)
-//      _sequence[i][j] = 1;
-//  }
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -509,20 +529,13 @@ void TTNeutralGenes::init_sequence ()
     memset(_sequence[0], 0, _locus_num);
     memset(_sequence[1], 0, _locus_num);
 
-//      for(unsigned int i = 0; i < _ploidy; ++i)
-//        for(unsigned int j = 0; j < _locus_num; j++)
-//          _sequence[i][j] = 0;
-
-      mutate(); //do one round of mutation
+    mutate(); //do one round of mutation
 
   } else { //model 0; all monomorphic
 
     memset(_sequence[0], 0, _locus_num);
     memset(_sequence[1], 0, _locus_num);
 
-//    for(unsigned int i = 0; i < _ploidy; ++i)
-//    for(unsigned int j = 0; j < _locus_num; j++)
-//        _sequence[i][j] = 0;
   }
 }
 // ----------------------------------------------------------------------------------------
@@ -650,8 +663,7 @@ void TTNeutralGenesFH::FHwrite  ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_TAB ()
 {
-  /**The file format is FSTAT-like, with age class and sex added after the pop id. The file
-   * extension is ".dat".*/
+  /**The file extension is ".txt".*/
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
@@ -659,7 +671,8 @@ void TTNeutralGenesFH::write_TAB ()
   Patch* current_patch;
   Individual *ind;
 
-  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName()
+                                    + get_extension();
 
 #ifdef _DEBUG_
   message("TTNeutralGenesFH::write_TAB (%s)\n",filename.c_str());
@@ -674,6 +687,7 @@ void TTNeutralGenesFH::write_TAB ()
   for (unsigned int i = 0; i < nb_locus; ++i)
     for (unsigned int j = 0; j < ploidy; ++j)
       FILE<<" l"<<i+1<<"a"<<j+1;
+
   //add names for the three last fields:
   FILE<<" age sex home ped isMigrant father mother ID\n";
 
@@ -985,8 +999,8 @@ void TTNeutralGenesFH::write_PLINK_BED (ofstream &BED)
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_FSTAT ()
 {
-  /**The file format is FSTAT-like, with extra info about the individual added (age, sex, pedigree, origin). The file
-   * extension is ".dat".*/
+  /**The file format is FSTAT-like, with extra info about the individual added
+   * (age, sex, pedigree, origin). The file extension is ".dat".*/
   unsigned int position;
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_all   = _FHLinkedTrait->get_allele_num();
@@ -998,7 +1012,8 @@ void TTNeutralGenesFH::write_FSTAT ()
 
   position = nb_all > 99 ? 3 : 2; //assumes nb_all not sup. to 999
 
-  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName()
+                                    + get_extension();
 
 #ifdef _DEBUG_
   message("TTNeutralGenesFH::FHwrite (%s)\n",filename.c_str());
@@ -1097,8 +1112,8 @@ void TTNeutralGenesFH::write_FSTAT ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_GENEPOP ()
 {
-  /**The file format is GENEPOP-like, with extra info about the individual added (age, sex, pedigree, origin). The file
-   * extension is ".dat".*/
+  /**The file format is GENEPOP-like, with extra info about the individual added
+   *  (age, sex, pedigree, origin). The file extension is ".txt".*/
   unsigned int position;
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_all   = _FHLinkedTrait->get_allele_num();
@@ -1112,7 +1127,8 @@ void TTNeutralGenesFH::write_GENEPOP ()
 
   if(ploidy == 1) position = 1;
 
-  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + get_extension();
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName()
+                                    + get_extension();
 
 #ifdef _DEBUG_
   message("TTNeutralGenesFH::FHwrite (%s)\n",filename.c_str());
