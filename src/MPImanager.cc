@@ -107,7 +107,7 @@ void MPImanager::finish( StatServices *StatManager, unsigned int *_gen, unsigned
   delete[] buf_int[0];
   delete[] buf_int[1];
   delete[] buf_int;
-  if (BinaryDataSaver::PID > 0) waitpid(BinaryDataSaver::PID,NULL,0);
+//  if (BinaryDataSaver::PID > 0) waitpid(BinaryDataSaver::PID,NULL,0);
   MPI::COMM_WORLD.Barrier(); 
 }
 /*********************************************************************/

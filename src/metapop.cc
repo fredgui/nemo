@@ -944,10 +944,10 @@ void Metapop::loadSourcePopulation( )
     if(_source->size(ADULTS)  != 0) _source->setCurrentAge( (_source->getCurrentAge() | ADULTS)  );
   }
   
-#ifdef _DEBUG_
-  message("source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
+//#ifdef _DEBUG_
+  message("    source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
           _source->size(MAL,OFFSPRG), _source->size(FEM,ADULTS), _source->size(MAL,ADULTS));
-#endif
+//#endif
 }
 // ----------------------------------------------------------------------------------------
 // loadPopFromBinarySource
@@ -1040,8 +1040,8 @@ void Metapop::clear()
   
   //  purgeRecyclingPOOL();
   
-  //  if(_source) delete _source;
-  //  _source = NULL;
+  if(_source) delete _source;
+  _source = NULL;
 }
 // ----------------------------------------------------------------------------------------
 // setCurrentAge

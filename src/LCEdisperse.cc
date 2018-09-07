@@ -890,10 +890,10 @@ bool LCE_Disperse_base::setLatticeTorrusMatrix(int rows, int cols, double disp_m
 
       if(x > 0) {
         //diagonal step down, to previous row
-        y = 0; //first colum
+        y = 0; //first column
         fmat->set( grid->get(x, y), grid->get( x - 1, cols - 1 ), disp_fem);
         mmat->set( grid->get(x, y), grid->get( x - 1, cols - 1 ), disp_mal);
-        y = cols - 1; //last colum
+        y = cols - 1; //last column
         fmat->set( grid->get(x, y), grid->get( x - 1, 0 ), disp_fem);
         mmat->set( grid->get(x, y), grid->get( x - 1, 0 ), disp_mal);
       }
@@ -918,9 +918,6 @@ bool LCE_Disperse_base::setLatticeReflectingMatrix(int rows, int cols, TMatrix* 
 {
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
-
-//  double dm, df;
-//  unsigned int range = (unsigned int)get_parameter_value(_prefix + "_lattice_range");
 
   vector<unsigned int> border_cells;
 
@@ -1121,7 +1118,7 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   for (unsigned int i = 0; i < num_patch; ++i) {
     cout << "  [";
     for (unsigned int k = 0; k < _reducedDispMat[FEM][i].size(); k++) {
-      cout << _reducedDispMatProba[FEM][i][k] << " [" << _reducedDispMat[FEM][i][k] <<"] ";
+      cout <<"rate: "<< _reducedDispMatProba[FEM][i][k] << " -> " << _reducedDispMat[FEM][i][k];
     }
     cout<<"]\n";
   }
@@ -1130,7 +1127,7 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   for (unsigned int i = 0; i < num_patch; ++i) {
     cout << "  [";
     for (unsigned int k = 0; k < _reducedDispMat[MAL][i].size(); k++) {
-      cout << _reducedDispMatProba[MAL][i][k] << " [" << _reducedDispMat[MAL][i][k] <<"] ";
+      cout <<"rate: "<< _reducedDispMatProba[MAL][i][k] << " -> " << _reducedDispMat[MAL][i][k];
     }
     cout<<"]\n";
 
