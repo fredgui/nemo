@@ -1293,20 +1293,40 @@ void TTNeutralGenesFH::FHread (string& filename)
         all0 = genot/digit;
         all1 = genot%digit;
 
-        if(all0 <= nb_all)
-          seq[0][i] = all0 - 1;
-        else {
-            error("in FSTAT input file at line %i, locus %i : \
+        if( all0 > nb_all ) {
+
+          error("in FSTAT input file at line %i, locus %i : \
 first allele value %d is greater than the max value specified (%i)!\n", lnbr, i+1, all0, nb_all);
-            fatal("Please check the input file.\n");
+
+          fatal("Please check the input file.\n");
+
+        } else if ( all0 > 0 ) {
+
+          seq[0][i] = all0 - 1;
+
+        } else {
+
+          fatal("in FSTAT input file at line %i, locus %i first allele value: \
+allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, all0, nb_all);
+
         }
 
-        if(all1 <= nb_all)
-          seq[1][i] = all1 - 1;
-        else {
-            error("in FSTAT input file at line %i, locus %i : \
+        if( all1 > nb_all ){
+
+          error("in FSTAT input file at line %i, locus %i : \
 second allele value %i is greater than the max value specified (%i)!\n", lnbr, i+1, all1, nb_all);
-            fatal("Please check the input file.\n");
+
+          fatal("Please check the input file.\n");
+
+        } else if (all1 > 0) {
+
+          seq[1][i] = all1 - 1;
+
+        } else {
+
+          fatal("in FSTAT input file at line %i, locus %i second allele value: \
+allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, all0, nb_all);
+
         }
       }
 
