@@ -160,6 +160,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
   // --- THE READER ---
   // note that this reader only reads in FSTAT format
   //always add the reader:
+  //NOTE: the default extension is ".txt", will not accept ".dat" FSTAT files in input
   writer = new TTNeutralGenesFH(this);
 
   //set to read mode:
@@ -170,6 +171,12 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
   //add to list of FileHandlers, will be deleted upon destruction
   _writers.push_back( writer );
+
+  // Add a reader for ".dat" FSTAT files:
+  writer = new TTNeutralGenesFH(this);
+  writer->set_isInputHandler(true);
+  writer->set_extension(".dat");
+  loader->attach_reader(writer);
 
 
   // --- WRITERS ---
@@ -276,7 +283,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
         fatal("parameter \"ntrl_save_freq\" options are \"locus\" or \"allele\".\n");
 
       } else
-      writer->setOutputOption(get_parameter("ntrl_save_freq")->getArg());
+        writer->setOutputOption(get_parameter("ntrl_save_freq")->getArg());
 
       writer->set_write_fct( &TTNeutralGenesFH::write_varcompWC );
 
