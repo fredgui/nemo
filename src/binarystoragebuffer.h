@@ -1,4 +1,4 @@
-/** $Id: binarystoragebuffer.h,v 1.5.2.1 2016-11-09 14:14:16 fred Exp $
+/** $Id: binarystoragebuffer.h,v 1.7 2018/09/12 11:55:00 fred Exp $
 *
 *  @file binarystoragebuffer.h
 *  Nemo2

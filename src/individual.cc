@@ -1,4 +1,4 @@
-/**  $Id: individual.cc,v 1.6 2015-07-13 08:52:56 fred Exp $
+/**  $Id: individual.cc,v 1.7 2018/09/12 12:00:45 fred Exp $
 *
 *  @file individual.cc
 *  NEMO

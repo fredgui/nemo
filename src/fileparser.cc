@@ -1,4 +1,4 @@
-/** $Id: fileparser.cc,v 1.7 2015-07-13 08:52:57 fred Exp $
+/** $Id: fileparser.cc,v 1.8 2018/09/12 11:59:40 fred Exp $
 *
 *  @file fileparser.cc
 *  Nemo2

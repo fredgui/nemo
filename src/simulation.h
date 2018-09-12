@@ -1,4 +1,4 @@
-/**  $Id: simulation.h,v 1.11 2017-02-09 09:05:44 fred Exp $
+/**  $Id: simulation.h,v 1.12 2018/09/12 12:20:41 fred Exp $
 *
 *  @file simulation.h
 *  Nemo2

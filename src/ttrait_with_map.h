@@ -1,4 +1,4 @@
-/**  $Id: ttrait_with_map.h,v 1.12 2016-09-28 15:23:53 fred Exp $
+/**  $Id: ttrait_with_map.h,v 1.13 2018/09/12 12:35:21 fred Exp $
  *
  *  @file ttrait_with_map.h
  *  Nemo2

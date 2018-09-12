@@ -1,4 +1,4 @@
-/** $Id: MPStatHandler.h,v 1.10 2015-07-13 08:52:58 fred Exp $
+/** $Id: MPStatHandler.h,v 1.11 2018/09/12 12:37:49 fred Exp $
 *
 *  @file MPStatHandler.h
 *  Nemo2

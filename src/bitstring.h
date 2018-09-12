@@ -1,4 +1,4 @@
-/**  $Id: bitstring.h,v 1.11 2015-07-13 08:52:58 fred Exp $
+/**  $Id: bitstring.h,v 1.12 2018/09/12 12:37:49 fred Exp $
  *
  *  @file bitstring.h
  *  Nemo2

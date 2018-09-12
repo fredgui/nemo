@@ -1,10 +1,10 @@
-/** $Id: version.h,v 1.36 2017-02-09 08:54:59 fred Exp $
+/** $Id: version.h,v 1.37 2018/09/12 12:39:47 fred Exp $
 *
 *  @file version.h
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2017 Frederic Guillaume
+*   Copyright (C) 2006-2018 Frederic Guillaume
 *   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
@@ -28,4 +28,4 @@
 #define MINOR_VERSION 3
 #define REVISION 51
 #define RELEASE ""
-#define VERSION_DATE "[05 Jun 2018]"
+#define VERSION_DATE "[12 Sept 2018]"

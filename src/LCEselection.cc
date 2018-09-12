@@ -1,4 +1,4 @@
-/**  $Id: LCEselection.cc,v 1.25 2016-10-31 15:18:35 fred Exp $
+/**  $Id: LCEselection.cc,v 1.26 2018/09/12 12:05:27 fred Exp $
 *
 *  @file LCEselection.cc
 *  Nemo2

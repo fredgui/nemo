@@ -1,4 +1,4 @@
-/**  $Id: LCEcomposite.cc,v 1.20 2016-05-02 12:07:00 fred Exp $
+/**  $Id: LCEcomposite.cc,v 1.21 2018/09/12 12:37:49 fred Exp $
  *
  *  @file LCEcomposite.cc
  *  Nemo2

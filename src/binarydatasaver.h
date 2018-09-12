@@ -1,4 +1,4 @@
-/** $Id: binarydatasaver.h,v 1.6.2.3 2016-11-09 14:14:16 fred Exp $
+/** $Id: binarydatasaver.h,v 1.8 2018/09/12 11:54:32 fred Exp $
 * 
 *  @file binarydatasaver.h
 *  Nemo2

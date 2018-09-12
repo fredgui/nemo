@@ -1,4 +1,4 @@
-/** $Id: basicsimulation.cc,v 1.18 2016-05-02 12:06:53 fred Exp $
+/** $Id: basicsimulation.cc,v 1.19 2018/09/12 12:05:07 fred Exp $
 *
 *  @file basicsimulation.cc
 *  Nemo2

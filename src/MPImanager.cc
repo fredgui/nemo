@@ -1,4 +1,4 @@
-/** $Id: MPImanager.cc,v 1.8 2015-07-13 08:52:56 fred Exp $
+/** $Id: MPImanager.cc,v 1.9 2018/09/12 12:15:48 fred Exp $
  *
  *  @file MPImanager.cc
  *  Nemo2

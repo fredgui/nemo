@@ -1,4 +1,4 @@
-/** $Id: binarydataloader.h,v 1.7.2.3 2016-11-09 14:14:16 fred Exp $
+/** $Id: binarydataloader.h,v 1.9 2018/09/12 11:46:47 fred Exp $
 *
 *  @file binarydataloader.h
 *  Nemo2

@@ -1,4 +1,4 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.27 2016-10-31 14:38:35 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.cc,v 1.28 2018/09/12 12:27:26 fred Exp $
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2

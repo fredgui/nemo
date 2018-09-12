@@ -1,4 +1,4 @@
-/** $Id: binarydataloader.cc,v 1.10.2.4 2017-03-15 12:32:46 fred Exp $
+/** $Id: binarydataloader.cc,v 1.12 2018/09/12 11:47:09 fred Exp $
 *
 *  @file binarydataloader.cc
 *  Nemo2

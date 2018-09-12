@@ -1,4 +1,4 @@
-/** $Id: LCEquanti.cc,v 1.14 2016-03-03 15:23:50 fred Exp $
+/** $Id: LCEquanti.cc,v 1.15 2018/09/12 12:37:49 fred Exp $
  *
  *  @file LCEquanti.cc
  *  Nemo2

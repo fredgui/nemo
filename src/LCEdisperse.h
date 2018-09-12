@@ -1,4 +1,4 @@
-/** $Id: LCEdisperse.h,v 1.10 2015-07-13 08:20:26 fred Exp $
+/** $Id: LCEdisperse.h,v 1.11 2018/09/12 12:03:15 fred Exp $
  *
  *  @file LCEdisperse.h
  *  Nemo2
