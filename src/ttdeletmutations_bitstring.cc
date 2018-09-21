@@ -65,7 +65,7 @@ _writer(0), _reader(0), _effects(0)
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("delet");
   
-  add_parameter("delet_fitness_model",INT,true,true,1,2, 0);
+  add_parameter("delet_fitness_model",INT,false,true,1,2, 0);
   add_parameter("delet_effects_distribution",STR,false,false,0,0, 0);
   add_parameter("delet_effects_mean",DBL,true,false,0,1, 0);
   add_parameter("delet_effects_dist_param1",DBL,false,false,0,0, 0);
@@ -118,15 +118,19 @@ bool TProtoDeletMutations_bitstring::setParameters ()
 {  
   _nb_locus = (int)get_parameter_value("delet_loci");
   _mut_rate = get_parameter_value("delet_mutation_rate");
-  _fitness_model = (int)get_parameter_value("delet_fitness_model");
   
   _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
   
+  //we set the fitness model to 1 (multiplicative by default))
+  if(get_parameter("delet_fitness_model")->isSet())
+    _fitness_model = (int)get_parameter_value("delet_fitness_model");
+  else
+    _fitness_model = 1;
+
   //reverse mutation rate; we only store the ratio of back/forward mutation rate
   if( get_parameter("delet_backmutation_rate")->isSet() ) {
 
     _back_mutation_rate = get_parameter_value("delet_backmutation_rate");
-
 
     if(_back_mutation_rate > _mut_rate)
 
