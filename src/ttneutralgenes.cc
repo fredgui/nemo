@@ -1292,8 +1292,10 @@ void TTNeutralGenesFH::FHread (string& filename)
   seq[1] = new unsigned char[nb_locus];
 
   while(FILE>>pop) {
-      //check pop value
+
+    //check pop value
       if(pop > patchNbr) fatal("found an illegal pop identifier in FSTAT file (%i) at line %i",pop, lnbr);
+
       for(unsigned int i = 0; i < nb_locus; ++i) {
         FILE>>genot;
 
@@ -1442,7 +1444,7 @@ void TTNeutralGenesFH::write_varcompWC ()
   age_t AGE = _pop->getCurrentAge();
 
   if(AGE == (ADULTS | OFFSPRG) || AGE == ALL) {
-      warning("saving only offspring neutral allele stats\n");
+//      warning("saving only offspring neutral allele stats\n");
       AGE = OFFSPRG;
   }
 

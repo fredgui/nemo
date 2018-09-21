@@ -423,9 +423,11 @@ bool SimRunner::run ( )
       message("    loading population from: %s (%s)\n",_thePop->getSourceName().c_str(),
               _thePop->getSourceFileType().c_str());
       if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster()) {
-        warning("while resetting genetic map, the locus positions saved in source population are ignored");
-        warning("loci positions are set from parameters in the init file only");
-        warning("please check manually for mismatch\n");
+        warning("be aware that the locus map positions saved\n\
+              in a binary file used to source a population are\n\
+              ignored, check init files for possible mismatch\n");
+//>>>> WARNING::
+
       }
     }
    if ( _myenv->isMaster() ) message("\n");

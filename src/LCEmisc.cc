@@ -479,7 +479,7 @@ void LCE_Cross::execute ()
       if(patch->size(MAL, ADLTx) == 0) continue;
 
       if(_nSire > patch->size(MAL, ADLTx)) {
-        warning("LCE_Cross:: num_sire greater than actual number of males in patch %i, reseting.\n", patch->size(MAL, ADLTx));
+        warning("LCE_Cross:: num_sire greater than actual number of males in patch %i (size = %i), reseting.\n", i+1, patch->size(MAL, ADLTx));
         nsire = patch->size(MAL, ADLTx);
       } else
         nsire = _nSire;
@@ -524,16 +524,12 @@ void LCE_Cross::generatePedigree ()
   //read in the individual ID of each record and create individuals
   for(unsigned int i = 0; i < pedigree.size(); ++i) {
 
-    //		cout<<"\nrecord #"<<i+1<<endl;
-
     if(_pedigree_pop.find(pedigree[i][0]) != _pedigree_pop.end())
       warning("found duplicated ID %i in pedigree, replacing it with latest record"
           , pedigree[i][0]);
     else
       _pedigree_pop[ pedigree[i][0] ] = _popPtr->getPrototypeClone();
 
-    //		cout<<"\nsetting new ind in pedigree: "<<pedigree[i][0]<<" "<<pedigree[i][1]
-    //											<<" "<<pedigree[i][2]<<"\n";
     ind = _pedigree_pop[ pedigree[i][0] ];
 
     ind->init(); //need to allocate traits' memory; warning: sets parents' ID to 0!!!
@@ -541,7 +537,6 @@ void LCE_Cross::generatePedigree ()
     ind->setFatherID( pedigree[i][1] );
     ind->setMotherID( pedigree[i][2] );
 
-    //		ind->show_up();
   }
 
   //create the genetics
@@ -634,10 +629,6 @@ bool LCE_Cross::create_individual_ancestors(Individual* ind)
   father = ind->getFather();
 
   if(mother && father) {
-
-    //		cout << "create "<<ind->getID()<<" ("<<mother->getID()<<" + "<<father->getID()<<") "
-    //				<<"("<<dam<<" + "<<sire<<")\n";
-
     ind->create(true, true); //create with inheritance and mutation
   }
 
@@ -692,7 +683,7 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
   
   if(!_doReplace && nsire * _nDam > patch->size(FEM,ADLTx)) {
     ndam = patch->size(FEM,ADLTx)/nsire;
-    warning("LCE_Cross:: total num of dam greater than available females in patch %i, reseting num_dam to %i.\n",patch->getID(), ndam);
+    warning("LCE_Cross:: total num of dam greater than available females in patch %i, reseting num_dam to %i.\n",patch->getID()+1, ndam);
   } else
     ndam = _nDam;
   
