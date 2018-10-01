@@ -1,4 +1,4 @@
-/** $Id: param.cc,v 1.15 2016-10-31 14:40:00 fred Exp $
+/** $Id: param.cc,v 1.17 2018/09/28 16:10:33 fred Exp $
  *
  *  @file param.cc
  *  Nemo2
@@ -72,11 +72,22 @@ Param::~Param ( )
 // ----------------------------------------------------------------------------------------
 void Param::reset ()
 {
+  _input_arg = "",
   _arg = "";
   _isSet = 0;
   _setAtGeneration = 0;
+
   _multiArgs.clear();
+  _hasMultipleArgs = false;
+
   _externalFile.clear();
+  _hasExternalFile = false;
+
+  _temporalArgs.clear();
+  _isTemporal = false;
+
+  //also clear the paramUpdater to clear its list of parameters:
+  //if(_myUpdater) _myUpdater->reset(); // NO this leads to segfault at startup!!
 }
 // ----------------------------------------------------------------------------------------
 // getUpdatingDate
@@ -604,6 +615,15 @@ Param* ParamSet::get_param (string Name)
     fatal("parameter \"%s\" is not a member of \"%s\".\n", Name.c_str(), _name.c_str());
   //return NULL;
   return NULL;
+}
+// ----------------------------------------------------------------------------------------
+// has_param
+// ----------------------------------------------------------------------------------------
+bool ParamSet::has_param (string Name)
+{
+  map<string, Param*>::iterator param = _params.find(Name);
+
+  return (param != _params.end());
 }
 // ----------------------------------------------------------------------------------------
 // update_param

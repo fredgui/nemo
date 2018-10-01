@@ -1,4 +1,4 @@
-/**  $Id: ttdispersal.h,v 1.12 2018/09/12 12:28:39 fred Exp $
+/**  $Id: ttdispersal.h,v 1.13 2018/09/28 14:50:35 fred Exp $
 *
 *  @file ttdispersal.h
 *  Nemo2
@@ -57,7 +57,7 @@ class TTDispersal : public TTrait
   /**the gender of the trait, will determine its type.**/
   sex_t   _gender;
   /** The trait's type.**/
-  trait_t _type;
+//  trait_t _type;
   /** One diploid locus coding for a sex-specific dispersal rate.**/
   double _sequence[2];
   double _phenotype;
@@ -67,7 +67,7 @@ public:
   TTDispersal (sex_t sex);
   TTDispersal (const TTDispersal& TP)
     : _mut_rate(TP._mut_rate), _mut_mean(TP._mut_mean), _init_rate_fem(TP._init_rate_fem), 
-    _init_rate_mal(TP._init_rate_mal), _myProto(TP._myProto), _gender(TP._gender), _type(TP._type)
+    _init_rate_mal(TP._init_rate_mal), _myProto(TP._myProto), _gender(TP._gender), _phenotype(0) //, _type(TP._type)
   {}
   virtual ~TTDispersal () { }
   
@@ -78,7 +78,7 @@ public:
   void set_init_rate_fem               (double val)        {_init_rate_fem = val;}
   void set_init_rate_mal               (double val)        {_init_rate_mal = val;}
   void set_gender                      (sex_t val)         {_gender = val;}
-  void set_type                        (trait_t val)       {_type = val;}
+//  void set_type                        (trait_t val)       {_type = val;}
   void set_proto                       (TProtoDispersal* P){_myProto = P;}
   ///@}
   ///@name Implementations
@@ -88,9 +88,9 @@ public:
   virtual void    reset                ( )                 {init();}
   virtual void    inherit              (TTrait* mother, TTrait* father);
   virtual void    mutate               ( );
-  virtual trait_t get_type             ( ) const           {return _type;}
+  virtual trait_t get_type             ( ) const           {return (_gender == FEM ? FDISP : MDISP);}
   virtual void    set_value            ( )                 {_phenotype = (_sequence[0] + _sequence[1])/2.0;}
-  /** @return the dispersal rate, mean of the 2 alleles beared at this dispersal locus. **/
+  /** @return the dispersal rate, mean of the 2 alleles beard at this dispersal locus. **/
   virtual void*   getValue             ( ) const           {return (void*)&_phenotype;}
   /** @return NULL, here the _sequence is not a dble ptr. **/
   virtual void**  get_sequence         ( ) const           {return 0;}
@@ -120,20 +120,21 @@ class TProtoDispersal : public TraitPrototype {
 public:
   TProtoDispersal(sex_t sex);
   TProtoDispersal(const TProtoDispersal& TP);
-  ~TProtoDispersal();
+  virtual ~TProtoDispersal();
   //implements TraitPrototype:
   virtual   void              init (){}
   virtual   void             reset (){}
   virtual   TTDispersal*     hatch ();
   virtual   TProtoDispersal* clone () {return new TProtoDispersal(*this);}
-  virtual   trait_t       get_type () const {return _type;}
+  virtual   trait_t       get_type () const {return (_gender == FEM ? FDISP : MDISP);}
   //implements StorableComponent: 
-  virtual void    store_data       (BinaryStorageBuffer* saver)  {saver->store(&_type, sizeof(trait_t));saver->store(&_gender, sizeof(sex_t));}
-  virtual bool    retrieve_data    (BinaryStorageBuffer* reader) {reader->read(&_type, sizeof(trait_t));reader->read(&_gender, sizeof(sex_t));return true;}
+  virtual void    store_data       (BinaryStorageBuffer* saver)  {saver->store(&_gender, sizeof(sex_t));}
+  virtual bool    retrieve_data    (BinaryStorageBuffer* reader) {reader->read(&_gender, sizeof(sex_t));return true;}
   //implements SimComponent:
   virtual bool setParameters();
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   
   bool setNonRandom ();
   bool setRandom    ();
@@ -159,7 +160,7 @@ private:
   /**The gender of the trait, will determine its type.**/
   sex_t   _gender;
   /** The trait's type.**/
-  trait_t _type;
+//  trait_t _type;
   /** The trait's StatHandler. **/
   TTDispersalSH* _stats;
 };

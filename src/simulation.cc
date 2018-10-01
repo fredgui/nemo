@@ -1,4 +1,4 @@
-/**  $Id: simulation.cc,v 1.21 2018/09/12 12:20:41 fred Exp $
+/**  $Id: simulation.cc,v 1.22 2018/09/28 14:57:48 fred Exp $
  *
  *  @file simulation.cc
  *  Nemo2
@@ -83,38 +83,53 @@ bool SimRunner::init()
     _modeArg = _paramSet.getArg("run_mode");
     
     if(_modeArg == "run"){
+
       _FileServices.setMode(0);
       _doRun = true;
       _mode = 0;
       SILENT_RUN = false;  //declared in output.h
+
     } else if( _modeArg == "overwrite" ) {
+
       _FileServices.setMode(1);
       _doRun = true;
       _mode = 1;
       SILENT_RUN = false;
+
     } else if(_modeArg == "skip"){
+
       _FileServices.setMode(2);
       _doRun = true;
       _mode = 2;
       SILENT_RUN = false;
+
     } else if(_modeArg == "dryrun" || _modeArg == "dry"){
+
       _FileServices.setMode(3);
       _doRun = false;
       _mode = 3;
       SILENT_RUN = false;
+
     } else if(_modeArg == "create_init"){ //the logWriter creates an ini file, see FileServices::log_simparams() 
+
       _FileServices.setMode(4);
       _doRun = false;
       _mode = 4;
       SILENT_RUN = false;
+
     } else if(_modeArg == "silent_run" || _modeArg == "silent"){
+
       _FileServices.setMode(0);
       _doRun = true;
       _mode = 0;
       SILENT_RUN = true;
+
     } else {
+
       error("simulation run mode \"%s\" unknown\n",_modeArg.c_str());
+
       return false;
+
     }
   } else {
     _modeArg = "run";
@@ -389,25 +404,31 @@ bool SimRunner::run ( )
     
     //output a few info:
     if ( _myenv->isMaster() ) {
+
       t = time(NULL);
+
       strftime(_startTime, 20, "%d-%m-%Y %H:%M:%S", localtime(&t));
+
       message("\n--- SIMULATION %i/%i ---- [ %s ]\n\n",sim,simnbre,_FileServices.getBaseFileName().c_str());
       message("    start: %s\n",_startTime);
       message("    mode: %s\n",_modeArg.c_str());
       message("    traits: ");
       
       map<trait_t, TraitPrototype* >::iterator trait = _currentTraits.begin();
+
       while(trait != _currentTraits.end()) {
         message("%s",trait->first.c_str());
         trait++;
         if(trait != _currentTraits.end()) message(", ");
       }
+
       message("\n    LCEs: ");
       
       for(LCE_ITER LCE = _LifeCycle.begin(); LCE != _LifeCycle.end(); LCE++) {
         message("%s(%i)",LCE->second->get_event_name().c_str(),LCE->first);
         if(LCE != _LifeCycle.end()) message(", ");
       }
+
       message("\n");
     }
     
@@ -419,37 +440,41 @@ bool SimRunner::run ( )
       continue;
     }
     
+    // Load the population from a source file?
     if(_thePop->isSourceLoad()) {
       message("    loading population from: %s (%s)\n",_thePop->getSourceName().c_str(),
               _thePop->getSourceFileType().c_str());
-      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster()) {
+
+      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster())
+      {
         warning("be aware that the locus map positions saved\n\
               in a binary file used to source a population are\n\
               ignored, check init files for possible mismatch\n");
 //>>>> WARNING::
-
       }
-    }
-   if ( _myenv->isMaster() ) message("\n");
+    } // endif isSourceLoad
     
-    //->save simparameters in log files, add the current random seed
+    if ( _myenv->isMaster() ) message("\n");
+
+    //->save simulation parameters in log files, add the current random seed
+    // this is where ini files are created in `run_mode create_init' (mode == 4)
     _FileServices.log_simparams();
     _FileServices.log("#random_seed "+tstring::ulong2str( _random_seed ));
-    
+
     clock_t start = clock();
-    
+
     //run the simulation
     //-------------------------------------------------------------------------------------
     if(_doRun) Replicate_LOOP( );
-    
+
     clock_t stop = clock();
-    
+
     t = time(NULL);
-    
+
     strftime(_endTime, 20, "%d-%m-%Y %H:%M:%S", localtime(&t));
-    
+
     _simElapsedTime = setElapsedTime(stop - start);
-    
+
     if ( _myenv->isMaster() && _mode != 3 && _mode != 4) {
       printLog();
       message("\n\n    end: %s\n",_endTime);
@@ -458,9 +483,13 @@ bool SimRunner::run ( )
       _FileServices.log("\n# simulation finished " + string(_endTime));
       _FileServices.log("# CPU time used: " + _simElapsedTime + "s");
     }
-     
+
     _thePop->clearPrototype();
-    
+
+    // free all allocated memory of the random number generator
+    // it will be re-allocated in `init_components -> ini_random_seed'
+    RAND::free();
+
     currentSim++;
   }
   //---------------------------------------------------------------------------------------

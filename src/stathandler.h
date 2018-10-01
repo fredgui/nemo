@@ -1,4 +1,4 @@
-/** $Id: stathandler.h,v 1.9 2015-07-13 08:52:56 fred Exp $
+/** $Id: stathandler.h,v 1.10 2018/09/28 14:58:24 fred Exp $
  *
  *  @file stathandler.h
  *  Nemo2

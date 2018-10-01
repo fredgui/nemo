@@ -1,4 +1,4 @@
-/**  $Id: bitstring.h,v 1.12 2018/09/12 12:37:49 fred Exp $
+/**  $Id: bitstring.h,v 1.13 2018/09/28 14:34:52 fred Exp $
  *
  *  @file bitstring.h
  *  Nemo2
@@ -143,6 +143,11 @@ public:
   
   size_t nb_words ( ) {return _words;}
   
+  bool at (size_t word, unsigned long bitmask)
+  {
+    return static_cast<bool>( _data[ word ] & bitmask );
+  }
+
   reference operator[] (size_t pos)
   { return reference(*this, pos); }
   

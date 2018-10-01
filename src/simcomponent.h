@@ -1,4 +1,4 @@
-/** $Id: simcomponent.h,v 1.6 2015-07-13 08:52:56 fred Exp $ 
+/** $Id: simcomponent.h,v 1.7 2018/09/28 14:50:35 fred Exp $ 
 *
 *  @file simcomponent.h
 *  Nemo2
@@ -144,6 +144,13 @@ public:
   
   /**Returnd the name of the ParamSet, i.e. the name of the component.*/
   virtual string    get_name () {return _paramSet->getName();}
+
+  /**Param getter. Asks the ParamSet if it has a parameter named \a name.
+    @see ParamSet::has_param */
+  virtual bool    has_parameter       (std::string name)  {return _paramSet->has_param(name);}
+
+
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) = 0;
   ///}
   
 };
@@ -157,9 +164,10 @@ class StorableComponent {
 public:
   /**Interface to store the component data (e.g.\ gene values) into a binary buffer. **/
   virtual void store_data    ( BinaryStorageBuffer* saver  ) = 0;
+
   /**Interface to retrieve the same data from the binary buffer. **/
   virtual bool retrieve_data ( BinaryStorageBuffer* reader ) = 0;
-  
+
   virtual ~StorableComponent ( ) { }
   
 };

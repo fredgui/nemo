@@ -1,4 +1,4 @@
-/**  $Id: filehandler.cc,v 1.11 2015-07-13 08:52:57 fred Exp $
+/**  $Id: filehandler.cc,v 1.12 2018/09/28 14:37:16 fred Exp $
 *
 *  @file filehandler.cc
 *  Nemo2
@@ -67,10 +67,12 @@ void FileHandler::init ()
 // ----------------------------------------------------------------------------------------
 // ifExist
 // ----------------------------------------------------------------------------------------
-bool FileHandler::ifExist()
+vector< string > FileHandler::ifExist()
 {
   //check if the basefilename is already used on disk:
   string filename = _path + _service->getBaseFileName();
+
+  vector< string > list;
 
   ostringstream rpl, gen;
     
@@ -95,13 +97,14 @@ bool FileHandler::ifExist()
   ifXist.open(filename.c_str(),ios::in);
   
   if(ifXist.is_open()) {
-    warning("filename \"%s\" used by \"%s\"\n",_service->getBaseFileName().c_str(),filename.c_str());
+//    warning("filename \"%s\" used by \"%s\"\n",_service->getBaseFileName().c_str(),filename.c_str());
     ifXist.close();
-    return false;
+    list.push_back( filename );
+//    return false;
   }
   ifXist.close();
 
-  return true;
+  return list;
 }
 // ----------------------------------------------------------------------------------------
 // set_path
@@ -177,7 +180,8 @@ void FileHandler::update()
         if(!(_current_generation % _GenerationOccurrence) &&  _myenv->isMaster() == _isMasterExec) 
           FHwrite();
       } else if(_current_generation == (unsigned)(*_genITER)  &&  _myenv->isMaster() == _isMasterExec) {
-        FHwrite();_genITER++;
+        FHwrite();
+        _genITER++;
       }
     } else if(_current_generation == _GenerationOccurrence &&  _myenv->isMaster() == _isMasterExec)
       FHwrite();

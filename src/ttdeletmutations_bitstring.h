@@ -1,4 +1,4 @@
-/**  $Id: ttdeletmutations_bitstring.h,v 1.17 2018/09/12 12:27:26 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.h,v 1.18 2018/09/28 16:20:04 fred Exp $
 *
 *  @file ttdeletmutations_bitstring.h
 *  Nemo2
@@ -45,6 +45,7 @@ class TProtoDeletMutations_bitstring;
 
 /**Bitstring implementation of TTDeletMutations with recombination.*/ 
 class TTDeletMutations_bitstring : public TTrait {
+  
 private:
   
   TProtoDeletMutations_bitstring* _myProto;
@@ -52,20 +53,15 @@ private:
   ///@name Parameters
   ///@{
   unsigned int _nb_locus;
-  unsigned int _fitness_model;
-  double _fitness_scaling_factor;
-  double _init_freq;
-  double _mut_rate;
   double _genomic_mut_rate;
-  double _strength;
-  double _dominance;
-  bool   _continuous_effects;
+  
   double (TTDeletMutations_bitstring::* _viability_func_ptr) (void);
   void   (TProtoDeletMutations_bitstring::* _inherit_func_ptr)(sex_t, bitstring*, bitstring**);
   void   (TTDeletMutations_bitstring::* _mutation_func_ptr)  (void);
   ///@}
+  
   //globs:
-  static  float** _effects;
+//  static  float** _effects;
   
   //counters:
   unsigned int _nb_mutations;
@@ -87,17 +83,14 @@ public:
   
     //'tors:
     TTDeletMutations_bitstring () 
-  : _myProto(0), _nb_locus(0), _fitness_model(0), _fitness_scaling_factor(1), _init_freq(0), 
-  _mut_rate(0), _genomic_mut_rate(0), _strength(0), _dominance(0), _continuous_effects(0),
+  : _myProto(0), _nb_locus(0), _genomic_mut_rate(0),
      _viability_func_ptr(0), _inherit_func_ptr(0),_mutation_func_ptr(0), _nb_mutations(0), 
      _nb_hmz_mutations(0),_nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
   {sequence[0] = sequence[1] = NULL;}
   
   TTDeletMutations_bitstring(const TTDeletMutations_bitstring& T) 
-  : _myProto(T._myProto), _nb_locus(T._nb_locus), _fitness_model(T._fitness_model), 
-  _fitness_scaling_factor(T._fitness_scaling_factor), 
-  _init_freq(T._init_freq), _mut_rate(T._mut_rate), _genomic_mut_rate(T._genomic_mut_rate), 
-  _strength(T._strength), _dominance(T._dominance), _continuous_effects(T._continuous_effects),
+  : _myProto(T._myProto), _nb_locus(T._nb_locus),
+  _genomic_mut_rate(T._genomic_mut_rate),
   _viability_func_ptr(T._viability_func_ptr),_inherit_func_ptr(T._inherit_func_ptr), 
   _mutation_func_ptr(T._mutation_func_ptr), _nb_mutations(0), _nb_hmz_mutations(0), 
   _nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
@@ -114,23 +107,18 @@ public:
   unsigned int    get_nb_hmz_mutations          ( )                     {return _nb_hmz_mutations;}
   bool            get_hmz_atLocus               (unsigned int loc)      {return (*sequence[0])[loc] & (*sequence[1])[loc];}
   bool            get_htz_atLocus               (unsigned int loc)      {return (*sequence[0])[loc] ^ (*sequence[1])[loc];}
-  float**         get_effects                   ( )  const              {return _effects;}
+//  float**         get_effects                   ( )  const              {return _effects;}
   ///@}
+  
   ///@name Setters:
   ///@{
   void            set_proto     (TProtoDeletMutations_bitstring* proto) {_myProto = proto;}
   void            set_nb_locus                  (int val)               {_nb_locus = val;}
-  void            set_mut_rate                  (double val, int nloc)  {_mut_rate = val; _genomic_mut_rate = 2*nloc*_mut_rate;}
-  void            set_strength                  (double val)            {_strength = val;}
-  void            set_dominance                 (double val)            {_dominance = val;}
+  void            set_mut_rate                  (double val, int nloc)  {_genomic_mut_rate = 2*nloc*val;}
   void            set_viability_func_ptr        (unsigned int f_model, bool is_cont);
   void            set_inherit_func_ptr          (void(TProtoDeletMutations_bitstring::* theFunc)(sex_t, bitstring*, bitstring**)) 
                                                                         {_inherit_func_ptr = theFunc;}
   void            set_mutation_func_ptr         (unsigned int m_model);
-  void            set_fitness_scaling_factor    (double val)            {_fitness_scaling_factor = val;}
-  void            set_init_freq                 (double val)            {_init_freq = val;}
-  void            set_fitness_model             (int val)               {_fitness_model = val;}
-  void            set_continuous_effects        (bool val)              {_continuous_effects = val;}
   ///@}
   
   double          viability_multi               ( );
@@ -181,32 +169,53 @@ public:
 // ------------------------------------------------------------------------------
 /**Prototype class of the bitstring-deleterious mutations trait class.*/
 class TProtoDeletMutations_bitstring : public TTProtoWithMap {
+  
 public:  
   TProtoDeletMutations_bitstring ();
   TProtoDeletMutations_bitstring (const TProtoDeletMutations_bitstring& T);
   ~TProtoDeletMutations_bitstring ();
-  
-  int             get_nb_locus     ( )  {return _nb_locus;}
-  double          get_mut_rate     ( )  {return _mut_rate;}
+  ///@name Getters
+  ///@{
+  int             get_nb_locus        ( )  {return _nb_locus;}
+  double          get_mut_rate        ( )  {return _mut_rate;}
   double          get_backmutation_rate     ( )  {return _back_mutation_rate;}
-  double          get_strength     ( )  {return _strength;}
-  double          get_dominance    ( )  {return _dominance;}
-  int             get_dominance_model( )  {return _dominance_model;}
-  bool            get_iscontinuous ( )  {return _continuous_effects;}
+  double          get_strength        ( )  {return _strength;}
+  double          get_dominance       ( )  {return _dominance;}
+  int             get_dominance_model ( )  {return _dominance_model;}
+  bool            get_iscontinuous    ( )  {return _continuous_effects;}
+  double          get_init_freq       ( )  {return _init_freq; }
+  double          get_fitness_scaling_factor() {return _fitness_scaling_factor;}
+  float*          get_s_continous     ( )  {return _effects[1];}
+  float*          get_hs_continous    ( )  {return _effects[0];}
+  float**         get_effects         ( ) const {return _effects;}
+  float           get_effect          (unsigned int at, unsigned int loc)   {return _effects[at][loc];}
+  ///@}
   
+  ///@name Setters
+  ///@{
   void            set_effects         ( );
+  void            set_effect          (unsigned int at, unsigned int loc, float val)  {_effects[at][loc] = val;}
   double          set_effects_exp     ( )  {return RAND::Exponential(_strength);}
   double          set_effects_gamma   ( )  {return RAND::Gamma(_dist_p1, _dist_p2);}
   double          set_effects_lognorm ( )  {return RAND::LogNormal(_dist_p1, _dist_p2);}
-  float*          get_s_continous     ( )  {return _effects[1];}
-  float*          get_hs_continous    ( )  {return _effects[0];}
+  void            reset_effect_table  ( );
+  void            write_effects_to_parameter();
+  ///@}
+
+  ///@name Parameter setters
+  ///@{
+  bool   setSelectionParameters ();
+  bool   setEffectsFromInput ();
+  ///@}
   
+  ///@name Inheritance functions
+  ///@{
   void    inherit_low                  (sex_t SEX, bitstring* seq, bitstring** parent);
   void    inherit_free                 (sex_t SEX, bitstring* seq, bitstring** parent);
-
-  bool   setSelectionParameters ();
+  ///@}
   
-  //implements TraitPrototype
+  ///@name TraitPrototype implementations
+  ///@{
   virtual   void                    init  (){setParameters();};
   
   virtual   void                    reset (){TTProtoWithMap::reset();}
@@ -216,17 +225,24 @@ public:
   virtual   TProtoDeletMutations_bitstring*   clone ()      {return new TProtoDeletMutations_bitstring((*this));}
   
   virtual   trait_t                 get_type () const {return DELE;}
-  //implements StorageComponent
+  ///@}
+  ///@name StorageComponent implementation
+  ///@{
   virtual   void                    store_data    (BinaryStorageBuffer* saver);
   
   virtual   bool                    retrieve_data (BinaryStorageBuffer* reader);
-  //implements SimComponent
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
   virtual   bool                    setParameters ( );
   
   virtual   void                    loadFileServices ( FileServices* loader );
   
   virtual   void                    loadStatServices ( StatServices* loader );
   
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt);
+  ///@}
+
 private:
     
   unsigned int _nb_locus;

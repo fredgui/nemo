@@ -1,4 +1,4 @@
-/**  $Id: individual.cc,v 1.7 2018/09/12 12:00:45 fred Exp $
+/**  $Id: individual.cc,v 1.8 2018/09/28 14:38:42 fred Exp $
 *
 *  @file individual.cc
 *  NEMO
@@ -163,11 +163,14 @@ Individual& Individual::operator=(const Individual& i)
 {
   if(this != &i) {  
     
-    if(Traits.size() != i.Traits.size()) fatal("Individual::operator=:not same number of traits in left and right sides of assignment\n");
+    if(Traits.size() != i.Traits.size())
+      fatal("Individual::operator=:not same number of traits in left and right sides of assignment\n");
+
     if(_trait_nb != i._trait_nb) {
-      error("Individual::operator=:trait counters differ, restting\n");
+      error("Individual::operator=:trait counters differ, resetting\n");
       _trait_nb = i._trait_nb;
     }
+
     _sex = i._sex;
     _age = i._age;
     _motherID = i._motherID;
@@ -177,14 +180,20 @@ Individual& Individual::operator=(const Individual& i)
     _home = i._home;
     _pedigreeClass = i._pedigreeClass;
     _fecundity = i._fecundity;
+
     for(unsigned int j = 0; j < 5; j++) {
       _matings[j] = i._matings[j];
       _realizedFecundity[j] = i._realizedFecundity[j];
     }
 
     for(unsigned int t = 0; t < _trait_nb; t++){ 
-      if(Traits[t]->get_type().compare(i.Traits[t]->get_type()) != 0) 
+
+      if(Traits[t]->get_type() != i.Traits[t]->get_type()) {
+
         fatal("Individual::operator=: not same kinds of traits on left and right sides of assignment\n");
+
+      }
+
       (*Traits[t]) = (*i.Traits[t]);
     }
   }
@@ -198,8 +207,11 @@ bool Individual::operator==(const Individual& i)
   if(this != &i) {
     if(Traits.size() != i.Traits.size()) return false;
 
-    for(unsigned int t = 0; t < Traits.size(); t++)
-      if((*Traits[t]) != (*i.Traits[t])) return false;
+    for(unsigned int t = 0; t < Traits.size(); t++) {
+      if((*Traits[t]) != (*i.Traits[t])) {
+        return false;
+      }
+    }
 
   //if(_sex != i._sex) return false;
   }

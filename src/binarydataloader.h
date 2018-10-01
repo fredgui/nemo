@@ -1,4 +1,4 @@
-/** $Id: binarydataloader.h,v 1.9 2018/09/12 11:46:47 fred Exp $
+/** $Id: binarydataloader.h,v 1.10 2018/09/28 14:32:19 fred Exp $
 *
 *  @file binarydataloader.h
 *  Nemo2
@@ -40,12 +40,16 @@ class Metapop;
 /**A class to load a whole population from a binary data file.*/
 class BinaryDataLoader {
   
+  /** Pointer to the current (calling) simulation object.*/
   SimBuilder* _current_sim;
   
+  /** The data countainer into which the data will be copied.*/
   BinaryStorageBuffer _buff;
   
+  /** Pointer to the a newly created Metapop object used to retrieve the data. */
   Metapop *_in_pop;
   
+  /** Pointer to a new simulation builder to load the new simulation.*/
   SimBuilder* _new_sim;
   
   unsigned int _gen;
@@ -64,7 +68,7 @@ public:
     
   BinaryDataLoader() : _current_sim(0),_buff(),_in_pop(0),
                        _new_sim(0),_gen(0),_filename(),_offsetDataStart(0),
-		       _generation_in_file(0),_pExtractor(0)
+                      _generation_in_file(0),_pExtractor(0)
     { }
   
   ~BinaryDataLoader();
@@ -75,6 +79,8 @@ public:
     
   Metapop* getPop ( ) const {return _in_pop;}
   
+  SimBuilder* getSim ( ) const {return _new_sim;}
+
   unsigned int getGeneration ( ) const {return _gen;}
   
   void setGeneration (unsigned int gen) {_gen = gen;}

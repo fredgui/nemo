@@ -1,4 +1,4 @@
-/** $Id: ttquanti.h,v 1.19 2017-02-09 08:49:43 fred Exp $
+/** $Id: ttquanti.h,v 1.20 2018/09/28 14:50:35 fred Exp $
 *
 *  @file ttquanti.h
 *  Nemo2
@@ -188,6 +188,8 @@ public:
   virtual bool setParameters();
   virtual void loadFileServices ( FileServices* loader );
   virtual void loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+
   
   //implementation of StorableComponent:
   virtual void store_data    ( BinaryStorageBuffer* saver  ) 

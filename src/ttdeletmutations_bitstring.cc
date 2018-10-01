@@ -1,4 +1,4 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.28 2018/09/12 12:27:26 fred Exp $
+/**  $Id: ttdeletmutations_bitstring.cc,v 1.29 2018/09/28 16:20:04 fred Exp $
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2
@@ -37,8 +37,8 @@
 #include "Uniform.h"
 #include "output.h"
 
-float** TTDeletMutations_bitstring::_effects = NULL;
-void    TTDeletMutations_bitstring::set_effects (float** fx) {_effects = fx;}
+//float** TTDeletMutations_bitstring::_effects = NULL;
+//void    TTDeletMutations_bitstring::set_effects (float** fx) {_effects = fx;}
 
 // ------------------------------------------------------------------------------
 
@@ -65,17 +65,19 @@ _writer(0), _reader(0), _effects(0)
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("delet");
   
+  //effects parameters
+  add_parameter("delet_effects_mean",DBL,false,false,0,1, 0);
+  add_parameter("delet_dominance_mean",DBL,false,true,0,1, 0);
   add_parameter("delet_fitness_model",INT,false,true,1,2, 0);
+  add_parameter("delet_effects", MAT, false, false, 0, 0, 0);
   add_parameter("delet_effects_distribution",STR,false,false,0,0, 0);
-  add_parameter("delet_effects_mean",DBL,true,false,0,1, 0);
   add_parameter("delet_effects_dist_param1",DBL,false,false,0,0, 0);
   add_parameter("delet_effects_dist_param2",DBL,false,false,0,0, 0);
-  add_parameter("delet_dominance_mean",DBL,true,true,0,1, 0);
   add_parameter("delet_fitness_scaling_factor",DBL,false,false,0,0, 0);
   add_parameter("delet_dominance_model", INT, false, true, 1, 2, 0);
   //for back compatibility:
-  add_parameter("delet_sel_coef",DBL,false,true,0,1, 0);
-  add_parameter("delet_dom_coef",DBL,false,true,0,1, 0);
+//  add_parameter("delet_sel_coef",DBL,false,true,0,1, 0);
+//  add_parameter("delet_dom_coef",DBL,false,true,0,1, 0);
   //output parameters:
   add_parameter("delet_save_genotype",BOOL,false,false,0,0);
   add_parameter("delet_genot_dir",STR,false,false,0,0);
@@ -158,6 +160,11 @@ the forward mutation rate!\n");
   //selection parameters:
   if(!setSelectionParameters()) return false;
   
+  
+  if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
+    _fitness_scaling_factor = 1.0;
+  
+  
   return TTProtoWithMap::setGeneticMapParameters ("delet");
 }
 // ----------------------------------------------------------------------------------------
@@ -165,6 +172,10 @@ the forward mutation rate!\n");
 // ----------------------------------------------------------------------------------------
 bool TProtoDeletMutations_bitstring::setSelectionParameters ()
 {
+  
+  if(get_parameter("delet_effects")->isSet())
+    return setEffectsFromInput();
+  
   //effects and dominance parameters:
   _strength = get_parameter_value("delet_effects_mean");
   _dominance = get_parameter_value("delet_dominance_mean");
@@ -173,12 +184,8 @@ bool TProtoDeletMutations_bitstring::setSelectionParameters ()
   
   //for backward compatibility only, param removed
   _dominance_model = (int)get_parameter_value("delet_dominance_model");
+
   if(_dominance_model == -1) _dominance_model = 1; //1 means continuous; 2 means constant
-  
-  if(get_parameter("delet_sel_coef")->isSet())
-    _strength = get_parameter_value("delet_sel_coef");
-  if(get_parameter("delet_dom_coef")->isSet())
-    _dominance = get_parameter_value("delet_dom_coef");
   
   string distro = _paramSet->getArg("delet_effects_distribution");
   
@@ -224,10 +231,36 @@ bool TProtoDeletMutations_bitstring::setSelectionParameters ()
     return false;
   }
   
-  if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
-    _fitness_scaling_factor = 1.0;
   
   if(_continuous_effects) set_effects();
+  
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setEffectsFromInput
+// ----------------------------------------------------------------------------------------
+bool TProtoDeletMutations_bitstring::setEffectsFromInput()
+{
+  TMatrix tmp;
+  
+  get_parameter("delet_effects")->getMatrix(&tmp);
+  
+  if(tmp.getNbCols() != _nb_locus)
+    return error("the number of mutational effects of the deleterious trait is not equal to its number of loci, please adjust.\n");
+  
+  if(tmp.getNbRows() != 2 )
+    return error("the parameter \"delet_effects\" must have two rows, the first for\
+ the mutational effect in heterozygotes, the second for the effects in homozygotes.\n");
+  
+  _continuous_effects = true;
+  
+  reset_effect_table ();
+
+  for(unsigned int i = 0; i < _nb_locus; ++i){
+    
+    _effects[0][i] = (float)tmp.get(0, i); //heterozygote effect: hs
+    _effects[1][i] = (float)tmp.get(1, i); //homozygote effect: s
+  }
   
   return true;
 }
@@ -236,15 +269,7 @@ bool TProtoDeletMutations_bitstring::setSelectionParameters ()
 // ----------------------------------------------------------------------------------------
 void TProtoDeletMutations_bitstring::set_effects()
 { 
-  if(_effects != NULL) {
-    delete [] _effects[0];
-    delete [] _effects[1];
-    delete [] _effects;
-  }
-  
-  _effects = new float* [2];
-  _effects[0] = new float [_nb_locus];
-  _effects[1] = new float [_nb_locus];
+  reset_effect_table (); //de-allocate, re-allocate memory
   
   double dom;
   double k = -1.0*log(2*_dominance) / _strength;
@@ -260,9 +285,49 @@ void TProtoDeletMutations_bitstring::set_effects()
     else dom = _dominance;
     
     _effects[0][i] = (float)(dom * _effects[1][i]); //heterozygote effect: hs
+    
   }
-  //set the TTDeletMutations global var:
-  TTDeletMutations_bitstring::set_effects(_effects);
+
+  // save the effects to the parameter "delet_effects" will be written to the .log file
+  write_effects_to_parameter();
+}
+// ----------------------------------------------------------------------------------------
+// reset_effect_table
+// ----------------------------------------------------------------------------------------
+void TProtoDeletMutations_bitstring::reset_effect_table ()
+{
+  if(_effects != NULL) {
+    delete [] _effects[0];
+    delete [] _effects[1];
+    delete [] _effects;
+  }
+
+  _effects = new float* [2];
+  _effects[0] = new float [_nb_locus];
+  _effects[1] = new float [_nb_locus];
+
+}
+// ----------------------------------------------------------------------------------------
+// write_effects_to_parameter
+// ----------------------------------------------------------------------------------------
+void TProtoDeletMutations_bitstring::write_effects_to_parameter()
+{
+  ostringstream r0, r1;
+
+  for(unsigned int i = 0; i < _nb_locus -1; ++i){
+    // record the effects
+    r0<<_effects[0][i]<<",";
+    r1<<_effects[1][i]<<",";
+  }
+
+  r0<<_effects[0][_nb_locus -1];
+  r1<<_effects[1][_nb_locus -1];
+
+  // save the effects in a parameter; will be added to the .log simulation file
+  string arg = "{{" + r0.str() + "} {" + r1.str() + "}}";
+  get_parameter("delet_effects")->setArg(arg);
+  get_parameter("delet_effects")->setIsSet(true);
+
 }
 // ----------------------------------------------------------------------------------------
 // loadStatServices
@@ -292,7 +357,9 @@ void TProtoDeletMutations_bitstring::loadFileServices  (FileServices* loader)
   //writer
   if(get_parameter("delet_save_genotype")->isSet()) {
     
-    if(_writer == NULL) _writer = new TTDeletMutBitstrFH(this);
+    if(_writer)  delete _writer;
+
+    _writer = new TTDeletMutBitstrFH(this);
     
     Param* param = get_parameter("delet_genot_logtime");
     
@@ -323,15 +390,11 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
   TTDeletMutations_bitstring* new_trait = new TTDeletMutations_bitstring();
   
   new_trait->set_proto(this);
+  
   new_trait->set_nb_locus(_nb_locus);
-  new_trait->set_init_freq(_init_freq);
-  new_trait->set_fitness_model(_fitness_model);
-  new_trait->set_fitness_scaling_factor(_fitness_scaling_factor);
-  new_trait->set_dominance(_dominance);
-  new_trait->set_strength(_strength);
-  new_trait->set_continuous_effects(_continuous_effects);
-  new_trait->set_viability_func_ptr(_fitness_model, _continuous_effects);
   new_trait->set_mut_rate(_mut_rate,_nb_locus);
+  
+  new_trait->set_viability_func_ptr(_fitness_model, _continuous_effects);
   new_trait->set_inherit_func_ptr(_inherit_func_ptr);
   new_trait->set_mutation_func_ptr(_mutation_model);
   
@@ -444,11 +507,39 @@ bool TProtoDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
   if(_continuous_effects) {
     reader->read(_effects[0],_nb_locus * sizeof(float));
     reader->read(_effects[1],_nb_locus * sizeof(float));
-    TTDeletMutations_bitstring::set_effects(_effects);
   }
   return true;
 }
+// ----------------------------------------------------------------------------------------
+// resetParameterFromSource
+// ----------------------------------------------------------------------------------------
+bool TProtoDeletMutations_bitstring::resetParameterFromSource (std::string param, SimComponent* cmpt)
+{
+  TProtoDeletMutations_bitstring *srceProto = dynamic_cast< TProtoDeletMutations_bitstring* >(cmpt);
 
+  // this works only to reset the fitness effects
+  if(param != "delet_effects") return false;
+
+  float** efx = srceProto->get_effects();
+
+  if(efx == NULL)
+    return error("the binary source population did not properly set the fitness effects of\
+ deleterious mutations, no effects received.\n");
+
+  // the genetic architecture has already been checked in Metapop::loadPopFromBinarySource
+  // we can skip the check of table size
+
+  reset_effect_table(); // deallocate and re-allocate the _effects table
+
+  //copy effects
+  memcpy(_effects[0], efx[0], _nb_locus*sizeof(float));
+  memcpy(_effects[1], efx[1], _nb_locus*sizeof(float));
+
+  //record effects into the parameter
+  write_effects_to_parameter();
+
+  return true;
+}
 // ------------------------------------------------------------------------------
 
 //                             TTDeletMutations/
@@ -459,24 +550,17 @@ bool TProtoDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
 TTDeletMutations_bitstring& TTDeletMutations_bitstring::operator=(const TTrait& T)
 {
   const TTDeletMutations_bitstring& TD = dynamic_cast<const TTDeletMutations_bitstring&> (T);
+
   if(this != &TD) {
     
-//    _myProto = TD._myProto;
     _nb_locus = TD._nb_locus;
-//    _fitness_model = TD._fitness_model;
-//    _fitness_scaling_factor = TD._fitness_scaling_factor;
-//    _init_freq = TD._init_freq;
-//    _mut_rate = TD._mut_rate;
-    //    _recomb_rate = TD._recomb_rate;
-//    _strength = TD._strength;
-//    _dominance = TD._dominance;
-//    _continuous_effects = TD._continuous_effects;
-//    _viability_func_ptr = TD._viability_func_ptr;
-//    _inherit_func_ptr = TD._inherit_func_ptr;
+
     //deallocate any previous sequence memory:
     reset();
+
     //allocate sequence memory:
     init();
+
     //copy sequence:
     sequence[0]->copy(*TD.sequence[0]);
     sequence[1]->copy(*TD.sequence[1]);
@@ -490,7 +574,7 @@ TTDeletMutations_bitstring& TTDeletMutations_bitstring::operator=(const TTrait& 
 // ----------------------------------------------------------------------------------------
 bool TTDeletMutations_bitstring::operator==(const TTrait& T)
 {
-  if(_type.compare(T.get_type()) != 0) return false;
+  if( _type != T.get_type() ) return false;
   
   const TTDeletMutations_bitstring& TD = dynamic_cast<const TTDeletMutations_bitstring&> (T);
   if(this != &TD) {
@@ -555,8 +639,11 @@ void TTDeletMutations_bitstring::set_mutation_func_ptr (unsigned int m_model)
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::init ()
 {  
-  if(sequence[0] != NULL) fatal("TTDeletMutations_bitstring::init::sequence[0] is not NULL !\n"); 
-  if(sequence[1] != NULL) fatal("TTDeletMutations_bitstring::init::sequence[1] is not NULL !\n");
+  if(sequence[0] != NULL)
+    fatal("TTDeletMutations_bitstring::init::sequence[0] is not NULL !\n");
+  
+  if(sequence[1] != NULL)
+    fatal("TTDeletMutations_bitstring::init::sequence[1] is not NULL !\n");
   
   sequence[0] = new bitstring(_nb_locus);
   sequence[1] = new bitstring(_nb_locus);
@@ -597,11 +684,11 @@ void TTDeletMutations_bitstring::set_sequence(bitstring** seq)
 double TTDeletMutations_bitstring::get_allele_value (int loc, int all)      
 {
   if((*sequence[all])[loc]) {
-    if(get_hmz_atLocus(loc)) return _effects[1][loc];
-    else return _effects[0][loc];
+    if(get_hmz_atLocus(loc)) return _myProto->get_effect(1, loc);
+    else return _myProto->get_effect(0, loc);
   } else {
     if(get_hmz_atLocus(loc)) return 0;
-    else return _effects[0][loc];
+    else return _myProto->get_effect(0, loc);
   }
 }
 /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
@@ -614,14 +701,16 @@ void TTDeletMutations_bitstring::set_allele_value (unsigned int locus, unsigned 
   
   sequence[allele]->set(locus); 
 
-  _effects[1][locus] = (float)value;
+  _myProto->set_effect(1, locus, (float)value);
   
   double dom;
-  if(_myProto->get_dominance_model() == 1)
-    dom = exp(-1.0*_effects[1][locus]*(-1.0*log(2*_dominance) / _strength))/2.0; //scaling of h on s
-  else dom = _dominance;
   
-  _effects[0][locus] = (float)(dom * _effects[1][locus]); //heterozygote effect: hs
+  if(_myProto->get_dominance_model() == 1)
+    dom = exp(-1.0*_myProto->get_effect(1, locus)*(-1.0*log(2*_myProto->get_dominance()) / _myProto->get_strength()))/2.0; //scaling of h on s
+  else dom = _myProto->get_dominance();
+  
+   //heterozygote effect: hs
+  _myProto->set_effect(0, locus, (float)(dom * _myProto->get_effect(1, locus)) );
   
 }
 
@@ -639,9 +728,9 @@ void TTDeletMutations_bitstring::init_sequence ()
   sequence[0]->reset();
   sequence[1]->reset();
   
-  if(_init_freq != 0) {
+  if(_myProto->get_init_freq() != 0) {
     
-    nb_mut = (unsigned int)(_init_freq*_nb_locus*2);
+    nb_mut = (unsigned int)(_myProto->get_init_freq()*_nb_locus*2);
     
     for(unsigned int i = 0; i < nb_mut; i++) {
       
@@ -733,9 +822,6 @@ void TTDeletMutations_bitstring::mutate_noredraw ()
       sequence[mut_chrom]->set(mut_locus);
     }
 
-
-    //sequence[RAND::RandBool()]->set(  RAND::Uniform( _nb_locus ) );
-
     NbMut--;
   }
 }
@@ -793,9 +879,9 @@ void TTDeletMutations_bitstring::set_nb_hmz_mutations ()
 double TTDeletMutations_bitstring::viability_multi()
 {
   //w = (1-s)^hmz * (1-hs)^htz
-  return ( pow( 1.0 - _strength, (double)_nb_hmz_mutations ) *
-          pow( 1.0 - (_dominance * _strength), (double)_nb_htz_mutations) *
-          _fitness_scaling_factor );
+  return ( pow( 1.0 - _myProto->get_strength(), (double)_nb_hmz_mutations ) *
+           pow( 1.0 - (_myProto->get_dominance() * _myProto->get_strength()), (double)_nb_htz_mutations) *
+           _myProto->get_fitness_scaling_factor() );
 }
 // ----------------------------------------------------------------------------------------
 // viability_epist
@@ -803,7 +889,7 @@ double TTDeletMutations_bitstring::viability_multi()
 double TTDeletMutations_bitstring::viability_epist()
 {
   //w = 1 - s(hmz + h*htz)
-  return 1.0 - _strength * (_nb_hmz_mutations + _dominance * _nb_htz_mutations) * _fitness_scaling_factor;
+  return 1.0 - _myProto->get_strength() * (_nb_hmz_mutations + _myProto->get_dominance() * _nb_htz_mutations) * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
 // viability_multi
@@ -815,9 +901,10 @@ double TTDeletMutations_bitstring::viability_multi_continuous()
   
   for(unsigned int i = 0; i < _nb_locus; ++i)
     //_effects[0] stores hs, _effects[1] stores s
-    fitness *= (1.0f - (*_hmz)[i]*_effects[1][i]) * (1.0f - (*_htz)[i]*_effects[0][i]);
+    fitness *=  (1.0f - (*_hmz)[i]*_myProto->get_effect(1, i))
+              * (1.0f - (*_htz)[i]*_myProto->get_effect(0, i));
   
-  return fitness * _fitness_scaling_factor;
+  return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
 // viability_epist
@@ -828,9 +915,9 @@ double TTDeletMutations_bitstring::viability_epist_continuous()
   double fitness = 1.0;
   
   for(unsigned int i = 0; i < _nb_locus; ++i)
-    fitness -= (*_hmz)[i]*_effects[1][i] + (*_htz)[i]*_effects[0][i];
+    fitness -= (*_hmz)[i]*_myProto->get_effect(1,i) + (*_htz)[i]*_myProto->get_effect(0,i);
   
-  return fitness * _fitness_scaling_factor;
+  return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::store_data (BinaryStorageBuffer* saver)

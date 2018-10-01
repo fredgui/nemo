@@ -1,4 +1,4 @@
-/**  $Id: ttrait.h,v 1.10 2016-03-03 15:19:18 fred Exp $
+/**  $Id: ttrait.h,v 1.11 2018/09/28 16:14:13 fred Exp $
 *
 *  @file ttrait.h
 *  Nemo2
@@ -34,7 +34,7 @@
 #include "simcomponent.h"
 
 /**Interface for all trait types, declares all basic trait operations.
- * This pure abstract class declares the traits intreface. The precise genetic architecture 
+ * This pure abstract class declares the traits interface. The precise genetic architecture
  * of the trait is not defined and is up to the designer of the trait. It uses void pointers to
  * allow users to define their own structure. Existing traits use various types for their genes
  * sequence, like \c char, \c double or \c bitset. It is up to the trait's user to know what kind
@@ -108,17 +108,17 @@ public:
   ///@{
   /**Copies the complete state of the trait from right to left side of the operator, sequence
      data included.*/
-  virtual   TTrait& operator= (const TTrait&) = 0;
+  virtual   TTrait&         operator= (const TTrait&) = 0;
   /**Checks for parameters equivalence, not genetic equivalence.*/
-  virtual   bool operator== (const TTrait&) = 0;
-  virtual   bool operator!= (const TTrait&) = 0;
+  virtual   bool            operator== (const TTrait&) = 0;
+  virtual   bool            operator!= (const TTrait&) = 0;
   ///@}
   virtual   ~TTrait ( ) { }
 };
 
 /**TTrait setter.
  * Encapsulates the methods to set the traits parameters and to generate traits. Also stores
- * the posistion of the trait in the individuals trait table.
+ * the position of the trait in the individuals trait table.
  * This class manages the file and stat handlers through its inheritance of the SimComponent
  * interface.
 */
@@ -141,9 +141,9 @@ public:
     **/
   virtual   trait_t         get_type () const = 0;
   /**Sets the traits index. Called by \c IndFactory::makePrototype().*/
-  virtual void set_index(int idx) {_index = idx;}
+  virtual   void            set_index(int idx) {_index = idx;}
   /**Index getter.*/
-  virtual int  get_index() {return _index;}
+  virtual   int             get_index() {return _index;}
   
 };
 #endif //TTRAIT_H

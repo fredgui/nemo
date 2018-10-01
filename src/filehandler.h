@@ -1,4 +1,4 @@
-/** $Id: filehandler.h,v 1.9 2015-07-13 08:52:59 fred Exp $
+/** $Id: filehandler.h,v 1.10 2018/09/28 14:37:16 fred Exp $
 *
 *  @file filehandler.h
 *  Nemo2
@@ -124,7 +124,7 @@ public:
   /**Checks if any file associated with the current file name already exists on disk. 
    * Only checks wether the first replicate file is present. 
    *@return false if filename already exists on disk, true otherwise.*/
-  virtual bool ifExist( );
+  virtual vector< string > ifExist( );
   ///@name Accessors
   ///@{
   /**Returns the pointer to the current metapop through the FileServices interface.*/

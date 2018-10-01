@@ -1,4 +1,4 @@
- /**  $Id: ttrait_with_map.cc,v 1.21 2018/09/12 12:35:21 fred Exp $
+ /**  $Id: ttrait_with_map.cc,v 1.22 2018/09/28 16:14:13 fred Exp $
  *
  *  @file ttrait_with_map.cc
  *  Nemo2
@@ -622,19 +622,22 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     traitIdx = tIter->second;
     
     if(_numChrsmPerTrait[traitIdx] != nChrm) 
-      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of chromosomes differ (%i != %i)\n>>>>> please check match between init file and source population\n",trait.c_str(),_numChrsmPerTrait[traitIdx],nChrm);
+      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\" \n\
+>>>>> number of chromosomes differ (%i != %i)\n\
+>>>>> please check match between init file and source population\n",trait.c_str(),_numChrsmPerTrait[traitIdx],nChrm);
     
     if(_numLociPerTrait[traitIdx] != nLoc) 
-      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of loci differ (%i != %i)\n>>>>> please check match between init file and source population\n",trait.c_str(),_numLociPerTrait[traitIdx], nLoc);
+      fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n\
+>>>>> number of loci differ (%i != %i)\n\
+>>>>> please check match between init file and source population\n",trait.c_str(),_numLociPerTrait[traitIdx], nLoc);
     
     unsigned int *locTable = _numLociPerChrsmPerTrait[traitIdx];
     
     for (unsigned int i=0; i<nChrm; i++)
       if(locTable[i] != nLocChrm[i]) 
-        fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n>>>>> number of loci differ (%i != %i) on chromosome %i\n>>>>> please check match between init file and source population\n",trait.c_str(),locTable[i], nLocChrm[i], i+1);
-    
-//    warning("ignoring locus positions saved in source population while resetting genetic map for trait \"%s\"",trait.c_str());
-//    warning("loci positions are set from parameters in the init file only, please check manually for mismatch\n");
+        fatal("mismatch while loading source population and resetting genetic map for trait \"%s\"\n\
+>>>>> number of loci differ (%i != %i) on chromosome %i\n\
+>>>>> please check match between init file and source population\n",trait.c_str(),locTable[i], nLocChrm[i], i+1);
     
     do_add = false;
     

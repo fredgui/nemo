@@ -1,4 +1,4 @@
-/**  $Id: Uniform.h,v 1.14 2018/09/12 12:37:11 fred Exp $
+/**  $Id: Uniform.h,v 1.15 2018/09/28 16:14:13 fred Exp $
 *
 *  @file Uniform.h
 *  Nemo2
@@ -60,6 +60,7 @@ private:
 public:
 
 #if defined(HAS_SPRNG)
+
   static Sprng *stream;
   
 #elif defined(HAS_GSL)

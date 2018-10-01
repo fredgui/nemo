@@ -1,4 +1,4 @@
-/** $Id: basicsimulation.h,v 1.9 2018/09/12 12:05:07 fred Exp $
+/** $Id: basicsimulation.h,v 1.10 2018/09/28 14:30:25 fred Exp $
 *
 *  @file basicsimulation.h
 *  Nemo2
@@ -189,11 +189,25 @@ public:
    * @return ptr to the prototype
    **/
   TraitPrototype*                  get_current_trait      (trait_t type);
+
+  /**Accessor to the current trait prototypes conditioned on ownership of a specified parameter.
+   * @param the name of the parameter of interest
+   * @return a pointer to the trait prototype, is NULL if no trait found
+   */
+  TraitPrototype*                  get_current_traitWithParameter (string& param);
+
   /**Accessor to the list of current LCEs. 
    * @param name the name of the LCE
    * @return ptr to the LCE
    **/
   LifeCycleEvent*                  get_current_event      (string& name);
+
+  /**Accessor to the current LCEs conditioned on ownership of a specified parameter.
+   * @param the name of the parameter of interest
+   * @return a pointer to the LCE, is NULL if no trait found
+   */
+  LifeCycleEvent*                  get_current_eventWithParameter (string& param);
+
   /**Accessor to the list of the selected parameter sets. 
    * @return list of ParamSet
    **/

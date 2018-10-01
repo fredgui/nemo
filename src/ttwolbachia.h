@@ -1,4 +1,4 @@
-/**  $Id: ttwolbachia.h,v 1.15 2016-10-31 14:37:18 fred Exp $
+/**  $Id: ttwolbachia.h,v 1.16 2018/09/28 14:50:35 fred Exp $
 *
 *  @file ttwolbachia.h
 *  Nemo2
@@ -139,6 +139,8 @@ public:
   
   virtual void    loadFileServices ( FileServices* loader ) {}
   virtual void    loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+
   
 private:
   
@@ -221,6 +223,7 @@ public:
   
   virtual void loadFileServices ( FileServices* loader );
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return OFFSPRG;}
   virtual age_t requiredAgeClass () {return ADULTS;}

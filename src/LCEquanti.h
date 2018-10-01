@@ -1,4 +1,4 @@
-/** $Id: LCEquanti.h,v 1.8 2015-07-13 08:52:59 fred Exp $
+/** $Id: LCEquanti.h,v 1.9 2018/09/28 14:50:35 fred Exp $
  *
  *  @file LCEquanti.h
  *  Nemo2
@@ -60,6 +60,7 @@ public:
   //SimComponent implementation:
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}
@@ -94,6 +95,7 @@ public:
   //SimComponent implementation:
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}

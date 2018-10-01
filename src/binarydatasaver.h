@@ -1,4 +1,4 @@
-/** $Id: binarydatasaver.h,v 1.8 2018/09/12 11:54:32 fred Exp $
+/** $Id: binarydatasaver.h,v 1.10 2018/09/28 14:50:35 fred Exp $
 * 
 *  @file binarydatasaver.h
 *  Nemo2
@@ -84,11 +84,13 @@ public:
   virtual void execute ();
   virtual BinaryDataSaver* clone ( ) {return new BinaryDataSaver();}
   //implements FileHandler:
+  virtual vector< string > ifExist( );
   virtual void FHwrite (); 
   virtual void FHread (string& filename) {}
   //implements SimComponent 
   virtual void  loadFileServices ( FileServices* loader ) {loader->attach(this);}
   virtual void  loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}

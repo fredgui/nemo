@@ -1,4 +1,4 @@
-/**  $Id: LCEcomposite.h,v 1.13 2016-03-03 15:26:45 fred Exp $
+/**  $Id: LCEcomposite.h,v 1.14 2018/09/28 14:50:35 fred Exp $
 *
 *  @file LCEcomposite.h
 *  Nemo2
@@ -195,6 +195,7 @@ public:
   virtual LifeCycleEvent* clone () {return new LCE_Breed_Disperse();}
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
   virtual age_t addAgeClass ( ) {return OFFSPRG;}
   virtual age_t requiredAgeClass () {return ADULTS;}
@@ -242,6 +243,7 @@ public:
   virtual LifeCycleEvent* clone ( ){ return new LCE_Breed_Selection(); }
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
   virtual age_t addAgeClass ( ) {return OFFSPRG;}
   virtual age_t requiredAgeClass () {return ADULTS;}
@@ -281,6 +283,7 @@ public:
   virtual LifeCycleEvent* clone () {return new LCE_Breed_Selection_Disperse();}
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
   virtual age_t addAgeClass ( ) {return OFFSPRG;}
   virtual age_t requiredAgeClass () {return ADULTS;}

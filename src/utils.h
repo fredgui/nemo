@@ -1,4 +1,4 @@
-/** $Id: utils.h,v 1.4 2015-07-13 08:52:59 fred Exp $
+/** $Id: utils.h,v 1.5 2018/09/28 16:14:00 fred Exp $
  *
  *  @file utils.h
  *  Nemo2

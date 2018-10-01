@@ -1,4 +1,4 @@
-/** $Id: param.h,v 1.14 2016-10-31 14:39:40 fred Exp $
+/** $Id: param.h,v 1.16 2018/09/28 16:10:33 fred Exp $
  *
  *  @file param.h
  *  Nemo2
@@ -261,6 +261,12 @@ class ParamSet
      *@return NULL if no Param with _name = name exists
      **/
     Param*          get_param            (string name);
+
+    /**Look for a param "name" in its parameters list.
+     *@return false if no Param with _name = name exists, true otherwise
+     **/
+    bool            has_param            (string name);
+
     /**Calls the updating procedure of each of its Param.*/
     bool            update_param         (string Name, unsigned int generation);
     /**Sets the container's name**/
@@ -340,7 +346,7 @@ public:
    updating function. The template argument allows to pass SimComponent class type necessary to
    call the updating function.
    The updating procedure is as follow: the parameters are first updated with their generational 
-   values (if the generation matches) and the component's is then updated using its updating function.
+   values (if the generation matches) and the component is then updated using its updating function.
    The updating process is implemented in the UpdaterServices class.
    Several parameters may want to use the same updating function and thus this class allows to run
    that function only once, after updating all the parameters that use it. */
@@ -388,7 +394,7 @@ public:
   {
     _myUpdaterFunction = updateFuncPtr;
   }
-  /**Accessor to the SimCimponent.*/
+  /**Accessor to the SimComponent.*/
   virtual SC* getComponent () {return _myComponent;}
 };
 

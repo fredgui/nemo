@@ -1,4 +1,4 @@
-/** $Id: binarydatasaver.cc,v 1.12 2018/09/12 11:54:32 fred Exp $
+/** $Id: binarydatasaver.cc,v 1.13 2018/09/28 14:33:58 fred Exp $
  *
  *  @file binarydatasaver.cc
  *  Nemo2
@@ -36,6 +36,7 @@
 #include <string.h>
 #include <fcntl.h>
 #include <sstream>
+#include <cmath>
 #include "metapop.h"
 #include "individual.h"
 #include "ttrait.h"
@@ -140,7 +141,7 @@ bool BinaryDataSaver::setParameters()
       unsigned int num_occurrences = _popPtr->getGenerations() / _generation;
 
       for(unsigned int i = 1; i <= num_occurrences; ++i)
-	_occurrences.push_back( i* _generation);
+        _occurrences.push_back( i* _generation);
   } else
     _occurrences.push_back(_generation);
 
@@ -148,6 +149,70 @@ bool BinaryDataSaver::setParameters()
 
 
   return true;
+}
+
+vector< string > BinaryDataSaver::ifExist( )
+{
+  ifstream ifExist;
+  ifExist.setstate(ios::failbit);
+  vector< string > list;
+  string filename = get_path() + get_service()->getBaseFileName();
+  string testname;
+
+  ostringstream rpl, gen;
+
+  gen.fill('0');
+  gen.width( (int)log10((double)_pop->getGenerations()) + 1);
+  gen<<get_GenerationOccurrence();
+
+  rpl.fill('0');
+  rpl.width( (int)log10((double)_pop->getReplicates()) + 1);
+  rpl<<get_ReplicateOccurrence();
+
+  if(!_isPeriodic)
+    filename += "_" + rpl.str() + get_extension();
+  else
+    filename += "_" + gen.str() + "_" + rpl.str() + get_extension();
+
+  //check if the basefilename is already used on disk:
+  ifExist.open(filename.c_str(),ios::in);
+  if(ifExist.is_open()) {
+    list.push_back(filename);
+  }
+  ifExist.close();
+  ifExist.setstate(ios::failbit);
+
+
+  //check if compressed files are present:
+  if( _comp_cmd != "" ) {
+
+    testname = filename + _comp_ext;
+
+    ifExist.open(testname.c_str(),ios::in);
+
+    if(ifExist.is_open()) {
+      list.push_back(testname);
+    }
+
+    ifExist.close();
+    ifExist.setstate(ios::failbit);
+  }
+
+  if( _tar_cmd != "" ) {
+
+    testname = filename + _tar_ext;
+
+    ifExist.open(testname.c_str(),ios::in);
+
+    if(ifExist.is_open()) {
+      list.push_back(testname);
+    }
+
+    ifExist.close();
+    ifExist.setstate(ios::failbit);
+  }
+
+  return list;
 }
 // ----------------------------------------------------------------------------------------
 // BinaryDataSaver::execute
@@ -387,15 +452,27 @@ void BinaryDataSaver::finish ()
 
   stringstream sysCmd;
 
-  if (doComp)
-    sysCmd << _comp_cmd << " " << get_filename() << ";";
+  if (doComp) {
+
+    sysCmd << _comp_cmd << " ";
+
+    if( get_service()->getMode() == 1 ) // overwrite
+      sysCmd<< "--force "; // overwrite existing compressed file
+
+    sysCmd << get_filename() << ";";
+  }
 
   if (doTar) {
+
     sysCmd << _tar_cmd;
+
     if (first) sysCmd << " c"; //first replicate, create the tar archive:
-    else 	   sysCmd << " r"; //next replicates, append files to it:
+    else 	     sysCmd << " r"; //next replicates, append files to it:
+
     sysCmd << "f " << get_path() << get_service()->getBaseFileName();
+
     if (!_myenv->isMaster()) sysCmd << _myenv->slaveRank();
+
     sysCmd << _tar_ext << " --remove-files " << get_filename() << _comp_ext;
   }
 

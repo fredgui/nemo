@@ -1,4 +1,4 @@
-/** $Id: basicsimulation.cc,v 1.19 2018/09/12 12:05:07 fred Exp $
+/** $Id: basicsimulation.cc,v 1.20 2018/09/28 14:30:25 fred Exp $
 *
 *  @file basicsimulation.cc
 *  Nemo2
@@ -630,6 +630,23 @@ TraitPrototype* SimBuilder::get_current_trait (trait_t type)
     return NULL;
 }
 //----------------------------------------------------------------------------------------
+// get_current_traitWithParameter
+// ----------------------------------------------------------------------------------------
+TraitPrototype* SimBuilder::get_current_traitWithParameter (string& param)
+{
+   TraitPrototype* TP = NULL;
+
+  for(TRAIT_ITER trait = _currentTraits.begin(); trait != _currentTraits.end(); trait++)
+  {
+    if( trait->second->has_parameter(param)) {
+      TP = trait->second;
+      break;  //this assumes that parameters are unique, the first component found with that parameter is returned
+    }
+  }
+
+  return TP;
+}
+//----------------------------------------------------------------------------------------
 // get_current_event
 // ----------------------------------------------------------------------------------------
 LifeCycleEvent* SimBuilder::get_current_event (string& name)
@@ -643,6 +660,23 @@ LifeCycleEvent* SimBuilder::get_current_event (string& name)
   }
   
   return NULL;
+}
+//----------------------------------------------------------------------------------------
+// get_current_eventWithParameter
+// ----------------------------------------------------------------------------------------
+LifeCycleEvent* SimBuilder::get_current_eventWithParameter (string& param)
+{
+   LifeCycleEvent* event = NULL;
+
+  for(LCE_ITER LCE = _LifeCycle.begin(); LCE != _LifeCycle.end(); LCE++)
+  {
+    if( LCE->second->has_parameter(param)) {
+      event = LCE->second;
+      break;  //this assumes that parameters are unique, the first component found with that parameter is returned
+    }
+  }
+
+  return event;
 }
 //----------------------------------------------------------------------------------------
 // build_currentParams

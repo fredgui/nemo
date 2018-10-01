@@ -1,4 +1,4 @@
-/** $Id: servicenotifiers.cc,v 1.11 2015-07-13 08:52:57 fred Exp $
+/** $Id: servicenotifiers.cc,v 1.12 2018/09/28 14:55:52 fred Exp $
 *
 *  @file servicenotifiers.cc
 *  Nemo2
@@ -210,7 +210,7 @@ void LCE_StatServiceNotifier::loadStatServices ( StatServices* loader )
   if(!get_paramset()->isSet())
     error("LCE_StatServiceNotifier::loadStatServices:stat params are not set!\n");
 
-  loader->setStatOptions(_arg); //occurence has been set previously
+  loader->setStatOptions(_arg); //Occurrence has been set previously
   
   if ( _paramSet->isSet("stat_output_no_means") )
     loader->cancelPrintAverages();
@@ -236,9 +236,9 @@ void LCE_StatServiceNotifier::execute ()
 // ----------------------------------------------------------------------------------------
 // LCE_StatFH::ifExist
 // ----------------------------------------------------------------------------------------
-bool LCE_StatFH::ifExist()
+vector< string > LCE_StatFH::ifExist()
 {  
-  bool status = true;
+//  bool status = true;
   ifstream ifExist1, ifExist2;
   ifExist1.setstate(ios::failbit);
   ifExist2.setstate(ios::failbit);
@@ -246,10 +246,13 @@ bool LCE_StatFH::ifExist()
   //check if the basefilename is already used on disk:
   string filename = get_path() + get_service()->getBaseFileName() + ".txt";
   
+  vector< string > list;
+
   ifExist1.open(filename.c_str(),ios::in);
   if(ifExist1.is_open()) {
-    warning("filename \"%s\" used by \"%s\"\n",get_service()->getBaseFileName().c_str(),filename.c_str());
-    status = false;
+//    warning("filename \"%s\" used by \"%s\"\n",get_service()->getBaseFileName().c_str(),filename.c_str());
+    list.push_back(filename);
+//   status = false;
   }
   ifExist1.close();
   
@@ -257,12 +260,13 @@ bool LCE_StatFH::ifExist()
   
   ifExist2.open(filename.c_str(),ios::in);
   if(ifExist2.is_open()) {
-    warning("filename \"%s\" used by \"%s\"\n",get_service()->getBaseFileName().c_str(),filename.c_str());
-    status = false;
+//    warning("filename \"%s\" used by \"%s\"\n",get_service()->getBaseFileName().c_str(),filename.c_str());
+    list.push_back(filename);
+//    status = false;
   }
   ifExist2.close();
   
-  return status;
+  return list;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_StatFH::FHwrite

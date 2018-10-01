@@ -1,4 +1,4 @@
-/**  $Id: LCEselection.h,v 1.16 2016-03-03 10:18:18 fred Exp $
+/**  $Id: LCEselection.h,v 1.17 2018/09/28 14:50:35 fred Exp $
 *
 *  @file LCEselection.h
 *  Nemo2
@@ -296,6 +296,7 @@ public:
   virtual void execute ();
   virtual void loadStatServices (StatServices* loader);
   virtual void loadFileServices (FileServices* loader);
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual LifeCycleEvent* clone () {return new LCE_Selection_base();}
   virtual age_t removeAgeClass   () {return NONE;}
   virtual age_t addAgeClass      () {return NONE;}

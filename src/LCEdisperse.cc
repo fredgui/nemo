@@ -1,4 +1,4 @@
-/** $Id: LCEdisperse.cc,v 1.23 2018/09/12 12:03:15 fred Exp $
+/** $Id: LCEdisperse.cc,v 1.24 2018/09/28 16:09:13 fred Exp $
  *
  *  @file LCEdisperse.cc
  *  Nemo2
@@ -161,7 +161,6 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 #endif
 
   }
-  // dispersal matrix is specified in input -----------------------------------------------
   else if ( (_paramSet->isSet(prefix + "_connectivity_matrix") &&
              !_paramSet->isSet(prefix + "_reduced_matrix")) ||
            (!_paramSet->isSet(prefix + "_connectivity_matrix") &&
@@ -173,6 +172,7 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
   else
 
+  // dispersal matrix is specified in input -----------------------------------------------
   {
 
     if(_DispMatrix[0]) delete _DispMatrix[0];

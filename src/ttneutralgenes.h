@@ -1,4 +1,4 @@
-/**  $Id: ttneutralgenes.h,v 1.20 2017-06-20 08:35:36 fred Exp $
+/**  $Id: ttneutralgenes.h,v 1.21 2018/09/28 14:50:35 fred Exp $
 *
 *  @file ttneutralgenes.h
 *  Nemo2
@@ -74,7 +74,7 @@ public:
   
   TTNeutralGenes () 
     : _myProto(0),_allele_num(0),_locus_num(0),_ploidy(2),_mut_rate(0),_recomb_rate(0),_mut_model(0),
-    _init_model(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
+    _2L(0), _init_model(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
   
   TTNeutralGenes(const TTNeutralGenes& T) 
     : _myProto(T._myProto),
@@ -161,6 +161,7 @@ public:
 // ----------------------------------------------------------------------------------------
 /**Prototype class for the TTNeutralGenes trait class.**/
 class TProtoNeutralGenes : public TTProtoWithMap {
+
 private:
   unsigned int _allele_num;
   unsigned int _locus_num;
@@ -210,6 +211,8 @@ public:
   
   virtual void loadStatServices ( StatServices* loader );
   
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt); // {return false;}
+
   //implementation of StorableComponent:
   virtual void store_data    ( BinaryStorageBuffer* saver ) {saver->store(&_locus_num,sizeof(int));}
   

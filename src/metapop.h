@@ -1,4 +1,4 @@
-/** $Id: metapop.h,v 1.16 2016-09-28 14:57:03 fred Exp $
+/** $Id: metapop.h,v 1.17 2018/09/28 14:53:33 fred Exp $
 *
 *  @file metapop.h
 *  Nemo2
@@ -92,7 +92,8 @@ private:
   /**The Patch container*/
   deque< Patch* > _vPatch;
   
-  //binary source loader:
+  ///@name binary source loader:
+  ///@{
   /**A BinaryDataLoader to load a population from a binary data file.*/
   BinaryDataLoader _loader;
   /**A source population as loaded from a binary data file, used to build a population.*/
@@ -118,6 +119,10 @@ private:
   std::string _source_required_age;
   /**The number of replicates to source from a single source replicate.*/
   unsigned int _source_load_periodicity;
+  /**List of parameters whose values in the source should override local values in the loading pop.*/
+  vector< string > _source_param_override;
+  ///@}
+
   
   /**The age class flag that is required to fill the population at the beginning of a replicate.*/
   age_t _requiredAge;
@@ -131,8 +136,6 @@ private:
   unsigned int _patchKfem, _patchKmal;
   /**Matrix of the deme sizes, row 0 for the males, row 1 for the females.*/
   TMatrix _patchSizes;
-//  /**Patch init sizes.*/
-//  unsigned int *_patch_init_size;
   
   /**Number of generations to iterate.*/
   unsigned int _generations;
@@ -231,6 +234,8 @@ public:
   
   virtual void loadStatServices ( StatServices* loader ) {loader->attach(&_statHandler);}
   
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+
   //StoprableComponent implementation:
   virtual void store_data    ( BinaryStorageBuffer* saver  );
   

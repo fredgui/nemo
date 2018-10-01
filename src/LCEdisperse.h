@@ -1,4 +1,4 @@
-/** $Id: LCEdisperse.h,v 1.11 2018/09/12 12:03:15 fred Exp $
+/** $Id: LCEdisperse.h,v 1.12 2018/09/28 14:50:35 fred Exp $
  *
  *  @file LCEdisperse.h
  *  Nemo2
@@ -105,6 +105,7 @@ public:
   //virtual bool setParameters ( );
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
   virtual age_t addAgeClass ( ) {return NONE;}
   virtual age_t requiredAgeClass () {return OFFSPRG;}

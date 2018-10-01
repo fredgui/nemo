@@ -1,4 +1,4 @@
-/**  $Id: ttbdmi.h,v 1.7 2018/09/12 12:26:09 fred Exp $
+/**  $Id: ttbdmi.h,v 1.8 2018/09/28 16:14:30 fred Exp $
  *
  *  @file ttbdmi.h
  *  Nemo2
@@ -122,6 +122,7 @@ public:
   virtual   bool            setParameters ( );
   virtual   void            loadFileServices ( FileServices* loader );
   virtual   void            loadStatServices ( StatServices* loader );
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   ///@}
   
 };
@@ -320,6 +321,7 @@ public:
   //SimComponent implementation:
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}

@@ -1,4 +1,4 @@
-/**  $Id: simenv.cc,v 1.14 2015-07-13 08:52:57 fred Exp $
+/**  $Id: simenv.cc,v 1.15 2018/09/28 14:56:52 fred Exp $
  *
  *  @file simenv.cc
  *  Nemo2
@@ -50,7 +50,7 @@ SimRunner* SIMenv::MainSim = NULL;
 // ----------------------------------------------------------------------------------------
 // loadDefaultTemplates
 // ----------------------------------------------------------------------------------------
-void SIMenv::loadDefaultComponents( SimRunner* sim ) 
+void SIMenv::loadDefaultComponents( SimBuilder* sim )
 {
   //add TraitPrototype
   sim->add_trait(new TProtoDispersal(FEM));

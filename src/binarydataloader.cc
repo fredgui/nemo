@@ -1,4 +1,4 @@
-/** $Id: binarydataloader.cc,v 1.12 2018/09/12 11:47:09 fred Exp $
+/** $Id: binarydataloader.cc,v 1.13 2018/09/28 14:32:19 fred Exp $
 *
 *  @file binarydataloader.cc
 *  Nemo2
@@ -41,6 +41,7 @@
 #include "Uniform.h"
 #include "binarydataloader.h"
 #include "basicsimulation.h"
+#include "simenv.h"
 #include "metapop.h"
 
 BinaryDataLoader::~BinaryDataLoader()
@@ -48,6 +49,7 @@ BinaryDataLoader::~BinaryDataLoader()
   if(_in_pop != NULL) delete _in_pop;
   if(_new_sim != NULL) delete _new_sim;
 }
+
 void BinaryDataLoader::clear ( )
 {
   if(_in_pop != NULL) delete _in_pop;
@@ -57,6 +59,7 @@ void BinaryDataLoader::clear ( )
   _buff.clear();
   
 }
+
 off_t BinaryDataLoader::extractOffsetTable (int FD)
 {
   int rout;
@@ -173,13 +176,14 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   
   //create new sim builder from copy of existing one, will copy templates
   if(_new_sim != 0) delete _new_sim;
-  _new_sim = new SimBuilder(*sim);
+  _new_sim = new SimBuilder();
+  SIMenv::loadDefaultComponents(_new_sim);
   _current_sim = sim;
 
   //add the current metapop paramSet:
   _new_sim->add_paramset(_in_pop->get_paramset());
 
-  message("Reading binary file \"%s\"\n",_filename.c_str());
+  message("\n>>>> Reading binary file \"%s\"\n",_filename.c_str());
 
   if((FD = open(_filename.c_str(),O_RDONLY)) == -1){
     close(FD);
@@ -234,7 +238,11 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
 //  if( !(_in_pop->init(_new_sim->build_currentTraits(),_new_sim->build_currentLifeCycle())) )
 //    return NULL;
   if(!_in_pop->setParameters()) return NULL;  
+
+  //build the patch structure:
   _in_pop->buildPatchArray();
+
+  //set the Individual and traits prototypes, will set the parameters (set_parameters called)
   _in_pop->makePrototype(_new_sim->build_currentTraits());
   
   //3. check prototypes coherence with existing pop?
@@ -324,9 +332,7 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   if(dummy != _gen)
     fatal("Binary file appears corrupted:\n >>>> BinaryDataLoader::extractPop:: wrong generation in file\n");
   
-  bool status = true;
-
-  status = _in_pop->retrieve_data(&_buff);
+  bool status = _in_pop->retrieve_data(&_buff);
   
   
   if(do_compress){
@@ -335,11 +341,6 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
       warning("BinaryDataLoader::extractPop:: deleting duplicated source file failed on %s\n", _filename.c_str());
   }
   
-  delete _new_sim;
-  _new_sim = NULL;
-  
-  _buff.clear();
-
   if( !status ) return NULL;
 
   else return _in_pop;

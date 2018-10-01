@@ -1,4 +1,4 @@
-/**  $Id: simulation.h,v 1.12 2018/09/12 12:20:41 fred Exp $
+/**  $Id: simulation.h,v 1.13 2018/09/28 14:58:11 fred Exp $
 *
 *  @file simulation.h
 *  Nemo2
@@ -71,15 +71,15 @@ private:
   /**Number of generations to iterate.*/
   unsigned int                     _generations;
   /**Number of replicates to iterate.*/
-  unsigned int _replicates;
+  unsigned int                     _replicates;
   /**The current replicate in the replicate loop, starts at 1.*/
-  unsigned int _currentReplicate;
+  unsigned int                     _currentReplicate;
   /**The current generation in the generation loop, starts at 1.*/
-  unsigned int _currentGeneration;
+  unsigned int                     _currentGeneration;
   /**The current rank in the life cycle, corresponds to the rank of the current LCE, before it executes.*/
-  int _currentRankInLifeCycle;
+  int                              _currentRankInLifeCycle;
   /**The startup random seed of the random generator*/
-  unsigned long _random_seed;
+  unsigned long                    _random_seed;
   /**The run mode ('overwrite', 'run', 'skip', 'dryrun', 'create_init').*/
   std::string                      _modeArg;
   /**The run mode code (0 = run, 1 = overwrite, 2 = skip, 3 = dryrun, 4 = create_init)*/
@@ -96,13 +96,13 @@ private:
   bool                             _do_postexec;
 
 public:
-    
-  FileServices					   _FileServices;
-  
-  StatServices					   _StatServices;
 
-  UpdaterServices          _ParamUpdaterManager;
-  
+  FileServices                     _FileServices;
+
+  StatServices                     _StatServices;
+
+  UpdaterServices                  _ParamUpdaterManager;
+
 public:
   
   SimRunner   (Metapop* pop) : _my_mpi_manager(0)
@@ -145,9 +145,9 @@ public:
   /**Resets the FileServices and StatServices.*/
   void                             reset_services         ( );
   /**Returns the FileServices. **/
-  FileServices*			           get_FileServices       ( )                      {return &_FileServices;}
+  FileServices*			               get_FileServices       ( )                      {return &_FileServices;}
   /**Returns the StatServices. **/
-  StatServices*			           get_StatServices       ( )                      {return &_StatServices;}
+  StatServices*			               get_StatServices       ( )                      {return &_StatServices;}
   /**Returns the complete list of the stat recorders loaded after parameters initialization. **/
   list<StatRecBase*>               get_allRegisteredStats ( )                      {return _StatServices.getAllStats();}
   

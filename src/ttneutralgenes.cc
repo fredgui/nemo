@@ -1,4 +1,4 @@
-/**  $Id: ttneutralgenes.cc,v 1.31 2018/09/12 12:31:18 fred Exp $
+/**  $Id: ttneutralgenes.cc,v 1.32 2018/09/28 16:21:20 fred Exp $
  *
  *  @file ttneutralgenes.cc
  *  Nemo2
@@ -178,6 +178,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
   writer->set_extension(".dat");
   loader->attach_reader(writer);
 
+  _writers.push_back( writer );
 
   // --- WRITERS ---
   Param* param = get_parameter("ntrl_output_logtime");
@@ -299,12 +300,13 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 void TProtoNeutralGenes::loadStatServices  (StatServices* loader)
 {
   //allocate the stat handler
-  if(_stats == NULL)
-    _stats = new TTNeutralGenesSH(this);
+  if(_stats != NULL) delete _stats;
 
-  if(_stats != NULL) {
-      loader->attach(_stats);
-  }
+  // this makes sure that the trait index is reset correctly between simulations
+  _stats = new TTNeutralGenesSH(this);
+
+  loader->attach(_stats);
+
 }
 // ----------------------------------------------------------------------------------------
 // hatch
@@ -425,6 +427,20 @@ bool TProtoNeutralGenes::retrieve_data ( BinaryStorageBuffer* reader )
       _locus_num = dummy;
   }
   return true;
+}
+bool TProtoNeutralGenes::resetParameterFromSource (std::string param, SimComponent* cmpt)
+{
+  TProtoNeutralGenes *srcProto = dynamic_cast< TProtoNeutralGenes* >(cmpt);
+
+  if( param != "ntrl_genetic_map" ) return false;
+
+  Param *srcMap = srcProto->get_parameter(param);
+
+  if(!srcMap->isSet()) return error("parameter \"ntrl_genetic_map\" not set in source.\n");
+
+
+  //@TODO need to implement a way to update the genetic map of a trait in GeneticMap
+  return false;
 }
 // ----------------------------------------------------------------------------------------
 

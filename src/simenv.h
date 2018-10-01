@@ -1,4 +1,4 @@
-/**  $Id: simenv.h,v 1.7 2015-07-13 08:52:58 fred Exp $
+/**  $Id: simenv.h,v 1.8 2018/09/28 14:56:52 fred Exp $
  *
  *  @file simenv.h
  *  Nemo2
@@ -41,7 +41,7 @@ public:
   
   static SimRunner* MainSim;
   
-  static void loadDefaultComponents(SimRunner* sim);
+  static void loadDefaultComponents(SimBuilder* sim);
   
   static SimRunner* setMainSim ( Metapop *pop ) {
     MainSim = new SimRunner( pop );

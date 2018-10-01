@@ -1,4 +1,4 @@
-/**  $Id: ttdispersal.cc,v 1.13 2018/09/12 12:28:18 fred Exp $
+/**  $Id: ttdispersal.cc,v 1.14 2018/09/28 16:15:08 fred Exp $
 *
 *  @file ttdispersal.cc
 *  Nemo2
@@ -44,7 +44,7 @@
 TProtoDispersal::TProtoDispersal(sex_t sex) 
 : _mut_rate(0), _mut_mean(0.2), _init_rate_fem(-1.0), _init_rate_mal(-1.0), _gender(sex), _stats(0)
 {
-  _type = (_gender == FEM ? FDISP : MDISP);
+//  _type = (_gender == FEM ? "fdisp" : "mdisp");
 
   set_paramset("dispersal", false, this);
   
@@ -61,7 +61,7 @@ TProtoDispersal::TProtoDispersal(sex_t sex)
 // ----------------------------------------------------------------------------------------
 TProtoDispersal::TProtoDispersal(const TProtoDispersal& TP)
 : _mut_rate(TP._mut_rate), _mut_mean(TP._mut_mean), _init_rate_fem(TP._init_rate_fem), 
-  _init_rate_mal(TP._init_rate_mal), _gender(TP._gender), _type(TP._type), _stats(0)
+  _init_rate_mal(TP._init_rate_mal), _gender(TP._gender), _stats(0)
 {
   _paramSet = new ParamSet( *(TP._paramSet) ) ;
 }
@@ -70,7 +70,7 @@ TProtoDispersal::TProtoDispersal(const TProtoDispersal& TP)
 // ----------------------------------------------------------------------------------------
 TProtoDispersal::~TProtoDispersal()
 {
-  if(_stats != NULL) delete _stats; 
+  if(_stats != NULL) delete _stats;
 }
 // ----------------------------------------------------------------------------------------
 // setParameters
@@ -196,7 +196,7 @@ TTDispersal* TProtoDispersal::hatch ( )
   new_trait->set_init_rate_fem(_init_rate_fem);
   new_trait->set_init_rate_mal(_init_rate_mal);
   new_trait->set_gender(_gender);
-  new_trait->set_type(_type);
+//  new_trait->set_type(_type);
   new_trait->set_proto(this);
   
   return new_trait;
@@ -212,7 +212,7 @@ TTDispersal::TTDispersal(sex_t sex)
 : _mut_rate(0), _mut_mean(0.2), _init_rate_fem(-1.0), _init_rate_mal(-1.0), _myProto(0), 
   _gender(sex)
 {
-  _type = (_gender == FEM ? FDISP : MDISP);
+//  _type = (_gender == FEM ? FDISP : MDISP);
   _sequence[0] = _sequence[1] = 0;
 }
 // ----------------------------------------------------------------------------------------
@@ -224,7 +224,7 @@ TTDispersal& TTDispersal::operator= (const TTrait& T)
   
   if(this != &TD) {
     _gender = TD._gender;
-    _type = TD._type;
+//    _type = TD._type;
     _sequence[0] = TD._sequence[0];
     _sequence[1] = TD._sequence[1];
     _phenotype = TD._phenotype;
@@ -237,13 +237,11 @@ TTDispersal& TTDispersal::operator= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 bool TTDispersal::operator== (const TTrait& T)
 {
-  if(_type.compare(T.get_type()) != 0) return false;
-
   const TTDispersal& TD = dynamic_cast<const TTDispersal&> (T);
   
   if(this != &TD) {
     if(_gender != TD._gender)  return false;
-    if(_type != TD._type)      return false;
+//    if(_type != TD._type)      return false;
   }
   
   return true;
@@ -307,8 +305,8 @@ void TTDispersal::init_sequence ()
 // ----------------------------------------------------------------------------------------
 void TTDispersal::inherit (TTrait* mother, TTrait* father)
 {
-  if(mother->get_type() != _type || father->get_type() != _type) 
-	fatal("TTDispersal::inherit::wrong parent's trait type \n");
+//  if(mother->get_type() != _type || father->get_type() != _type)
+//	fatal("TTDispersal::inherit::wrong parent's trait type \n");
   
   _sequence[0] = mother->get_allele_value(0,RAND::RandBool());
   _sequence[1] = father->get_allele_value(0,RAND::RandBool());

@@ -1,4 +1,4 @@
-/**  $Id: fileservices.cc,v 1.11 2018/09/12 11:59:40 fred Exp $
+/**  $Id: fileservices.cc,v 1.12 2018/09/28 14:37:16 fred Exp $
 *
 *  @file fileservices.cc
 *  Nemo2
@@ -105,18 +105,32 @@ bool FileServices::init (list< ParamSet* >&  params)
     if(HIT != _writers.end() && _myenv->isMaster()) message(", ");
   }
   if(_myenv->isMaster()) message("}\n");
+
   //then check if any file already exists
 check:
 
   ok = true;
   HIT = _writers.begin();
-  //we have to skip the first writer, that is the log-writer
-  while(++HIT != _writers.end()) {
-    ok &= (*HIT)->ifExist();
+  vector<string> local_files, Xing_files;
 
+  //we have to skip the first writer, it is the log-writer (always overwritten)
+  while(++HIT != _writers.end()) {
+
+    Xing_files = (*HIT)->ifExist();
+
+    if( Xing_files.size() != 0 ) {
+      local_files.insert(local_files.end(), Xing_files.begin(), Xing_files.end() );
+      ok = false;
+    } else
+      ok &= true;
   }
 
   if(!ok) {
+
+    warning("simulation filename \"%s\" already used on disc!", getBaseFileName().c_str());
+
+    for(unsigned int i=0; i < local_files.size(); ++i)
+      warning(" \"%s\" exists", local_files[i].c_str());
 
     //file mode is set during simulation setup, in SimRunner::init()
     if(_mode == 0) { //"run" & "silent_run"
@@ -131,7 +145,7 @@ check:
 
     } else if( _mode == 1 ) { //"overwrite"
 
-      warning("Overwriting existing files.\n");
+      warning("Overwriting existing files.\n\n");
       yn = 'y';
 
     } else if( _mode == 2 ) { //"skip"

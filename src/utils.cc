@@ -1,4 +1,4 @@
-/** $Id: utils.cc,v 1.6 2016-10-31 14:40:19 fred Exp $
+/** $Id: utils.cc,v 1.7 2018/09/28 16:14:00 fred Exp $
  *
  *  @file utils.cc
  *  Nemo2
