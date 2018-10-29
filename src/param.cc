@@ -700,7 +700,7 @@ void ParamSet::show_up ()
 // ----------------------------------------------------------------------------------------
 // print
 // ----------------------------------------------------------------------------------------
-void ParamSet::print (ofstream& FILE)
+void ParamSet::print (ofstream& FILE, bool commentOut)
 {
   map<string, Param*>::iterator paramRec = _params.begin();
   Param* param;
@@ -709,50 +709,12 @@ void ParamSet::print (ofstream& FILE)
     
     param = paramRec->second;
     
-    if(param->isSet()){
-      //    FILE.width(20);
-      //    FILE.setf(ios::left,ios::adjustfield);
+    if(param->isSet())
+    {
+      if(commentOut)
+        FILE<<"#";
       
-      FILE<<param->getName()<<" ";
-      
-//      if (param->isTemporal()) {
-//
-//        deque< unsigned int > gen = param->getUpdatingDates();
-//        deque< string > args = param->getTemporalArgs();
-//
-//        FILE<<"(";
-//
-//        for (unsigned int i = 0, size = gen.size(); i < size; i++) {
-//
-//          FILE<<"@g"<<gen[i]<<" "<<args[i];
-//
-//          if (i < size-1) {
-//            FILE << ", ";
-//          }
-//          else FILE << ")";
-//        }
-//
-//      } else if (param->hasExternalFile()) {
-//
-//    	vector<string> ext_files = param->getExternalFiles();
-//
-//    	if(ext_files.size() == 1) {
-//
-//          FILE<<ext_files[0];
-//
-//    	} else {
-//
-//          FILE<<"(";
-//          for (unsigned int i = 0; i < ext_files.size() -1; ++i) {
-//            FILE<<ext_files[i]<<", ";
-//          }
-//          FILE<<ext_files[ ext_files.size() -1 ]<<")";
-//    	}
-//
-//      } else
-          FILE<<param->getArg();
-      
-      FILE<<endl;
+      FILE<<param->getName()<<" "<<param->getArg()<<endl;
     }
     
     paramRec++;

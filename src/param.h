@@ -227,7 +227,7 @@ class ParamSet
     /**print info to stdout.**/
     void            show_up              ( );
     /**print all set parameters to the outpout file stream**/
-    void            print                (ofstream& FILE);
+    void            print                (ofstream& FILE, bool commentOut = false);
     /**Returns the number of parameters contained**/
     int             size                 ( )                     {return _params.size();}
     /**Returns the complete list of parameters**/
