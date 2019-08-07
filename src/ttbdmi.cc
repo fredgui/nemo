@@ -586,7 +586,10 @@ bool TT_BDMI::retrieve_data  (BinaryStorageBuffer* reader)
 // ----------------------------------------------------------------------------------------
 void TTBDMI_FH::FHwrite ()
 {
-  if(!get_pop_ptr()->isAlive()) return;
+  if(!_pop->isAlive()) return;
+
+  // get sub sampled pop, if pop was sub sampled, otherwise points to main pop
+  _pop = get_service()->getSampledPop();
 
   string filename = get_filename();
   
@@ -596,7 +599,7 @@ void TTBDMI_FH::FHwrite ()
   
   
   Patch* current_patch;
-  int patchNbr = get_pop_ptr()->getPatchNbr();
+  int patchNbr = _pop->getPatchNbr();
   
   FILE<<"pop ";
   
@@ -607,7 +610,8 @@ void TTBDMI_FH::FHwrite ()
 
   for (int i = 0; i < patchNbr; ++i) {
     
-    current_patch = get_pop_ptr()->getPatch(i);
+    current_patch = _pop->getPatch(i);
+
     if(_FHLinkedTrait->isHaploid()) {
       write_haplo(current_patch, FEM, OFFSx, FILE);
       write_haplo(current_patch, MAL, OFFSx, FILE);
@@ -620,6 +624,9 @@ void TTBDMI_FH::FHwrite ()
       write_diplo(current_patch, MAL, ADLTx, FILE);
     }
   }    
+
+  // reset main ptr to main pop
+  _pop = get_service()->get_pop_ptr();
 }
 // ----------------------------------------------------------------------------------------
 // write

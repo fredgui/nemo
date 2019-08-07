@@ -37,12 +37,15 @@
 #include "filehandler.h"
 #include "metapop.h"
 #include "output.h"
+#include "Uniform.h"
 
 using namespace std;
 
 extern MPIenv *_myenv;
 
- FileServices::FileServices() : _popPtr(0), _rep_filename(""), _basename(""), _root_dir("") 
+ FileServices::FileServices() : _popPtr(0), _rep_filename(""), _basename(""), _root_dir(""),
+    _patch_sample_size(0), _patch_sample_age(0), _sample_pop(0), _sampled_at_replicate(-1),
+    _sampled_at_generation(-1)
 {
   _logWriter = new FHLogWriter();
   attach(_logWriter);
@@ -183,6 +186,149 @@ void FileServices::notify()
 {
   for (file_it file = _writers.begin(); file != _writers.end(); ++file) {
     (*file)->update();
+  }
+}
+// ----------------------------------------------------------------------------------------
+// getSampledPop
+// ----------------------------------------------------------------------------------------
+Metapop* FileServices::getSampledPop ()
+{
+  // if the sampling parameters haven't been set, we return the main pop ptr
+  if(_patch_sample_size == 0 && _patch_sample_age == 0)
+    return _popPtr;
+
+  // if we already created a population sample, we return it:
+  if( _popPtr->getCurrentReplicate() == _sampled_at_replicate &&
+      _popPtr->getCurrentGeneration() == _sampled_at_generation )
+  {
+    return _sample_pop;
+  }
+
+#ifdef _DEBUG_
+  message("FileServices::setting sub-sampled pop (size = %i, age = %i): ", _patch_sample_size, _patch_sample_age);
+#endif
+
+  // else, population hasn't been sampled yet, create sample:
+
+  Patch *sample_patch, *src_patch;
+
+  //first time it is called, the pointer should be NULL upon instantiation of FileServices
+  if(!_sample_pop) {
+
+    _sample_pop = new Metapop();
+
+  } else {
+
+    // sampled pop already exists, we empty it (without deleting the individuals)
+
+    // remove the patches :
+    for(unsigned int i = 0; i < _sample_pop->getPatchArraySize(); ) {
+      // removePatch() resizes the array, i must stay = 0 to mimic pop_front() until array is empty
+      sample_patch = _sample_pop->removePatch(i);
+      sample_patch->clear(); // this resets all container's size to 0 without deleting content
+      delete sample_patch;   // delete the patch, without deleting individuals because containers are seen as empty
+    }
+
+  }
+  // check the age flag:
+  if( _patch_sample_age != 0) {
+
+    // check if current pop age flag is compatible with user's choice:
+    // reset it to match with current age structure
+    if( _popPtr->getCurrentAge() != _patch_sample_age)
+      _patch_sample_age &= _popPtr->getCurrentAge();
+
+  } else { // the age flag wasn't set by the user
+
+    _patch_sample_age = _popPtr->getCurrentAge();
+
+  }
+
+  //need to set the age flag of the population
+  _sample_pop->setCurrentAge( _patch_sample_age);
+
+  // stop here if age flag is null after checking:
+  if( _patch_sample_age == 0 )
+    fatal("The population cannot be sub-sampled for the age-class chosen (parameter \"files_sample_age\")\n             Check your parameter file or contact the developers\n");
+
+#ifdef _DEBUG_
+  message("after check, sampling age is %i; ", _patch_sample_age);
+#endif
+
+  // add patches to match current parameters and patch sizes (discard empty patches)
+
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); ++i) {
+
+    if( _popPtr->size(_patch_sample_age, i) == 0 ) continue; //skip empty patches
+
+    src_patch = _popPtr->getPatch(i);
+    // allocate new patches
+    sample_patch = new Patch();
+    sample_patch->setID(i);
+    sample_patch->set_K(src_patch->get_K());
+    sample_patch->set_KFem(src_patch->get_KFem());
+    sample_patch->set_KMal(src_patch->get_KMal());
+
+    // sub sample within patch, among offspring:
+    if( _patch_sample_age & OFFSPRG) {
+
+      subSamplePatch(FEM, OFFSx, src_patch, sample_patch);
+      subSamplePatch(MAL, OFFSx, src_patch, sample_patch);
+    }
+
+    // sub sample within patch, among adults:
+    if( _patch_sample_age & ADULTS) {
+
+      subSamplePatch(FEM, ADLTx, src_patch, sample_patch);
+      subSamplePatch(MAL, ADLTx, src_patch, sample_patch);
+    }
+
+    _sample_pop->addPatch( sample_patch );
+
+  }
+
+  _sample_pop->setPatchNbr(_sample_pop->getPatchArraySize());
+  _sample_pop->setPatchSizes(*_popPtr->getPatchCapacities());
+
+#ifdef _DEBUG_
+  message("sampled pop is: \n");
+  _sample_pop->show_up();
+#endif
+
+
+  _sampled_at_replicate = _popPtr->getCurrentReplicate();
+  _sampled_at_generation = _popPtr->getCurrentGeneration();
+
+  return _sample_pop;
+}
+// ----------------------------------------------------------------------------------------
+// subSamplePatch
+// ----------------------------------------------------------------------------------------
+void FileServices::subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, Patch* patch)
+{
+
+  int* sample = NULL;
+  int size = (int)source_patch->size(SEX, AGE), sample_size;
+  Individual *ind = 0;
+
+  sample_size = (_patch_sample_size <  size ? _patch_sample_size : size);
+
+  if( patch->size(SEX, AGE) != 0) fatal("FileServices::subSamplePatch::receiver patch container is not empty before sampling\n");
+
+  if( sample_size != 0) {
+
+    sample = new int[sample_size];
+
+    RAND::Sample(0, size, sample_size, sample, false);
+
+    for(unsigned int j = 0; j < sample_size; ++j) {
+
+      ind = source_patch->get(SEX, AGE, sample[j]);
+
+      patch->add(SEX, AGE, ind);
+    }
+
+    delete [] sample;
   }
 }
 // ----------------------------------------------------------------------------------------

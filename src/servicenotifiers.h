@@ -71,21 +71,22 @@ class LCE_FileServicesNotifier: public LifeCycleEvent
 {
 
   FileServices* _service;
+  unsigned int _sample_size;
+  age_t _sample_age;
 
 public:
-  LCE_FileServicesNotifier()
-: LifeCycleEvent("save_files",""), _service(0) { }
+  LCE_FileServicesNotifier(); //: LifeCycleEvent("save_files",""), _service(0) { }
   virtual ~LCE_FileServicesNotifier( ) { }
 
   virtual void execute ();
-  virtual bool setParameters () {return true;}
+  virtual bool setParameters (); // {return true;}
 
   virtual LifeCycleEvent* clone ( ) {return new LCE_FileServicesNotifier();}
 
-  //SimComponent overrides:
-  virtual void  loadFileServices ( FileServices* loader ) {_service = loader;}
+  //SimComponent implementation
+  virtual void  loadFileServices ( FileServices* loader );
   virtual void  loadStatServices ( StatServices* loader ) {}
-  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual bool  resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}

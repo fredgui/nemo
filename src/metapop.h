@@ -192,7 +192,7 @@ public:
    **/  
   void setPatchCapacities(string param);
   /**Builds the new population from a matrix of deme sizes but for one sex only. 
-   * Sizes for the other sex class(es) must be given seperately.
+   * Sizes for the other sex class(es) must be given separately.
     *@param SEX the sex class of the given deme sizes.
     *@param param the name of the parameter to take the matrix argument from.
    **/
@@ -283,6 +283,8 @@ public:
   string       getSourceFileType     ( ) {return _source_filetype;}
   unsigned int getSourceReplDigits   ( ) {return _source_replicate_digits;}
   
+  void         setPatchNbr           (unsigned int val) {_patchNbr = val;}
+  void         setPatchSizes         (TMatrix& mat) {_patchSizes.copy(mat);}
   ///@}
   
   ///@name Population state interface

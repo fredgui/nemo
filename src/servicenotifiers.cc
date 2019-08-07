@@ -57,6 +57,45 @@ void LCE_ParamUpdaterNotifier::execute ()
 //                         LCE_FileServicesNotifier/
 
 // ----------------------------------------------------------------------------------------
+// LCE_FileServicesNotifier
+// ----------------------------------------------------------------------------------------
+LCE_FileServicesNotifier::LCE_FileServicesNotifier() : LifeCycleEvent("save_files",""),
+    _service(0), _sample_size(0), _sample_age(0)
+{
+
+  add_parameter("files_sample_size", INT, false, false, 0, 0);
+  add_parameter("files_sample_age", INT, false, false, 0, 0);
+
+}
+// ----------------------------------------------------------------------------------------
+// setParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_FileServicesNotifier::setParameters()
+{
+  _sample_size = 0;
+
+  if( get_parameter("files_sample_size")->isSet() )
+    _sample_size = get_parameter_value("files_sample_size");
+
+  _sample_age = 0;
+
+  if(get_parameter("files_sample_age")->isSet())
+    _sample_age = static_cast<age_t> (get_parameter_value("files_sample_age"));
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// loadFileServices
+// ----------------------------------------------------------------------------------------
+void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
+{
+  _service = loader;
+
+  if( _sample_size > 0 )
+    _service->set_sampling_params(_sample_size, _sample_age);
+
+}
+// ----------------------------------------------------------------------------------------
 // LCE_FileServicesNotifier::execute
 // ----------------------------------------------------------------------------------------
 void LCE_FileServicesNotifier::execute ()
@@ -66,6 +105,7 @@ void LCE_FileServicesNotifier::execute ()
 		  this->get_pop_ptr()->getCurrentGeneration(),
 		  this->get_pop_ptr()->getCurrentReplicate());
 #endif
+
   _service->notify();
 }
 
@@ -77,7 +117,7 @@ void LCE_FileServicesNotifier::execute ()
 // LCE_StatServiceNotifier
 // ----------------------------------------------------------------------------------------
 LCE_StatServiceNotifier::LCE_StatServiceNotifier ()
-: LifeCycleEvent("save_stats",""), _service(0)
+: LifeCycleEvent("save_stats",""), _service(0), _occurrence(0)
 {
   ParamUpdater<LCE_StatServiceNotifier> * updater;
 

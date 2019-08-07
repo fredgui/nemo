@@ -72,7 +72,9 @@ _genomic_mutation_rate(0),
 _mutation_correlation(0),
 _mutation_sigma(0),
 _init_value(0),
+_doInitMutation(0),
 _all_chooser(0),
+_locusByteSize(0),
 _sizeofLocusType(sizeof(double)),
 _eVariance(0),
 _mutation_func_ptr(0),
@@ -113,6 +115,7 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
 _nb_locus(T._nb_locus),
 _nb_traits(T._nb_traits),
 _seq_length(T._seq_length),
+_allele_model(T._allele_model),
 _mutation_matrix(0),
 _gsl_mutation_matrix(0),
 _evect(0),
@@ -123,8 +126,11 @@ _genomic_mutation_rate(T._genomic_mutation_rate),
 _mutation_correlation(T._mutation_correlation),
 _mutation_sigma(0),
 _init_value(0),
+_doInitMutation(0),
 _allele_value(0),
 _all_chooser(0),
+_locusByteSize(0),
+_sizeofLocusType(sizeof(double)),
 _eVariance(0),
 _mutation_func_ptr(0),
 _stats(0),
@@ -132,7 +138,6 @@ _writer(0),
 _freqExtractor(0)
 { 
   _locusByteSize = T._nb_traits * sizeof(double);
-  _sizeofLocusType = sizeof(double);
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }
 // ----------------------------------------------------------------------------------------
@@ -743,7 +748,12 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
     
     _writer->setOutputOption(get_parameter("quanti_output")->getArg());
     
+    if(!get_parameter("quanti_logtime")->isSet())
+    	fatal("parameter \"quanti_logtime\" is missing!\n");
+
     Param* param = get_parameter("quanti_logtime");
+
+    logtime = (param->isSet() ? (int)param->getValue() : 0);
     
     if(param->isMatrix()) {
       
@@ -752,8 +762,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
       _writer->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg());
       
     } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref      
-      _writer->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
-                   0, get_parameter("quanti_dir")->getArg(),this);
+      _writer->set(true, true, 1, logtime, 0, get_parameter("quanti_dir")->getArg(),this);
     
     loader->attach(_writer);
     
@@ -1351,7 +1360,8 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
     return false;
   
   return true;
-}// ----------------------------------------------------------------------------------------
+}
+// ----------------------------------------------------------------------------------------
 // addQuanti
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addQuanti (age_t AGE)
@@ -2014,9 +2024,10 @@ void TTQuantiSH::setStats (age_t AGE)
 void TTQuantiFH::FHwrite()
 {
   
-  Metapop* pop = get_pop_ptr();
-  
-  if (!pop->isAlive()) return;
+  if (!_pop->isAlive()) return;
+
+  // sets the pop ptr to a sub sampled pop, if sub sampling happened
+  _pop = get_service()->getSampledPop();
   
   std::string filename = get_filename();
   
@@ -2041,21 +2052,23 @@ void TTQuantiFH::FHwrite()
   
   FILE<<"age sex home ped isMigrant father mother ID\n";
   
-  age_t pop_age = pop->getCurrentAge(); //flag telling which age class should contain individuals
+  age_t pop_age = _pop->getCurrentAge(); //flag telling which age class should contain individuals
   
   //we print anything that is present in the pop:
   if( (pop_age & OFFSPRG) != 0) print(FILE, OFFSx, print_gene, print_genotype);
   if( (pop_age & ADULTS) != 0) print(FILE, ADLTx, print_gene, print_genotype);
   
   FILE.close();  
+
+  // reset to pop ptr to main pop:
+  _pop = get_service()->get_pop_ptr();
 }
 // ----------------------------------------------------------------------------------------
 // FHwrite
 // ----------------------------------------------------------------------------------------
 void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_genotype)
 {
-  Metapop* pop = get_pop_ptr();
-  int patchNbr = pop->getPatchNbr();
+  int patchNbr = _pop->getPatchNbr();
   Patch* current_patch;
   Individual* ind;
   TTQuanti* trait;
@@ -2065,14 +2078,14 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
   
   for(int i = 0; i < patchNbr; i++) {
     
-    current_patch = pop->getPatch(i);
+    current_patch = _pop->getPatch(i);
     
     for(unsigned int j = 0, size = current_patch->size(FEM, Ax); j < size; j++) {
       
       ind = current_patch->get(FEM, Ax, j);
       trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
       
-      FH<<i+1<<" ";
+      FH<<current_patch->getID() +1<<" ";
       Tval = (double*)trait->getValue();
       
       if(print_gene){
@@ -2097,7 +2110,7 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
       
       FH<<Ax<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
       << (ind->getFather() && ind->getMother() ?
-          (ind->getFather()->getHome()!=i) + (ind->getMother()->getHome()!=i) : 0)
+          (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
       <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
     }
     
@@ -2106,7 +2119,7 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
       ind = current_patch->get(MAL, Ax, j);
       trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
       
-      FH<<i+1<<" ";
+      FH<<current_patch->getID() +1<<" ";
       
       Tval = (double*)trait->getValue();
       
@@ -2131,8 +2144,9 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
       }
       
       FH<<Ax<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
-      << (ind->getFather() && ind->getMother() ?
-          (ind->getFather()->getHome()!=i) + (ind->getMother()->getHome()!=i) : 0)<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
+          << (ind->getFather() && ind->getMother() ?
+              (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
+              <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
     }
   }
 }
@@ -2149,8 +2163,8 @@ void TTQFreqExtractor::resetTable()
 // ----------------------------------------------------------------------------------------
 void TTQFreqExtractor::FHwrite()
 {
-  
-  Metapop* pop = get_pop_ptr();
+  // make sure we don't use a sub-sampled pop
+  Metapop* pop = get_service()->get_pop_ptr();
   int patchNbr = pop->getPatchNbr();
   Patch* current_patch;
   Individual* ind;

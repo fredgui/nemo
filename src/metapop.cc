@@ -69,7 +69,7 @@ _currentGeneration(0), _currentReplicate(0), _currentAge(NONE), _requiredAge(0)
   add_parameter("pop_output", BOOL, false, false, 0, 0);
   add_parameter("pop_output_dir", STR, false, false, 0, 0);
   add_parameter("pop_output_logtime", INT, false, false, 0, 0);
-  add_parameter("pop_output_patch_sample_size", INT, false, false, 0, 0);
+  add_parameter("pop_output_sample_size", INT, false, false, 0, 0);
 
   upd = new ParamUpdater<Metapop>( &Metapop::setSourceParameters );
   add_parameter("source_pop",STR,false,false,0,0, upd);
@@ -276,8 +276,8 @@ void Metapop::loadFileServices ( FileServices* loader )
 
 	  int size = 0;
 
-	  if(get_parameter("pop_output_patch_sample_size")->isSet())
-		  size = get_parameter_value("pop_output_patch_sample_size");
+	  if(get_parameter("pop_output_sample_size")->isSet())
+		  size = get_parameter_value("pop_output_sample_size");
 
 	  _writer->setOption(size);
 
@@ -386,7 +386,7 @@ void Metapop::setPatchCapacities(string param)
   }
 }
 // ----------------------------------------------------------------------------------------
-// buildPopulation
+// setPatchCapacities
 // ----------------------------------------------------------------------------------------
 void Metapop::setPatchCapacities(sex_t SEX, string param)
 {
@@ -415,7 +415,7 @@ void Metapop::setPatchCapacities(sex_t SEX, string param)
   }
 }
 // ----------------------------------------------------------------------------------------
-// buildPopulation
+// setPatchCapacities
 // ----------------------------------------------------------------------------------------
 void Metapop::setPatchCapacities(string paramfem, string parammal)
 {
