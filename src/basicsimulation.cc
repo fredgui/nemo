@@ -154,8 +154,10 @@ bool ParamManager::set_parameters (map< string,string >& simparams, bool silent)
   list<ParamSet*>::iterator current_paramset = _allParams.begin();
   map< string,string >::iterator IT = _inputParams.begin();
   bool set = false;
+  bool found = false;
   
   vector< string > unset;
+  vector< string > notfound;
 
   // we try and assign recorded parameters to a paramset
   while(IT != _inputParams.end()) {
@@ -166,32 +168,61 @@ bool ParamManager::set_parameters (map< string,string >& simparams, bool silent)
     // one parameter can be in multiple paramsets because of inheritance between components
     while(current_paramset != _allParams.end()){
 
-      set |= (*current_paramset)->set_param((string&)IT->first, IT->second);
+      found |= ( (*current_paramset)->find_param((string&)IT->first) != NULL );
 
-      //is true if at least one paramset could set the param
+      if(found)
+        set |= (*current_paramset)->set_param((string&)IT->first, IT->second);
+
       current_paramset++;
     }
     
-    if(!set){
+    // if not found, add param to list for warnings
+    if(!found){
+
+      notfound.push_back(IT->first);
+
+    }
+
+    // if found but set failed, add param to list for warnings
+    if(found && !set){
 
       unset.push_back(IT->first);
 
-      // error("ParamManager::could not set param \"%s\"\n",IT->first.c_str());
-      //    return false;
     }
+
+    // reset the flags
+    found = false;
     set = false;
+
+    // move to next input parameter
     IT++;
   }
   
-  if(unset.size() > 0 && !silent && _myenv->isMaster()) {
 
-    warning(" Unset Parameters!\n>>>> The following parameters do not belong to any simulation component:\n");
+  if(!silent && _myenv->isMaster()) {
 
-    for(unsigned i = 0; i < unset.size(); ++i)
-      message(">>>> \"%s\" \n",unset[i].c_str());
+    if(notfound.size() > 0) {
 
-    message("\n");
+      warning(" Orphan parameters!\n>>>> The following parameters do not belong to any simulation component:\n");
+
+      for(unsigned i = 0; i < notfound.size(); ++i)
+        message(">>>> \"%s\" \n",notfound[i].c_str());
+
+      message("\n");
+    }
+
+    if(unset.size() > 0) {
+
+      error(" Unset parameters!\n>>>> The following parameters could not be set (wrong value):\n");
+
+      for(unsigned i = 0; i < notfound.size(); ++i)
+        message(">>>> \"%s\" \n",notfound[i].c_str());
+
+      fatal("Please check the input parameter file and correct the error.\n");
+    }
+
   }
+
 
   return param_consistency_check();
 }

@@ -202,17 +202,20 @@ class Param
  */
 class ParamSet
   {
-    
+    /**The name of the component.*/
     string                  _name;
+    /**Flag is true if all mandatory parameters are correctly set from user's input file.*/
     bool                    _isSet;
+    /**Flaf is true if component is required (mandatory) to run a simulation (e.g. SimRunner, Metapop).*/
     bool                    _isRequired;
+    /**List of parameters indexed by name.*/
     map<string, Param*>     _params;
     /**Pointer to the component that declared this parameter.*/
     SimComponent*           _myOwner;
     
   public:
     
-    ParamSet                             ( ) : _isSet(0), _isRequired(0) { }
+    ParamSet                             ( ) : _isSet(0), _isRequired(0), _myOwner(0) { }
     ParamSet                             (const ParamSet& PS);
     ~ParamSet                            ( );
     /**Put the container in the unset state, reset each Param it contains.**/
@@ -257,6 +260,10 @@ class ParamSet
      *@param Arg the argument string as found in the init params
      **/
     bool            set_param            (string Name, string Arg);
+    /**Look for a param "name" in its parameters list.
+     *@return NULL if no Param with _name = name exists
+     **/
+    Param*          find_param            (string name);
     /**Look for a param "name" in its parameters list.
      *@return NULL if no Param with _name = name exists
      **/
@@ -358,7 +365,7 @@ template <class SC> class ParamUpdater : public virtual ParamUpdaterBase {
   
 public:
   
-  ParamUpdater(bool (SC::*updateFuncPtr) (void) )
+  ParamUpdater(bool (SC::*updateFuncPtr) (void) ): _myComponent(0)
   {
     _myUpdaterFunction = updateFuncPtr;
   }

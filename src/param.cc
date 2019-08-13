@@ -31,6 +31,7 @@
 //#include <iostream>
 #include <vector>
 #include <sstream>
+#include <unistd.h>
 #include "paramsparser.h"
 #include "param.h"
 #include "output.h"
@@ -208,6 +209,7 @@ bool Param::parseArgument (string& arg)
 
   
   for(unsigned int i = 0; i < args.size(); ++i) {
+    
 //    cout << args[i] << endl;
     if(args[i][0] == '@') {
       if(args[i][1] == 'g') {if(!parseTemporalArgument(args[i])) return false;}
@@ -603,6 +605,18 @@ bool ParamSet::set_param (string Name, string Arg)
     return true;
 }
 // ----------------------------------------------------------------------------------------
+// find_param
+// ----------------------------------------------------------------------------------------
+Param* ParamSet::find_param (string Name)
+{
+  map<string, Param*>::iterator param = _params.find(Name);
+
+  if(param != _params.end())
+    return param->second;
+  else
+    return NULL;
+}
+// ----------------------------------------------------------------------------------------
 // get_param
 // ----------------------------------------------------------------------------------------
 Param* ParamSet::get_param (string Name)
@@ -642,19 +656,50 @@ bool ParamSet::check_consistency ()
   map<string, Param*>::iterator param = _params.begin();
   bool isOK = true;
   bool touched = false;
+  bool ignore = false;
   
+  vector<string> mandatory;
+
   while(param != _params.end()) {
-    //check if all required field have been set properly
-    if(param->second->isRequired())
+
+    //check if all mandatory parameters have been set properly
+    if(param->second->isRequired()) {
+
       isOK &= param->second->isSet();
-    //else we don't care..
+
+      if( !param->second->isSet() ) {
+        //ignore LCE name when not added in life cycle (not wanted) to avoid error messages from inherited classes (composite LCE)
+        //e.g. if breed_disperse is set, all LCE derived from breed_base will be touched but not set and will complain
+        if (_name == param->second->getName()) {
+
+          ignore = true;
+
+        } else
+          mandatory.push_back(param->second->getName());
+      }
+    }
+
     //check if at least one param has been set
     touched |= param->second->isSet();
     param++;
   }
   _isSet = isOK;
+
+  // issue warning in case of partial OK, or partial set
+  if( touched && !isOK && !ignore) {
+    warning("Mandatory parameters of component \"%s\" were not properly set.", _name.c_str());
+    warning("This component will not be added to the simulation!");
+    warning("The missing parameters are:\n");
+
+    for(unsigned int i = 0; i < mandatory.size(); ++i)
+      message(">>>> \"%s\"\n", mandatory[i].c_str());
+
+    message("\nIf you want to abort now, press Ctrl-C\n\n");
+
+    sleep(8);
+  }
   //return isOk or check if _isRequired in case no params are set (untouched params)
-  return ( isOK | (!_isRequired));// & !touched) );
+  return ( isOK | (!_isRequired));
 }
 // ----------------------------------------------------------------------------------------
 // operator=
