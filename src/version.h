@@ -26,6 +26,6 @@
 */ 
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
-#define REVISION 51
-#define RELEASE ""
-#define VERSION_DATE "[28 Sept 2018]"
+#define REVISION 52
+#define RELEASE " subsamp"
+#define VERSION_DATE "[13 Aug 2019]"
