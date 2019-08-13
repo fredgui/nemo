@@ -621,18 +621,25 @@ void SimRunner::setForFirstGeneration()
 // ----------------------------------------------------------------------------------------
 void SimRunner::Cycle(char* startTime)
 {
-  
+
+  time_t t;
   // ------------------------------ CYCLE --------------------------------
-  
+
   for(_currentGeneration = 1; !(_currentGeneration > _generations); _currentGeneration++) {
-	
+
     // -------------------------- PRINT STUFF ------------------------------
 #if !defined(LOW_VERBOSE) && !defined(USE_MPI)
+
     if( !(_currentGeneration % 100) || _currentGeneration < 100){
+      //update timer:
+      t = time(0);
+      strftime(startTime, 10, "%H:%M:%S", localtime(&t));
+
       message("\r    replicate %i/%i [%s] %i/%i", _currentReplicate, _replicates
-			  ,startTime, _currentGeneration, _generations);
-	  fflush(stdout);
-	}
+          ,startTime, _currentGeneration, _generations);
+
+      fflush(stdout);
+    }
 #endif
     
 #ifdef _DEBUG_
