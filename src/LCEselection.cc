@@ -48,7 +48,8 @@ _selection_matrix(0), _gsl_selection_matrix(0), _diffs(0), _res1(0), _local_opti
 _selectTraitDimension(1), _base_fitness(1), _mean_fitness(0), _max_fitness(0), _scaling_factor(1), 
 _is_local(0), _is_absolute(1), _eVariance(0), _getRawFitness(0), _getFitness(0), _stater(0),_writer(0)
 { 
-  add_parameter("selection_trait",STR,false,false,0,0); //no updaters here, to keep it safe...
+  // mandatory parameter (no default):
+  add_parameter("selection_trait", STR, true, false, 0, 0); //no updaters here, to keep it safe...
   
   ParamUpdater< LCE_Selection_base > * updater = 
     new ParamUpdater<LCE_Selection_base>(&LCE_Selection_base::set_fit_model);
@@ -57,7 +58,7 @@ _is_local(0), _is_absolute(1), _eVariance(0), _getRawFitness(0), _getFitness(0),
   
   updater = new ParamUpdater<LCE_Selection_base>(&LCE_Selection_base::set_sel_model);
   
-  add_parameter("selection_model",STR,false,false,0,0, updater);
+  add_parameter("selection_model",STR,true,false,0,0, updater); //mandatory, depends on trait
   add_parameter("selection_matrix",MAT,false,false,0,0, updater);
   add_parameter("selection_variance",DBL,false,false,0,0, updater);
   add_parameter("selection_correlation",DBL,false,false,0,0, updater);
