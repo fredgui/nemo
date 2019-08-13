@@ -234,26 +234,28 @@ public:
 class TTNeutralGenesFH: public TraitFileHandler<TProtoNeutralGenes> {
   
   string _output_option;
-
   void (TTNeutralGenesFH::* write_fct) ();
   
 public:
 	
   TTNeutralGenesFH ( TProtoNeutralGenes* TP )
-    : TraitFileHandler<TProtoNeutralGenes> (TP, ".txt")
+    : TraitFileHandler<TProtoNeutralGenes> (TP, ".txt"), write_fct(0)
   { }
   
   virtual ~TTNeutralGenesFH ( ) { }
 
-  virtual void FHwrite  (); // { (this->*write_fct)(); }
+  virtual void FHwrite  ();
   
   virtual void FHread (string& filename);
 
   void write_TAB();
+  void write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH);
   void write_PLINK ();
   void write_PLINK_BED (ofstream &BED);
   void write_GENEPOP();
+  void write_patch_GENEPOP(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits);
   void write_FSTAT();
+  void write_patch_FSTAT(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits);
   void write_Fst_i();
 //  void write_freq();
   void write_varcompWC();

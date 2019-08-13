@@ -48,7 +48,7 @@
 
 using namespace std;
 
-extern MPIenv *_myenv;
+//extern MPIenv *_myenv;
 
 // ----------------------------------------------------------------------------------------
 // constructor

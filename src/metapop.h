@@ -78,6 +78,7 @@ class MPFileHandler;
 */
 class Metapop : public StorableComponent, public SimComponent, public IndFactory
 {
+
     friend Metapop *BinaryDataLoader::extractPop(std::string&, unsigned int, SimBuilder*, Metapop*);
 
 private:
@@ -452,7 +453,8 @@ class Patch
   short nbKolonisers;
 
 //at construction, the capacities should be at least 1 to allow a patch to be filled (see add)
-  Patch() : _ID(0), _K(1), _KFem(1), _KMal(1), _isExtinct(0), _age(0), _nb_age_class(3) 
+  Patch() : _ID(0), _K(1), _KFem(1), _KMal(1), _isExtinct(0), _age(0), _nb_age_class(3),
+      nbEmigrant(0), nbImigrant(0), nbPhilopat(0), nbKolonisers(0)
   { for(unsigned int i = 0; i < _nb_age_class; i++) {
     _sizes[MAL][i] = 0;
     _sizes[FEM][i] = 0;

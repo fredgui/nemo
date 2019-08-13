@@ -484,6 +484,8 @@ public:
 //    return (bincoeff*pow(p,(int)k)*pow(1-p,(int)(n - k)));
 //  }
   
+#endif
+
   static inline double Binomial(double p, unsigned int n)
   {
     /*implements Knuth method*/
@@ -529,91 +531,89 @@ public:
     
     return x1 / (x1 + x2);
   }
-#endif
-  
 
   static inline void Sample (int from, int to, unsigned int num, int* result, bool replace)
   {
-	  assert(from < to);
+    assert(from < to);
 
-	  unsigned int seq_length = to - from; //don't include last (to)
+    unsigned int seq_length = to - from; //don't include last (to)
 
-	  assert(num <= seq_length);
+    assert(num <= seq_length);
 
-	  int *seq = new int [seq_length];
+    int *seq = new int [seq_length];
 
-	  seq[0] = from;
+    seq[0] = from;
 
-	  for(unsigned int i = 1; seq[i-1] < to && i < seq_length; ++i) seq[i] = seq[i-1] + 1;
+    for(unsigned int i = 1; seq[i-1] < to && i < seq_length; ++i) seq[i] = seq[i-1] + 1;
 
-	  if(!replace) { //without replacement
+    if(!replace) { //without replacement
 
-		unsigned int size = seq_length, pos, last = seq_length - 1;
+      unsigned int size = seq_length, pos, last = seq_length - 1;
 
-		for (unsigned int i = 0; i < num; i++) {
-		  pos = RAND::Uniform(size);
-		  result[i] = seq[pos];
-		  seq[pos] = seq[last];
-//		  seq[last] = result[i]; useless operation
-		  size--; last--;
-		}
+      for (unsigned int i = 0; i < num; i++) {
+        pos = RAND::Uniform(size);
+        result[i] = seq[pos];
+        seq[pos] = seq[last];
+        //		  seq[last] = result[i]; useless operation
+        size--; last--;
+      }
 
-	  } else { //with replacement
-		for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
-	  }
+    } else { //with replacement
+      for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
+    }
 
-	  delete [] seq;
+    delete [] seq;
   }
 
   static inline void SampleSeq(int from, int to, int by, unsigned int num, int* result, bool replace = false)
   {
     assert(from < to && by < to && by > 0);
-    
+
     unsigned int seq_length = (int)((to - from) / by); //don't include last (to)
-    
+
     assert(num <= seq_length);
-    
+
     int *seq = new int [seq_length];
-    
+
     seq[0] = from;
-    
+
     for(unsigned int i = 1; seq[i-1] + by < to && i < seq_length; ++i) seq[i] = seq[i-1] + by;
-     
+
     if(!replace) { //without replacement
-      
+
       unsigned int size = seq_length, pos, last = seq_length - 1;
-      
+
       for (unsigned int i = 0; i < num; i++) {
         pos = RAND::Uniform(size);
         result[i] = seq[pos];
         seq[pos] = seq[last];
-//        seq[last] = result[i]; useless operation
+        //        seq[last] = result[i]; useless operation
         size--; last--;
       }
-      
+
     } else { //with replacement
       for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
     }
-    
+
     delete [] seq;
   }
-  
+
   static inline void SampleSeqWithReciprocal(int from, int to, int by, unsigned int num1, int* result1, unsigned int num2, int* result2)
   {
     assert(from < to && by < to && by > 0);
-    
+
     unsigned int seq_length = (int)((to - from) / by); //don't include last (to)
-    
+
     assert(num1 + num2 == seq_length);
-    
+
     int *seq = new int [seq_length];
-    
+
     seq[0] = from;
-    
+
     for(unsigned int i = 1; seq[i-1] + by < to && i < seq_length; ++i) seq[i] = seq[i-1] + by;
 
     unsigned int size = seq_length, pos, last = seq_length - 1;
-    
+
     for (unsigned int i = 0; i < num1; i++) {
       pos = RAND::Uniform(size);
       result1[i] = seq[pos];
@@ -621,13 +621,13 @@ public:
       seq[last] = result1[i];
       size--; last--;
     }
-    
+
     for (unsigned int i = 0; i < num2 && i < size; i++)
       result2[i] = seq[i];
-    
+
     delete [] seq;
   }
-  
-  };
+
+};
 
 #endif

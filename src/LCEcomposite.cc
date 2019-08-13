@@ -37,7 +37,7 @@
 // LCE_Breed_Disperse::LCE_Breed_Disperse
 // ----------------------------------------------------------------------------------------
 LCE_Breed_Disperse::LCE_Breed_Disperse() : LifeCycleEvent("breed_disperse",""),_breed_disperse(0),
-_num_colonizers(0),_growthRates(0),_make_offspring(0),_get_numFemOffspring(0),
+_num_colonizers(0), _growthRates(0), _dispersing_sex(FEM), _make_offspring(0), _get_numFemOffspring(0),
 _get_numMalOffspring(0),_get_patchFecundity(0)
 {
   ParamUpdater<LCE_Breed_Disperse>* updater = new ParamUpdater<LCE_Breed_Disperse>(&LCE_Breed_Disperse::setParameters);
@@ -78,7 +78,7 @@ bool LCE_Breed_Disperse::setParameters ()
       error("the \"breed_disperse_dispersing_sex\" parameter only takes \"female\" or \"male\" as argument\n");
     }
     
-  } else {
+  } else { //default
     _dispersing_sex = FEM;
   }
   
@@ -341,7 +341,8 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
     src_patch = _popPtr->getPatchPtr(SourcePatch);
     
     
-  } while (src_patch->size( SEX, ADLTx ) == 0); //redraw if source patch is empty
+  } while (src_patch->size( SEX, ADLTx ) == 0);
+  //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
     
   //set migrant counters for the stats
   if(LocalPatch != SourcePatch) {
@@ -355,7 +356,7 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
   } else
     src_patch->nbPhilopat++;
   
-  //return a pointer to an individual randomly choosen from the source patch:
+  //return a pointer to an individual randomly chosen from the source patch:
   return src_patch->get(SEX, ADLTx, RAND::Uniform( src_patch->size( SEX, ADLTx ) ) );
 }
 // ------------------------------------------------------------------------------
@@ -366,7 +367,7 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
 // LCE_Breed_Selection_Disperse::LCE_Breed_Selection_Disperse
 // ----------------------------------------------------------------------------------------
 LCE_Breed_Selection_Disperse::LCE_Breed_Selection_Disperse()
-:  LifeCycleEvent("breed_selection_disperse","")
+:  LifeCycleEvent("breed_selection_disperse",""), _breed_selection_disperse(0)
 {
   add_parameter("breed_selection_disperse_fitness_threshold", DBL, false, true, 0, 1, 
                 new ParamUpdater<LCE_Breed_Selection_Disperse> (&LCE_Breed_Selection_Disperse::setParameters) );

@@ -43,7 +43,8 @@
 // ----------------------------------------------------------------------------------------
 LCE_Breed_base::LCE_Breed_base ()
 : LifeCycleEvent("", ""),
-_mating_system(0), _mating_proportion(1), _mean_fecundity(0), 
+_mating_system(0), _mating_proportion(1), _mean_fecundity(0), _sd_fecundity(0),
+_do_inherit(0), _mating_males(0), _alpha_male(0),
 //_growthRates(0),
 MatingFuncPtr(0),
 DoBreedFuncPtr(0), FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
@@ -408,7 +409,7 @@ Individual* LCE_Breed_base::breed_cloning(Individual* mother, Individual* father
 //                             LCE_Breed
 
 // ----------------------------------------------------------------------------------------
-// LCE_Breed::init
+// LCE_Breed::setParameters
 // ----------------------------------------------------------------------------------------
 bool LCE_Breed::setParameters ( )
 { 
