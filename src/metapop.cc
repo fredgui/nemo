@@ -150,12 +150,14 @@ bool Metapop::setSourceParameters()
     _source_required_age = _paramSet->getArg("source_fill_age_class");
     
     if(_source_required_age.length() == 0) _requiredAge = NONE;
-    else if(_source_required_age.compare("OFFSPRG") == 0 || _source_required_age.compare("offspring") == 0 ||
-            _source_required_age.compare("0") == 0){
+    else if(_source_required_age == "OFFSPRG" || _source_required_age == "offspring" ||
+            _source_required_age == "0"){
       _requiredAge = OFFSPRG;
-    } else if(_source_required_age.compare("ADULTS") == 0 || _source_required_age.compare("adults") == 0 ||
-              _source_required_age.compare("1") == 0) {
+    } else if(_source_required_age=="ADULTS" || _source_required_age=="adults" ||
+              _source_required_age=="1") {
       _requiredAge = ADULTS;
+    } else if(_source_required_age=="ALL" || _source_required_age=="all") {
+          _requiredAge = ALL;
     } else
       _requiredAge = NONE; //for now...
     
@@ -1198,6 +1200,9 @@ void Metapop::getAllIndividuals(age_idx AGE, deque<Individual*>& fem_pool, deque
   
 }
 
+// ----------------------------------------------------------------------------------------
+// show_up
+// ----------------------------------------------------------------------------------------
 void Metapop::show_up()
 {
   message("Metapop:\n");

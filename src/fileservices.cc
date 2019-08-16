@@ -139,12 +139,13 @@ check:
     if(_mode == 0) { //"run" & "silent_run"
 
 #if defined(_R_OUTPUT_) || defined(LOW_VERBOSE) || defined(USE_MPI)
-    yn = 's';
-    message("\nPlease choose another base filename or move the existing file(s)\n");
-#endif
+      yn = 's';
+      message("\nPlease choose an other base filename or move the existing file(s)\n");
+#else
 
       message("\nDo you want to overwrite all the files that use it ? (y/n/s(kip)): ");
       cin>>yn;
+#endif
 
     } else if( _mode == 1 ) { //"overwrite"
 
@@ -162,6 +163,7 @@ check:
     } else {
       fatal("Run mode not properly set, check simulation parameter \"run_mode\".\n");
     }
+
 
     switch(yn) {
       case 'y':

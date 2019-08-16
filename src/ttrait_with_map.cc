@@ -921,8 +921,10 @@ void GeneticMap::setLookupTable(unsigned int idx)
   cout << "\nGeneticMap::setLookupTable ("<<idx<<")\n";
   
   cout << "lookup table: [";
-  for(unsigned int i = 0; i < _totalLength+1; ++i)
+  for(unsigned int i = 0; i < _totalLength+1; ++i) {
     if( i < 100 || !(i % 100) ) cout << _lociLookupTable[idx][i] << " ";
+    if( i == 100) cout << "|>100) ";
+  }
   cout << "] (truncated if > 100 positions)\n";
   
   pre_offset = 0; post_offset = 0;
@@ -931,10 +933,11 @@ void GeneticMap::setLookupTable(unsigned int idx)
     cout<<"+++Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n";
     cout << "Loc positions: [ ";
     
-    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i)
+    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i){
       if( i < 100 || !(i % 100) ) 
         cout << _locPositionsPerTrait[idx][i+stride] << " " ;
-    
+      if( i == 100) cout << "|>100) ";
+    }
     cout << "]\n";
    
     pre_offset = -_chrsmFirstLocusPosition[c];
@@ -947,9 +950,10 @@ void GeneticMap::setLookupTable(unsigned int idx)
     }
     cout << "] (first 100 positions only)\n{position:locus} {";
     
-    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]-1; ++i)
-      if( i < 100 || !(i % 100) ) cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";    
-    
+    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]-1; ++i) {
+      if( i < 100 || !(i % 100) ) cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";
+      if( i == 100) cout << "|>100) ";
+    }
     cout<<_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset
         <<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset]<<"}\n";
     

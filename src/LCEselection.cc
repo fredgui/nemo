@@ -311,8 +311,7 @@ bool LCE_Selection_base::set_sel_model()
     if(sel_model == "fix") {
       
       if(!get_parameter("selection_lethal_equivalents")->isSet()) {
-        error("\"selection_lethal_equivalents\" parameter is missing with \"fix\" selection!\n");
-        return false;
+        return error("\"selection_lethal_equivalents\" parameter is missing with \"fix\" selection!\n");
       } else
         _letheq = get_parameter_value("selection_lethal_equivalents");
       
@@ -492,7 +491,7 @@ bool LCE_Selection_base::setSelectionMatrix()
     
     //selection on more than one trait
     
-    //inversing the selection matrices:    
+    //inverting the selection matrices:
     if(_gsl_selection_matrix.size() != 0)
       for(unsigned int i = 0; i < _gsl_selection_matrix.size(); ++i)
         if(_gsl_selection_matrix[i] != NULL) gsl_matrix_free( _gsl_selection_matrix[i] );
@@ -527,6 +526,9 @@ bool LCE_Selection_base::setSelectionMatrix()
   return true;
 }
 
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::set_local_optima
+// ----------------------------------------------------------------------------------------
 bool LCE_Selection_base::set_local_optima ()
 {//set the traits' local optima, _selectTraitDimension must be set before that (= nbr of traits to select on)    
   string model = _paramSet->getArg("selection_model");
@@ -618,21 +620,23 @@ bool LCE_Selection_base::set_param_rate_of_change ()
     _setNewLocalOptima = &LCE_Selection_base::set_std_rate_of_change;
   }
 
-  if(tmpMat.nrows() != 1)
-    return error("The matrix of rate of change in local optima must be an array (nrows=1)\n");
+  if(tmpMat.nrows() > _popPtr->getPatchNbr())
+    return error("The matrix of rate of change in local optima has more rows than the number of patches\n");
   
   if((int)tmpMat.ncols() > _selectTraitDimension)
-    return error("The matrix of rate of change in local optima must have at most as many columns as dimensions of the trait(s) under selection\n");
+    return error("The matrix of rate of change in local optima has more columns than the number of quantitative traits\n");
   
   _do_change_local_opt = true;
 
-  _rate_of_change_local_optima.reset(1, _selectTraitDimension);
+  _rate_of_change_local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
   
-  unsigned int nVal = tmpMat.ncols();
+  unsigned int nCol = tmpMat.ncols(), nRow = tmpMat.nrows();
 
   //copy values, with pattern propagation
+  for (int p = 0; p < _popPtr->getPatchNbr(); ++p) {
   for (int i = 0; i < _selectTraitDimension; ++i) {
-    _rate_of_change_local_optima.set(0, i, tmpMat.get(0, i % nVal));
+      _rate_of_change_local_optima.set(p, i, tmpMat.get(p % nRow, i % nCol));
+    }
   }
   
   return true;
@@ -727,7 +731,7 @@ double LCE_Selection_base::getFitnessMultivariateGaussian_VE ( Individual* ind, 
   return exp( -0.5 * res2 );
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Selection_base::getMeanFitness
+// LCE_Selection_base::getFitnessAbsolute
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessAbsolute (Individual* ind, unsigned int patch)
 {
@@ -925,17 +929,22 @@ void LCE_Selection_base::set_std_rate_of_change()
       
       double val = get_parameter_value("selection_std_rate_environmental_change");
       
-      tmpMat.reset(1, _selectTraitDimension);
+      tmpMat.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
       get_parameter("selection_std_rate_environmental_change")->getMatrix(&tmpMat);
     }
     
-    unsigned int nVal = tmpMat.ncols();
+    unsigned int nCol = tmpMat.ncols(), nRow = tmpMat.nrows();
 
+    _rate_of_change_local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
+
+    //copy values, with pattern propagation
+    for (int p = 0; p < _popPtr->getPatchNbr(); ++p) {
     for (int i = 0; i < _selectTraitDimension; ++i) {
-      _rate_of_change_local_optima.set(0, i, tmpMat.get(0, i % nVal));
+        _rate_of_change_local_optima.set(p, i, tmpMat.get(p % nRow, i % nCol));
+      }
     }
     
     double* SD = new double [_selectTraitDimension];
@@ -971,10 +980,12 @@ void LCE_Selection_base::set_std_rate_of_change()
     } //end if
     
     //multiply the per-trait rates of change by SD:
+    for (int p = 0; p < _popPtr->getPatchNbr(); ++p) {
     for (int i = 0; i < _selectTraitDimension; ++i){
-      _rate_of_change_local_optima.multi(0, i, SD[i]);
+        _rate_of_change_local_optima.multi(p, i, SD[i]);
     }
     
+    }
     //log the rates in the simulation log file:
     SIMenv::MainSim->_FileServices.log("#selection_rate_environmental_change " +
                                        _rate_of_change_local_optima.to_string());
@@ -1047,7 +1058,7 @@ void LCE_Selection_base::changeLocalOptima ()
 {
   for (int i = 0; i < _selectTraitDimension; ++i)
     for (unsigned int j = 0; j < _local_optima->nrows(); ++j) {
-      _local_optima->plus(j, i, _rate_of_change_local_optima.get(0, i));
+      _local_optima->plus(j, i, _rate_of_change_local_optima.get(j, i));
     }
 }
 // ----------------------------------------------------------------------------------------

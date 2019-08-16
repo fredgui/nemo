@@ -31,6 +31,7 @@
 #define TTQUANTI_H
 
 #include <cmath>
+#include <vector>
 #include "ttrait_with_map.h"
 #include "filehandler.h"
 #include "stathandler.h"
@@ -58,7 +59,7 @@ public:
   
   TTQuanti () : _sequence(0),_phenotypes(0),_nb_locus(0),_nb_traits(0),_seq_length(0),
                 _genomic_mutation_rate(0),_init_value(0),_myProto(0),_getMutationValues(0),
-                _mutationFuncPtr(0),_doInitMutation(1),_inherit(0),_eVariance(0)
+                _mutationFuncPtr(0),_doInitMutation(1),_inherit(0)
   { }
   
   TTQuanti (const TTQuanti& T) : _sequence(0),_nb_locus(T._nb_locus),_nb_traits(T._nb_traits),
@@ -119,7 +120,7 @@ public:
   void set_mutation_fptr          (double* (TProtoQuanti::* val) (unsigned int) , bool _isHC) 
   {_getMutationValues = val; _mutationFuncPtr = (_isHC ? &TTQuanti::mutate_HC : &TTQuanti::mutate_noHC); }
   void set_inherit_fptr           (void (TProtoQuanti::* val) (sex_t, double*, double**)) {_inherit = val;}
-  void set_eVariance              (double var)          {_eVariance = var;}
+  void set_eVariance              (vector<double> evar)          {_eVariance = evar;}
 
   void set_allele                 (int locus, int allele, double value) {_sequence[allele][locus] = value;}
   
@@ -131,7 +132,7 @@ private:
   unsigned int _nb_locus, _nb_traits, _seq_length;
   double _genomic_mutation_rate, *_init_value;
   unsigned int _doInitMutation;
-  double _eVariance;
+  vector<double> _eVariance;
 
   TProtoQuanti* _myProto;
   double* (TProtoQuanti::* _getMutationValues) (unsigned int);
@@ -155,7 +156,7 @@ public:
   unsigned int get_nb_traits() {return _nb_traits;}
   unsigned int get_nb_locus() {return _nb_locus;}
   unsigned int get_seq_length () {return _seq_length;}
-  double       get_env_var () {return _eVariance;}
+  vector<double>       get_env_var () {return _eVariance;}
   double       get_trait_var (unsigned int trait) {return _mutation_matrix->get(trait, trait);}
   double       get_mutation_correlation() {return _mutation_correlation;}
   unsigned int get_allele_model () {return _allele_model;}
@@ -217,7 +218,7 @@ private:
   bool* _all_chooser;
   size_t _locusByteSize, _sizeofLocusType;
   
-  double _eVariance;
+  vector<double> _eVariance;
 
   double* (TProtoQuanti::* _mutation_func_ptr) (unsigned int);  
   
