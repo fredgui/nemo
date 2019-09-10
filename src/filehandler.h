@@ -274,7 +274,7 @@ public:
   FHLogWriter() : FileHandler(".log"){};
   virtual ~FHLogWriter(){}
   
-  virtual void FHwrite (){}//@TODO implement log writer procedures
+  virtual void FHwrite (){}
   virtual void FHread  (string& filename) {}
   
   

@@ -122,6 +122,8 @@ class Param
     void            setIsSet            (bool value)            {_isSet = value;}
     /**Sets the _isBounded flag**/
     void            setIsBounded        (bool value)            {_isBounded = value;}
+    /**Sets the isRequired flag**/
+    void            setIsRequired        (bool value)            {_isRequired = value;}
     /**Sets the bounds**/
     void            setBounds   (double low_bnd,double up_bnd)  {_bounds[0]=low_bnd; _bounds[1]=up_bnd;}
     /**Sets the pointer to owner**/

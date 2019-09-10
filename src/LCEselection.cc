@@ -36,7 +36,7 @@
 #include "simenv.h"
 #include "filehandler.h"
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             LCE_Selection_base/
 
@@ -208,35 +208,35 @@ bool LCE_Selection_base::set_fit_model()
     
     string fit_model = _paramSet->getArg("selection_fitness_model");
     
-    if(fit_model.compare("absolute") == 0) {
+    if( fit_model == "absolute") {
       
       _is_local = false;
       _is_absolute = true;
       _getFitness = &LCE_Selection_base::getFitnessAbsolute;
       _setScalingFactor = &LCE_Selection_base::setScalingFactorAbsolute;
       
-    } else if(fit_model.compare("relative_local") == 0) { 
+    } else if( fit_model == "relative_local" ) {
       
       _is_local = true;      
       _is_absolute = false;
       _getFitness = &LCE_Selection_base::getFitnessRelative;
       _setScalingFactor = &LCE_Selection_base::setScalingFactorLocal;
       
-    } else if(fit_model.compare("relative_global") == 0) {
+    } else if(fit_model == "relative_global") {
             
       _is_local = false;
       _is_absolute = false;
       _getFitness = &LCE_Selection_base::getFitnessRelative;
       _setScalingFactor = &LCE_Selection_base::setScalingFactorGlobal;
       
-    } else if(fit_model.compare("relative_max_local") == 0) { 
+    } else if(fit_model == "relative_max_local") {
       
       _is_local = true;      
       _is_absolute = false;
       _getFitness = &LCE_Selection_base::getFitnessRelative;
       _setScalingFactor = &LCE_Selection_base::setScalingFactorMaxLocal;
       
-    } else if(fit_model.compare("relative_max_global") == 0) {
+    } else if(fit_model == "relative_max_global") {
       
       _is_local = false;
       _is_absolute = false;
@@ -244,8 +244,7 @@ bool LCE_Selection_base::set_fit_model()
       _setScalingFactor = &LCE_Selection_base::setScalingFactorMaxGlobal;
             
     } else {
-      error("Unknown fitness model \"%s\"", fit_model.c_str());
-      return false;
+      return error("Unknown fitness model \"%s\"", fit_model.c_str());
     }  
   } //default case:
   else {
@@ -267,18 +266,23 @@ bool LCE_Selection_base::set_sel_model()
   
   _base_fitness = get_parameter_value("selection_base_fitness");
 
-
+  // -------------------------------------------------------------------------------------
   // ENVIRONMENTAL VARIANCE
+
   if(get_parameter("selection_environmental_variance")->isSet())
     //the variable actually holds the standard dev...
     _eVariance =  sqrt(get_parameter_value("selection_environmental_variance"));
   else
     _eVariance = 0;
   
-
+  // -------------------------------------------------------------------------------------
   // SELECTION MODELS
+
+  // empty containers:
   _SelectionModels.clear();
+  _getRawFitness.clear();
   
+  // default case: direct fitness model
   if(!_paramSet->isSet("selection_model")) {
     
     _getRawFitness.push_back(&LCE_Selection_base::getFitnessDirect);
@@ -290,17 +294,14 @@ bool LCE_Selection_base::set_sel_model()
     _SelectionModels = get_parameter("selection_model")->getMultiArgs();
   } //end_if isSet()
 
-  if (_SelectionModels.size() != _TraitIndices.size()) {
-    error("\"selection_trait\" and \"selection_model\" must have the same number of arguments.");
-    return false;
-  }
+  // check consistency with selection_trait info
+  if (_SelectionModels.size() != _TraitIndices.size())
+    return error("\"selection_trait\" and \"selection_model\" must have the same number of arguments.");
 
-  
+  // -------------------------------------------------------------------------------------
   // SET FUNCTION POINTERS TO FITNESS FUNCTIONS
 
   string sel_model;
-  
-  _getRawFitness.clear();
   
   for(unsigned int t = 0; t < _SelectionModels.size(); t++) {
 
@@ -311,12 +312,16 @@ bool LCE_Selection_base::set_sel_model()
     if(sel_model == "fix") {
       
       if(!get_parameter("selection_lethal_equivalents")->isSet()) {
+
         return error("\"selection_lethal_equivalents\" parameter is missing with \"fix\" selection!\n");
+
       } else
         _letheq = get_parameter_value("selection_lethal_equivalents");
       
       if(!get_parameter("selection_base_fitness")->isSet()) {
+
         warning("\"selection_base_fitness\" parameter is missing under fix selection model, setting it to 1.\n");
+
         _base_fitness = 1.0;
       }
       
@@ -334,13 +339,13 @@ bool LCE_Selection_base::set_sel_model()
           return error("\"selection_pedigree_F\" must be an array of size 5.\n");
         }
 
-        for(unsigned int i = 0; i < 5; i++)
-          _Fpedigree[i] = tmp_mat.get(0,i);
+        for(unsigned int i = 0; i < 5; i++) _Fpedigree[i] = tmp_mat.get(0,i);
       }
       
       for(unsigned int i = 0; i < 5; i++)
         _FitnessFixModel[i] = _base_fitness * exp( -_letheq * _Fpedigree[i] );
             
+      //everything has been set correctly, add function pointer to container
       _getRawFitness.push_back(&LCE_Selection_base::getFitnessFixedEffect);
 
     // DIRECT -----------------------------------------------------------------------
@@ -355,7 +360,7 @@ bool LCE_Selection_base::set_sel_model()
       
         if(!setSelectionMatrix()) return false; //this to set the selection variance params
 
-        //now add the fitness function:
+        //now add the pointer to fitness function:
          _getRawFitness.push_back(&LCE_Selection_base::getFitnessUnivariateQuadratic);
       
       } else return error("\"quadratic\" fitness model implemented for a single trait only.\n");

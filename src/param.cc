@@ -211,22 +211,38 @@ bool Param::parseArgument (string& arg)
   for(unsigned int i = 0; i < args.size(); ++i) {
     
 //    cout << args[i] << endl;
+  // check for specifiers:
     if(args[i][0] == '@') {
-      if(args[i][1] == 'g') {if(!parseTemporalArgument(args[i])) return false;}
-      else if(args[i][1] == 'a') {if(!parseAgeSpecArgument(args[i])) return false;}
-      else {
-        error("parameter \"%s\" has unrecognized specifier in its argument string \"%s\".\n", _name.c_str(), args[i].c_str());
-        return false;
+      // temporal argument
+      if(args[i][1] == 'g')
+      {
+        if(!parseTemporalArgument(args[i])) return false;
       }
+      // age-specific argument
+      else if(args[i][1] == 'a')
+      {
+        if(!parseAgeSpecArgument(args[i])) return false;
+      }
+
+      // error
+      else
+      {
+        return("parameter \"%s\" has unrecognized specifier in its argument string \"%s\".\n", _name.c_str(), args[i].c_str());
+      }
+
+  // multiple arguments?
     } else { // (arg1, arg2, arg3, ...)
       //values might still be in external files
       _multiArgs.push_back( checkArgumentForExpansion(args[i]) );
     }
   }
   
-  if(_multiArgs.size() != 0) _hasMultipleArgs = true;
-  else _hasMultipleArgs = false;
+  if(_multiArgs.size() != 0)
+    _hasMultipleArgs = true;
+  else
+    _hasMultipleArgs = false;
   
+  // deal with temporal arguments:
   if(_temporalArgs.size() != 0) {
     
     //cout << "temporal arg values:\n";
@@ -243,8 +259,7 @@ bool Param::parseArgument (string& arg)
         arg = _temporalArgs.find(0)->second;
       }
       else {
-        error("first generation argument value for temporal parameter \"%s\" is missing; no \"@g0\".\n", _name.c_str());
-        return false;
+        return error("first generation argument value for temporal parameter \"%s\" is missing; no \"@g0\".\n", _name.c_str());
       }
       
     } else {

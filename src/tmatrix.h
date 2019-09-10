@@ -187,6 +187,15 @@ public:
     else
       error("TMatrix::set overflow!\n"); 
   }
+  /**Adds a value to all elements in a matrix.*/
+  void matrix_increment (double value)
+  {
+     for(unsigned int i = 0; i < _rows; ++i){
+       for(unsigned int j = 0; j < _cols; ++j){
+    	 plus(i,j,value);
+       }
+     }
+  }
   /**Substracts a value from an element of the matrix.*/
   void minus (unsigned int i, unsigned int j, double value)
   {

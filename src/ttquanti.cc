@@ -2124,7 +2124,6 @@ void TTQuantiSH::setStats (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiFH::FHwrite()
 {
-
   if (!_pop->isAlive()) return;
 
   // sets the pop ptr to a sub sampled pop, if sub sampling happened

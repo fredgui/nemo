@@ -531,6 +531,15 @@ public:
     
     return x1 / (x1 + x2);
   }
+  
+  static inline unsigned int Binomial2 (double p, unsigned int n){
+    
+#if defined(HAS_GSL) && !defined(HAS_SPRNG)
+    return gsl_ran_binomial (r,  p,  n);
+#else
+    return Binomial(p, n);
+#endif
+  }
 
   static inline void Sample (int from, int to, unsigned int num, int* result, bool replace)
   {

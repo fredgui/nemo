@@ -215,8 +215,8 @@ bool ParamManager::set_parameters (map< string,string >& simparams, bool silent)
 
       error(" Unset parameters!\n>>>> The following parameters could not be set (wrong value):\n");
 
-      for(unsigned i = 0; i < notfound.size(); ++i)
-        message(">>>> \"%s\" \n",notfound[i].c_str());
+      for(unsigned i = 0; i < unset.size(); ++i)
+        message(">>>> \"%s\" \n",unset[i].c_str());
 
       fatal("Please check the input parameter file and correct the error.\n");
     }

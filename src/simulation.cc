@@ -68,8 +68,7 @@ extern MPIenv *_myenv;
 bool SimRunner::init()
 {
   if( !(_paramSet.isSet("filename")) ) {
-	error("parameter \"filename\" is not properly set!\n");
-	return false;
+    return error("parameter \"filename\" is not properly set!\n");
   }
   
   _FileServices.setBasename(_paramSet.getArg("filename"));
@@ -131,6 +130,7 @@ bool SimRunner::init()
       return false;
 
     }
+    // else, set default run mode values:
   } else {
     _modeArg = "run";
     _doRun = true;
@@ -145,11 +145,14 @@ bool SimRunner::init()
   
   if( _paramSet.isSet("logfile") ) {
     _logfile = _paramSet.getArg("logfile");
-  } else 
+  } else {
     _logfile = "nemo.log";
+  }
   
+  // create the simulation logging file
   printLogHeader();
   
+  // set POSTEXEC options:
   if( _paramSet.isSet("postexec_script") ) {
     _postexec_script = _paramSet.getArg("postexec_script");
     _do_postexec = true;
@@ -347,7 +350,7 @@ bool SimRunner::run ( int ARGC, char **ARGV )
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2018 Frederic Guillaume");
+    message("\n  Copyright (C) 2006-2019 Frederic Guillaume");
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
@@ -655,7 +658,7 @@ void SimRunner::Cycle(char* startTime)
       step(1);
     
     else {
-#if !defined(LOW_VERBOSE)
+#if !defined(LOW_VERBOSE) && !defined(USE_MPI)
       message("\r    replicate %i/%i [%s] %i/%i -> Pop extinction !\n", _currentReplicate, _replicates
               ,startTime, _currentGeneration, _generations); 
 #endif

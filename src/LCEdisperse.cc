@@ -44,7 +44,7 @@ using namespace std;
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_base::LCE_Disperse_base ()
 : LifeCycleEvent("", ""), _disp_model(-1), _disp_propagule_prob(-1.0), _PropaguleTargets()
-, _fem_rate (-1), _mal_rate(-1), _isForward(1)
+, _fem_rate (-1), _mal_rate(-1), _isForward(1), _npatch(0)
 {
   _DispMatrix[0] = NULL;
   _DispMatrix[1] = NULL;
@@ -127,6 +127,8 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
       double row_sum = 0;
 
+      // we here deduce 1 from the patch ID in the connectivity matrix
+      // this is because IDs are given in range [1 - num patch] in input
       for (unsigned int j = 0; j < _reducedDispMat[0][i].size(); ++j) {
         _reducedDispMat[0][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
         _reducedDispMat[1][i].push_back( _reducedDispMat[0][i][j] );
@@ -365,6 +367,7 @@ bool LCE_Disperse_base::checkBackwardDispersalMatrix (TMatrix* mat)
       cntr += mat->get(j,i);
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("The elements of column %i of the dispersal matrix do not sum to 1!\n",i+1);
+      error("sum of row %i is: %f\n",i+1, cntr);
       return false;
     }
   }
@@ -1236,7 +1239,7 @@ void LCE_Disperse_ConstDisp::execute ()
   message("LCE_Disperse_ConstDisp::execute (Patch nb: %i offsprg nb: %i adlt nb: %i "
           ,_popPtr->getPatchNbr(), _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
 #endif
-  //check wether the number of patches changed during simulation:
+  //check whether the number of patches changed during simulation:
   if(_npatch != _popPtr->getPatchNbr()) {
     _npatch = _popPtr->getPatchNbr();
     if(!updateDispMatrix()) fatal("bailing out\n");
