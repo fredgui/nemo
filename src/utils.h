@@ -51,4 +51,7 @@ extern double my_variance_with_fixed_mean (double *data, unsigned int size, doub
 
 extern double my_variance_with_fixed_mean_no_nan (double *data, unsigned int size, double mean);
 
+extern double my_covariance_no_nan (double *data1, double *data2,
+                                                    unsigned int size1, unsigned int size2);
+
 #endif

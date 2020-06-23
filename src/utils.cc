@@ -82,6 +82,33 @@ double my_variance_with_fixed_mean_no_nan (double *data, unsigned int size, doub
   return var/cnt;
 }
 // ----------------------------------------------------------------------------------------
+// my_covariance_with_fixed_mean_no_nan
+// ----------------------------------------------------------------------------------------
+double my_covariance_no_nan (double *data1, double *data2, unsigned int size1,
+                                             unsigned int size2)
+{
+  assert(size1 == size2);
+
+  double var = 0, cnt = 0;
+
+  for (unsigned int i = 0; i < size1; ++i) {
+
+    if( !isnan(data1[i]) && !isnan(data2[i])) {
+
+      for (unsigned int j = i+1; j < size1; ++j) {
+
+        if( !isnan(data1[j]) && !isnan(data2[j])) {
+          var += ( data1[i] - data1[j])*(data2[i] - data2[j]);
+          cnt++;
+        }
+
+      }
+    }
+  }
+  cnt *= cnt;
+  return var/cnt;
+}
+// ----------------------------------------------------------------------------------------
 // setSpatialMatrix
 // ----------------------------------------------------------------------------------------
 bool setSpatialMatrix (string param, string numColCondition, TMatrix *inMat, TMatrix *outMat,
