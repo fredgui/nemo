@@ -41,7 +41,6 @@
 #include "individual.h"
 #include "ttrait.h"
 #include "binarydatasaver.h"
-#include "binarystoragebuffer.cc"
 #include "output.h"
 #include "version.h"
 #include "simenv.h"

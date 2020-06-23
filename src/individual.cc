@@ -32,7 +32,6 @@
 #include "individual.h"
 #include "ttrait.h"
 #include "output.h"
-#include "binarystoragebuffer.cc"
 
 unsigned long Individual::currentID = 0;
 

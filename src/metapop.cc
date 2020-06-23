@@ -43,7 +43,6 @@
 #include "lifecycleevent.h"
 #include "simulation.h"
 #include "simenv.h"
-#include "binarystoragebuffer.cc"
 #include "tstring.h"
 
 using namespace std;
@@ -98,8 +97,7 @@ Metapop::~Metapop()
 bool Metapop::init( )
 {
   if( !(_paramSet->isSet()) ) {
-    error("parameters in \"population\" are not properly set!\n");
-    return false;
+    return error("parameters in \"population\" are not properly set!\n");
   }
   
   if(!setParameters()) return false;
@@ -198,6 +196,7 @@ bool Metapop::setSourceParameters()
 bool Metapop::setPopulationParameters ()
 {
 
+  //population structure:
   if(_paramSet->isSet("patch_number")) 
     _patchNbr = (unsigned int)_paramSet->getValue("patch_number");
   else _patchNbr = 0;
@@ -210,8 +209,7 @@ bool Metapop::setPopulationParameters ()
       
     } else if( !(_paramSet->isSet("patch_number")) ) {
       
-      error("param \"patch_number\" is missing!\n");
-      return false;
+      return error("param \"patch_number\" is missing!\n");;
       
     } else {
       _patchK = (unsigned int)_paramSet->getValue("patch_capacity");
@@ -225,8 +223,7 @@ bool Metapop::setPopulationParameters ()
       
       if( !(_paramSet->isSet("patch_number")) ) {
         
-        error("param \"patch_number\" is missing!\n");
-        return false;
+        return error("param \"patch_number\" is missing!\n");;
         
       } else {
         _patchKfem = (unsigned int)_paramSet->getValue("patch_nbfem");
@@ -248,8 +245,7 @@ bool Metapop::setPopulationParameters ()
     }
     
   } else {
-    error("population parameters are not properly set!\n");
-    return false;
+    return error("population parameters are not properly set!\n");;
   }
 
   return true;
@@ -273,6 +269,10 @@ void Metapop::loadFileServices ( FileServices* loader )
 {
 
   if(get_parameter("pop_output")->isSet()){
+
+    if(!get_parameter("pop_output_logtime")->isSet())
+      fatal("parameter \"pop_output_logtime\" is missing when pop_output is set\n");
+
 
 	  if(_writer == 0) _writer = new MPFileHandler();
 
@@ -566,19 +566,17 @@ bool Metapop::retrieve_data ( BinaryStorageBuffer* loader )
   
   loader->read(&separator, 2 * sizeof(unsigned char));
   
-  if(separator[0] != '@' || separator[1] != 'P') {
-    error("Binary file appears corrupted:\n\
- >>>> Metapop::retrieve_data::wrong population separator\n");
-    return false;
-  }
+  if(separator[0] != '@' || separator[1] != 'P')
+    return error("Binary file appears corrupted:\n\
+ >>>> Metapop::retrieve_data::wrong population seprarator\n");
   
+  // read patch number
   loader->read(&dummy_int, sizeof(unsigned int));
   
-  if(dummy_int != _patchNbr) {
-    error("Population in binary file differs from simulation settings stored in the binary file:\n\
+  if(dummy_int != _patchNbr)
+    return error("Population in binary file differs from simulation settings:\n\
  >>>> Metapop::retrieve_data:number of Patch differ from parameter value\n");
-    return false;
-  }
+
   //get the Patch sizes
   //offspring
   loader->read(sizes[0], _patchNbr * sizeof(unsigned int));
@@ -641,11 +639,10 @@ bool Metapop::retrieve_data ( BinaryStorageBuffer* loader )
     //get the prototype:
     tt = _protoTraits.find(dummy_trait);
     
-    if( tt == _protoTraits.end() ) {
-      error("Trait(s) in binary file differ from simulation settings:\n\
- >>>> Metapop::retrieve_data::trait in file not present in protoype\n");
-      return false;
-    }
+    if( tt == _protoTraits.end() )
+      return error("Trait(s) in binary file differ from simulation settings:\n\
+ >>>> Metapop::retrieve_data::trait in file not present in prototype\n");
+
     //then ask the prototype to retrieve its data:
     tt->second->retrieve_data(loader);
     
@@ -668,14 +665,12 @@ bool Metapop::retrieve_data ( BinaryStorageBuffer* loader )
   message("Metapop::retrieve_data::retrieved %ikB of trait data\n",(loader->getBytesOut()-bytes_cnt)/1024); 
 #endif
   
-  if(trait_cntr != _protoTraits.size()){
-    error("Trait(s) in binary file differ from simulation settings:\n\
+  if(trait_cntr != _protoTraits.size())
+    return error("Trait(s) in binary file differ from simulation settings:\n\
  >>>> Metapop::retrieve_data::some traits are missing from binary file\n");
-    return false;
-  }
-  
+
   if(separator[0] != '@') 
-    error("Binary file appears corrupted:\n\
+    return error("Binary file appears corrupted:\n\
  >>>> Metapop::retrieve_data::separator not found at end of pop record!\n");
   
   for(unsigned int i = 0; i < 3; i++)
@@ -713,7 +708,7 @@ void Metapop::read_trait (int trait_idx, BinaryStorageBuffer* loader)
 void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicates)
 {
 #ifdef _DEBUG_
-  message("Metapop::setPopulation: ");
+  message("\n+++Metapop::setPopulation: ");
   fflush(stdout);
 #endif
   
@@ -748,9 +743,11 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
     
     _source_load_periodicity = (unsigned int)ceil((double)replicates/_source_replicates);
     
+    // check whether we need to read in a new binary file
     if(currentReplicate == 1 ||
        _source_replicates >= replicates || //load from a different source every replicate
-       !(_source_replicates != 0 && (currentReplicate - 1) % _source_load_periodicity) ) //change source every _source_replicates-nth replicates
+       !(_source_replicates != 0 && (currentReplicate - 1) % _source_load_periodicity) ) {
+         //change source every _source_replicates-nth replicates
       
       // load the population from the input file
       // a new metapop object will be created to hold the individuals
@@ -759,7 +756,7 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
       // some current parameters may be reset to match parameter values in the source pop
       
       loadSourcePopulation();
-    
+    }
     
     // once the data is loaded in the _source Metapop, we can use it to fill in the current Metapop:
     
@@ -782,11 +779,25 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
       
     }
     
+
+    //@TODO double check memory management here, same source may be used by several replicates
+    // pointer reset in Metapop::clear
+    // de-allocating here may free memory for the current sim though
+
     // tell the BinaryDataLoader to clean up its state:
     // memory will be freed
     
-    _loader.clear();
-    _source = NULL;
+//    if(_source_filetype == ".bin") {
+//
+//      _loader.clear();
+//      _source = NULL;
+//
+//    } else {
+//
+//      if(_source) delete _source;
+//      _source = NULL;
+//
+//    }
     
   } else {
     
@@ -800,7 +811,7 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
   }
   
 #ifdef _DEBUG_
-  message("loaded age is: %i \n",_currentAge);
+  message("+++loaded age is: %i \n", _currentAge);
 #endif
   
   if(_currentAge == NONE) warning("Metapop::setPopulation: generation 0 is empty!!\n");
@@ -857,9 +868,13 @@ void Metapop::setPopulationFromSourceInPreserveMode()
   if(size( OFFSPRG ) != 0)
     _currentAge |= OFFSPRG;
   
+#ifdef _DEBUG_
+  message("+++pop set from source: offspring: %i f, %i m; adults: %i f, %i m\n", size(FEM,OFFSPRG),
+      size(MAL,OFFSPRG), size(FEM,ADULTS), size(MAL,ADULTS));
+#endif
 } 
 // ----------------------------------------------------------------------------------------
-// fillPatchFromSource
+// fillPatchFromSource, only for preserve mode
 // ----------------------------------------------------------------------------------------
 void Metapop::fillPatchFromSource(sex_t SEX, Patch* src, Patch* patch, age_t AGE)
 {
@@ -878,7 +893,7 @@ void Metapop::fillPatchFromSource(sex_t SEX, Patch* src, Patch* patch, age_t AGE
   }
 }
 // ----------------------------------------------------------------------------------------
-// setPopulationFromSource
+// setPopulationFromSource, not in preserve mode
 // ----------------------------------------------------------------------------------------
 void Metapop::setPopulationFromSource()
 {
@@ -925,7 +940,7 @@ void Metapop::setPopulationFromSource()
   
 } 
 // ----------------------------------------------------------------------------------------
-// fillPopulationFromSource
+// fillPopulationFromSource, filling in non-preserve mode
 // ----------------------------------------------------------------------------------------
 void Metapop::fillPopulationFromSource(age_idx AGE, sex_t SEX, deque<Individual*>& src_pool)
 {
@@ -993,12 +1008,15 @@ void Metapop::loadSourcePopulation( )
   
   if(_source->size() == 0)  fatal("source population is empty!\n");
   else {
-    if(_source->size(OFFSPRG) != 0) _source->setCurrentAge( (_source->getCurrentAge() | OFFSPRG) );
-    if(_source->size(ADULTS)  != 0) _source->setCurrentAge( (_source->getCurrentAge() | ADULTS)  );
+    if(_source->size(OFFSPRG) != 0)
+      _source->setCurrentAge( (_source->getCurrentAge() | OFFSPRG) );
+
+    if(_source->size(ADULTS)  != 0)
+      _source->setCurrentAge( (_source->getCurrentAge() | ADULTS)  );
   }
   
 #ifdef _DEBUG_
-  message("    source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
+  message("+++source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
           _source->size(MAL,OFFSPRG), _source->size(FEM,ADULTS), _source->size(MAL,ADULTS));
 #endif
 }
@@ -1016,9 +1034,13 @@ void Metapop::loadPopFromBinarySource( string &filename )
   if(!(_source = _loader.extractPop(filename,_source_generation,SIMenv::MainSim, this)))
     fatal("Metapop::loadPopFromBinarySource:could not extract pop from binary file \"%s\"\n",filename.c_str());
   
+#ifdef _DEBUG_
+  message("+++Metapop::loadPopFromBinarySource::data read from %s\n",filename.c_str());
+#endif
+
   // PERFORM CHECKS -----------------------------------------------------------------------
 
-  //check traits parameters; we want to have equal genetic architecture for the traits
+  //check trait parameters; we want to have equal genetic architecture for the traits
   new_ind = getNewIndividual();
   src_tmp = _source->getNewIndividual();
   
@@ -1135,13 +1157,15 @@ void Metapop::loadPopFromTraitFile( string &filename )
   
   FileHandler* file = FS->getReader(_source_filetype);
   
-  if(!file) fatal("no file reader exists with source file extension \"%s\".\n",_source_filetype.c_str());
+  if(!file)
+    fatal("no file reader exists with source file extension \"%s\".\n",_source_filetype.c_str());
   
   file->set_pop_ptr(_source);
   
   file->FHread(filename);
   
-  if(_source->size() == 0) fatal("source population in file \"%s\" is empty.\n",filename.c_str());
+  if(_source->size() == 0)
+    fatal("source population in file \"%s\" is empty.\n",filename.c_str());
 }
 // ----------------------------------------------------------------------------------------
 //  Metapop::reset
@@ -1161,9 +1185,11 @@ void Metapop::reset()
 // ----------------------------------------------------------------------------------------
 void Metapop::clear()
 {
-  unsigned int i;
+#ifdef _DEBUG_
+  message("Metapop::clear\n");
+#endif
   
-  for(i = 0; i < _vPatch.size(); ++i) delete _vPatch[i];
+  for(unsigned int i = 0; i < _vPatch.size(); ++i) delete _vPatch[i];
   
   _vPatch.clear();
   
@@ -1267,6 +1293,9 @@ void MPFileHandler::FHwrite()
 
 }
 
+// ------------------------------------------------------------------------------------------
+// MPFileHandler::printNoSample
+// ------------------------------------------------------------------------------------------
 void MPFileHandler::printNoSample (sex_t SEX, age_idx AGE, Patch* patch, ofstream& FH )
 {
 	Individual* ind;
@@ -1280,6 +1309,9 @@ void MPFileHandler::printNoSample (sex_t SEX, age_idx AGE, Patch* patch, ofstrea
 	}
 }
 
+// ------------------------------------------------------------------------------------------
+// MPFileHandler::createAndPrintSample
+// ------------------------------------------------------------------------------------------
 void MPFileHandler::createAndPrintSample (age_idx AGE, Patch* patch, ofstream& FH)
 {
 	Individual* ind;
