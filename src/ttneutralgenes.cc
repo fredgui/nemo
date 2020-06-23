@@ -46,7 +46,7 @@
 // cstor
 // ----------------------------------------------------------------------------------------
 TProtoNeutralGenes::TProtoNeutralGenes( ) :_allele_num(0), _locus_num(0), _ploidy(2), _mut_rate(0),
-_mut_model(0), _init_model(0), _mutate_func_ptr(0), _inherit_func_ptr(0),
+_mut_model(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0),
 _stats(0), _type(NTRL)
 {
   set_paramset("neutralgenes", false, this);
@@ -72,7 +72,7 @@ _stats(0), _type(NTRL)
 // ----------------------------------------------------------------------------------------
 TProtoNeutralGenes::TProtoNeutralGenes(const TProtoNeutralGenes& T) 
 : _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
-  _mut_model(T._mut_model), _init_model(T._init_model),
+  _mut_model(T._mut_model), _init_model(T._init_model), _recomb_rate(T._recomb_rate),
   _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0), _type(NTRL)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
@@ -323,6 +323,17 @@ TTNeutralGenes* TProtoNeutralGenes::hatch ()
   kid->set_mut_rate(_mut_rate);
   kid->set_mut_func_ptr(_mutate_func_ptr);
   kid->set_2L(_ploidy*_locus_num);
+
+  if(_recombRate == 0.5) {
+
+    _inherit_func_ptr = &TProtoNeutralGenes::inherit_free;
+
+  } else {
+
+    _inherit_func_ptr = &TProtoNeutralGenes::inherit_low;
+
+  }
+
   kid->set_inherit_func_ptr(_inherit_func_ptr);
 
   return kid;

@@ -246,19 +246,27 @@ bool LCE_Breed_base::setSexRatio ()
 {
   // SEX-RATIO
   
+  // by default, the gender is set randomly (Bernoulli trial)
+
+  GetOffsprgSex = &LCE_Breed_base::getOffsprgSexRandom;
+
+  // this can be changed to a fixed 1:1 male:female ratio
   if(get_parameter("sex_ratio_mode")->isSet()) {
     
-    if(get_parameter("sex_ratio_mode")->getArg().compare("fixed") == 0) 
+    if(get_parameter("sex_ratio_mode")->getArg() == "fixed") {
   
       GetOffsprgSex = &LCE_Breed_base::getOffsprgSexFixed;
     
-    else if(get_parameter("sex_ratio_mode")->getArg().compare("random") != 0) {
+    } else if(get_parameter("sex_ratio_mode")->getArg() != "random") {
     
-      error("\"sex_ratio_mode\" parameter argument must be either \"fixed\" or \"random\".");
-      return false;
-    } else
-      GetOffsprgSex = &LCE_Breed_base::getOffsprgSexRandom;
-  } else {
+      return error("\"sex_ratio_mode\" parameter argument must be either \"fixed\" or \"random\".");
+      
+    }
+    
+  }
+
+  // gender-setting function differs for selfing and cloning species
+  // in those two cases, only one sex is modeled; females
     
     switch(_mating_system) {
       case 4: GetOffsprgSex = &LCE_Breed_base::getOffsprgSexSelfing;
@@ -267,9 +275,8 @@ bool LCE_Breed_base::setSexRatio ()
         break;
       case 6: GetOffsprgSex = &LCE_Breed_base::getOffsprgSexSelfing;
         break;
-      default: GetOffsprgSex = &LCE_Breed_base::getOffsprgSexRandom;
     }
-  }
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -318,28 +325,28 @@ bool LCE_Breed_base::setFecundity ()
     
     string dist = get_parameter("fecundity_distribution")->getArg();
     
-    if( dist.compare("fixed") == 0 )
+    if( dist == "fixed" || dist == "fix" )
     
       FecundityFuncPtr = &LCE_Breed_base::getFixedFecundity;
     
-    else if( dist.compare("poisson") == 0 )
+    else if( dist == "poisson" )
       
       FecundityFuncPtr = &LCE_Breed_base::getPoissonFecundity;
     
-    else if( dist.compare("normal") == 0 ) {
+    else if( dist == "normal" ) {
       
       FecundityFuncPtr = &LCE_Breed_base::getGaussianFecundity;
       
       if(get_parameter("fecundity_dist_stdev")->isSet())
+      {
         _sd_fecundity = get_parameter_value("fecundity_dist_stdev");
-      else {
-        error("parameter \"fecundity_dist_stdev\" is missing!\n");
-        return false;
+      } else {
+
+    	  return error("parameter \"fecundity_dist_stdev\" is missing for \"normal\" fecundity distribution\n");
       }
       
     } else {
-      error("unknown fecundity distribution parameter's argument!\n");
-      return false;
+    	return error("unknown fecundity distribution parameter's argument!\n");
     }
   
   } else { //default distribution is Poisson:

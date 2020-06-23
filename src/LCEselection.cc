@@ -38,7 +38,7 @@
 
 // ----------------------------------------------------------------------------------------
 
-//                             LCE_Selection_base/
+//                             LCE_Selection_base
 
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::LCE_Selection_base
@@ -151,24 +151,25 @@ void LCE_Selection_base::loadFileServices ( FileServices* loader )
 // ----------------------------------------------------------------------------------------
 bool LCE_Selection_base::setParameters ( )
 {   
-  //selection may on more than on trait at a time
-  vector< string >  traits = get_parameter("selection_trait")->getMultiArgs();
+  //selection may act on more than one trait at a time
+  _Traits.clear();
+  _Traits = get_parameter("selection_trait")->getMultiArgs();
   
   _TraitIndices.clear();
 
-  for(unsigned int i = 0; i < traits.size(); i++)  {
+  for(unsigned int i = 0; i < _Traits.size(); i++)  {
 
-    if(_popPtr->getTraitIndex(traits[i].c_str()) == -1) {
+    if(_popPtr->getTraitIndex(_Traits[i].c_str()) == -1) {
 
       return error("cannot attach trait \"%s\" to life cycle event \"%s\", trait has not been initiated.\n",
-            traits[i].c_str(), _event_name.c_str());
+            _Traits[i].c_str(), _event_name.c_str());
 
     } else {
-      _TraitIndices.push_back(_popPtr->getTraitIndex(traits[i].c_str()));
+      _TraitIndices.push_back(_popPtr->getTraitIndex(_Traits[i].c_str()));
 
 
 #ifdef _DEBUG_
-      cout<<"#### attaching trait \""<<traits[i].c_str()<<"\" to selection LCE, index = "<<_TraitIndices[i]<<endl;
+      cout<<"#### attaching trait \""<<_Traits[i].c_str()<<"\" to selection LCE, index = "<<_TraitIndices[i]<<endl;
 #endif
 
     }
@@ -311,6 +312,10 @@ bool LCE_Selection_base::set_sel_model()
     // FIX -----------------------------------------------------------------------
     if(sel_model == "fix") {
       
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "fix")
+        return error("the selection model \"fix\" does not match with the trait type \"%s\"\n", _Traits[t].c_str());
+
       if(!get_parameter("selection_lethal_equivalents")->isSet()) {
 
         return error("\"selection_lethal_equivalents\" parameter is missing with \"fix\" selection!\n");
@@ -351,12 +356,30 @@ bool LCE_Selection_base::set_sel_model()
     // DIRECT -----------------------------------------------------------------------
     } else if(sel_model == "direct") {
       
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "delet" || _Traits[t] != "dmi")
+        return error("the selection model \"direct\" does not match with the trait type \"%s\"\n", _Traits[t].c_str());
+
        _getRawFitness.push_back(&LCE_Selection_base::getFitnessDirect);
 
     // QUADRATIC --------------------------------------------------------------------
     } else if(sel_model == "quadratic") {
       
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "quant")
+        return error("the selection model \"quadratic\" does not match with the trait type \"%s\"\n", _Traits[t].c_str());
+
+      if( get_parameter("selection_trait_dimension")->isSet())
+        _selectTraitDimension = get_parameter_value("selection_trait_dimension");
+      else
+        _selectTraitDimension = 1;
+
       if(_selectTraitDimension == 1){
+
+        //check if the number of quanti traits modeled match with the dimensionality:
+        if((int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
+          return error("The number of quantitative traits in \"quanti_traits\" does not match with\
+   the selection trait dimensionality in \"selection_trait_dimension\"\n");
       
         if(!setSelectionMatrix()) return false; //this to set the selection variance params
 
@@ -369,7 +392,22 @@ bool LCE_Selection_base::set_sel_model()
     // GAUSSIAN --------------------------------------------------------------------
     } else if(sel_model == "gaussian") {
       
-      if(!setSelectionMatrix()) return false;
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "quant")
+        return error("the selection model \"gaussian\" does not match with the trait type \"%s\"\n", _Traits[t].c_str());
+
+      if( get_parameter("selection_trait_dimension")->isSet() )
+        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
+      else
+        _selectTraitDimension = 1;
+
+      //check if the number of quanti traits modeled match with the dimensionality:
+      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
+        return error("The number of quantitative traits in \"quanti_traits\" does not match with\
+ the selection trait dimensionality in \"selection_trait_dimension\"\n");
+
+     // set the selection matrices for multi-stage or spatially variable cases
+     if( !setSelectionMatrix() ) return false;
       
       if(_selectTraitDimension > 1) {
 

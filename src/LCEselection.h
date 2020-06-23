@@ -104,6 +104,9 @@ protected:
   double _eVariance;
   ///@}
   
+  /**The list of trait types under selection.*/
+  vector< string > _Traits;
+
   /**The indices of the traits under selection.*/
   vector< unsigned int > _TraitIndices;
   

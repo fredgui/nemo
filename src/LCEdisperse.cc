@@ -177,8 +177,8 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
   // dispersal matrix is specified in input -----------------------------------------------
   {
 
-    if(_DispMatrix[0]) delete _DispMatrix[0];
-    if(_DispMatrix[1]) delete _DispMatrix[1];
+    if(_DispMatrix[0]) delete _DispMatrix[0]; //MAL
+    if(_DispMatrix[1]) delete _DispMatrix[1]; //FEM
 
     if(_paramSet->isSet(prefix + "_matrix")) {
 
@@ -1030,6 +1030,7 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   message("== Dispersal matrices ==\n");
     _DispMatrix[FEM]->show_up();
     _DispMatrix[MAL]->show_up();
+  message("number of patches is: %i\n",num_patch);
 #endif
 
   // purge the connectivity and reduced dipsersal matrices
@@ -1052,27 +1053,27 @@ bool LCE_Disperse_base::setReducedDispMatrix()
     if(_isForward) {
       //make pairs: {disp proba, patch connected}, will be ordered by dispersal probabilities:
       for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[0]->get(i, j) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[0]->get(i, j), j));
+        if(_DispMatrix[MAL]->get(i, j) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[MAL]->get(i, j), j));
 
 
       for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[1]->get(i, j) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[1]->get(i, j),j));
+        if(_DispMatrix[FEM]->get(i, j) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[FEM]->get(i, j),j));
 
 
     } else {
       //backward migration matrices are read column-wise
       for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[0]->get(j, i) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[0]->get(j, i),j));
+        if(_DispMatrix[MAL]->get(j, i) != 0) ordered_rates_mal.insert(make_pair(_DispMatrix[MAL]->get(j, i),j));
 
       for (unsigned int j = 0; j < num_patch; ++j)
-        if(_DispMatrix[1]->get(j, i) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[1]->get(j, i),j));
+        if(_DispMatrix[FEM]->get(j, i) != 0) ordered_rates_fem.insert(make_pair(_DispMatrix[FEM]->get(j, i),j));
     }
 
     if(ordered_rates_fem.size() == 1) {
 
-      _reducedDispMat[1][i].push_back(ordered_rates_fem.begin()->second);
+      _reducedDispMat[FEM][i].push_back(ordered_rates_fem.begin()->second);
 
-      _reducedDispMatProba[1][i].push_back(ordered_rates_fem.begin()->first);
+      _reducedDispMatProba[FEM][i].push_back(ordered_rates_fem.begin()->first);
 
     } else {
 
@@ -1080,33 +1081,42 @@ bool LCE_Disperse_base::setReducedDispMatrix()
       //store the dispersal rates as well in a separate reduced matrix
       CI p;
 
-      for (p = --ordered_rates_fem.end(); p != --ordered_rates_fem.begin(); --p) {
-        _reducedDispMat[1][i].push_back(p->second);
-        _reducedDispMatProba[1][i].push_back(p->first);
+      for (p = --ordered_rates_fem.end(); p != ordered_rates_fem.begin(); --p) {
+        _reducedDispMat[FEM][i].push_back(p->second);
+        _reducedDispMatProba[FEM][i].push_back(p->first);
       }
+      _reducedDispMat[FEM][i].push_back(ordered_rates_fem.begin()->second);
+      _reducedDispMatProba[FEM][i].push_back(ordered_rates_fem.begin()->first);
 
-      //bug fix for the case of 2 patches only (for some reason the second patch recieves only one value...???)
-      if(p == ordered_rates_fem.begin() && (_reducedDispMat[1][i].size() < ordered_rates_fem.size()) ) {
-        _reducedDispMat[1][i].push_back(p->second);
-        _reducedDispMatProba[1][i].push_back(p->first);
-      }
+//      //bug fix for the case of 2 patches only (for some reason the second patch recieves only one value...???)
+//      if(p == ordered_rates_fem.begin() && (_reducedDispMat[FEM][i].size() < ordered_rates_fem.size()) ) {
+//        _reducedDispMat[FEM][i].push_back(p->second);
+//        _reducedDispMatProba[FEM][i].push_back(p->first);
+//      }
     }
 
     //same for the male dispersal matrices
     if(ordered_rates_mal.size() == 1) {
-      _reducedDispMat[0][i].push_back(ordered_rates_mal.begin()->second);
-      _reducedDispMatProba[0][i].push_back(ordered_rates_fem.begin()->first);
-    } else {
-      CI p;
-      for (p = --ordered_rates_mal.end(); p != --ordered_rates_mal.begin(); --p) {
-        _reducedDispMat[0][i].push_back(p->second);
-        _reducedDispMatProba[0][i].push_back(p->first);
-      }
 
-      if(p == ordered_rates_mal.begin() && (_reducedDispMat[0][i].size() < ordered_rates_mal.size()) ) {
-        _reducedDispMat[0][i].push_back(p->second);
-        _reducedDispMatProba[0][i].push_back(p->first);
+      _reducedDispMat[MAL][i].push_back(ordered_rates_mal.begin()->second);
+
+      _reducedDispMatProba[MAL][i].push_back(ordered_rates_mal.begin()->first);
+
+    } else {
+
+      CI p;
+
+      for (p = --ordered_rates_mal.end(); p != ordered_rates_mal.begin(); --p) {
+        _reducedDispMat[MAL][i].push_back(p->second);
+        _reducedDispMatProba[MAL][i].push_back(p->first);
       }
+      _reducedDispMat[MAL][i].push_back(ordered_rates_mal.begin()->second);
+      _reducedDispMatProba[MAL][i].push_back(ordered_rates_mal.begin()->first);
+
+//      if(p == ordered_rates_mal.begin() && (_reducedDispMat[MAL][i].size() < ordered_rates_mal.size()) ) {
+//        _reducedDispMat[MAL][i].push_back(p->second);
+//        _reducedDispMatProba[MAL][i].push_back(p->first);
+//      }
     }
   }
 
@@ -1417,15 +1427,15 @@ bool LCE_Disperse_EvolDisp::setParameters ()
 
     //need to copy matrices for the other sex (a single matrix is given in input)
 
-    _reducedDispMat[1].clear();
+    _reducedDispMat[FEM].clear();
 
     for (unsigned int i = 0; i < _reducedDispMat[0].size(); ++i) {
 
-      _reducedDispMat[1].push_back(vector<double>());
+      _reducedDispMat[FEM].push_back(vector<double>());
 
       for (unsigned int j = 0; j < _reducedDispMat[0][i].size(); ++j) {
 //        _reducedDispMat[0][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
-        _reducedDispMat[1][i].push_back( _reducedDispMat[0][i][j] );
+        _reducedDispMat[FEM][i].push_back( _reducedDispMat[0][i][j] );
       }
     }
   }
