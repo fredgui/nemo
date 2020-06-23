@@ -60,12 +60,21 @@ void LCE_ParamUpdaterNotifier::execute ()
 // LCE_FileServicesNotifier
 // ----------------------------------------------------------------------------------------
 LCE_FileServicesNotifier::LCE_FileServicesNotifier() : LifeCycleEvent("save_files",""),
-    _service(0), _sample_size(0), _sample_age(0)
+    _service(0), _sample_size(0), _sample_age(0), _mergeWriter(0)
 {
 
   add_parameter("files_sample_size", INT, false, false, 0, 0);
   add_parameter("files_sample_age", INT, false, false, 0, 0);
+  add_parameter("files_merge_output_genotype", STR, false, false, 0, 0);
+  add_parameter("files_merge_output_format", STR, false, false, 0, 0);
+  add_parameter("files_merge_logtime", INT, false, false, 0, 0);
+  add_parameter("files_merge_output_dir", STR, false, false, 0, 0);
 
+}
+// ----------------------------------------------------------------------------------------
+LCE_FileServicesNotifier::~LCE_FileServicesNotifier ()
+{
+  if(_mergeWriter) delete _mergeWriter;
 }
 // ----------------------------------------------------------------------------------------
 // setParameters
@@ -82,6 +91,10 @@ bool LCE_FileServicesNotifier::setParameters()
   if(get_parameter("files_sample_age")->isSet())
     _sample_age = static_cast<age_t> (get_parameter_value("files_sample_age"));
 
+  if(get_parameter("files_merge_output_genotype")->isSet()){
+
+    //read trait types, get genetic map
+  }
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -93,6 +106,44 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
 
   if( _sample_size > 0 )
     _service->set_sampling_params(_sample_size, _sample_age);
+
+  if(get_parameter("files_merge_output_genotype")->isSet()) {
+
+    // create FH for merged output
+    if( _mergeWriter) delete _mergeWriter;
+    _mergeWriter = new FileMergerFH(this);
+
+    vector< string >  traits = get_parameter("files_merge_output_genotype")->getMultiArgs();
+
+    for(unsigned int i = 0; i < traits.size(); i++)  {
+
+      if(_popPtr->getTraitIndex(traits[i].c_str()) == -1) {
+
+        fatal("FileMerger::cannot find trait \"%s\" among successfully initialized traits.\n", traits[i].c_str());
+
+      }
+    }
+
+    _mergeWriter->setTraits(traits);
+
+    Param* param = get_parameter("files_merge_output_logtime");
+
+    if(!param->isSet()) fatal("parameter \"files_merge_output_logtime\" is missing\n");
+
+    if(param->isMatrix()) {
+
+      TMatrix temp;
+
+      param->getMatrix(&temp);
+
+      _mergeWriter->set_multi(true, true, 1, &temp, get_parameter("selection_output_dir")->getArg());
+      //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
+    } else
+      _mergeWriter->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0),
+                        0, get_parameter("files_merge_output_dir")->getArg(), this);
+
+    loader->attach(_mergeWriter);
+  }
 
 }
 // ----------------------------------------------------------------------------------------
@@ -109,6 +160,31 @@ void LCE_FileServicesNotifier::execute ()
   _service->notify();
 }
 
+void FileMergerFH::setTraits(vector< trait_t >& traits)
+{
+  _traits.assign(traits.begin(), traits.end());
+
+  unsigned int nlocus;
+  unsigned int* pos_table;
+
+  for(unsigned int i = 0; i < _traits.size(); ++i)
+  {
+    //get the trait's params
+    //nlocus =
+    //get the loci positions
+
+    //add to the locus-trait map
+
+  }
+
+  // build locus-pos-trat mapping
+
+
+}
+void FileMergerFH::FHwrite()
+{
+
+}
 // ------------------------------------------------------------------------------
 
 //                         LCE_StatServiceNotifier/

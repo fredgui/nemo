@@ -33,7 +33,7 @@
 #include "updaterservices.h"
 #include "filehandler.h"
 #include "stathandler.h"
-
+#include <map>
 
 //LCE_ParamUpdaterNotifier
 //
@@ -66,6 +66,8 @@ public:
 
 // LCE_FileServicesNotifier
 //
+// forward decl
+class FileMergerFH;
 /**Event used to notify all file handlers to update their state through the FileServices::notify() interface.*/
 class LCE_FileServicesNotifier: public LifeCycleEvent
 {
@@ -74,9 +76,11 @@ class LCE_FileServicesNotifier: public LifeCycleEvent
   unsigned int _sample_size;
   age_t _sample_age;
 
+  FileMergerFH* _mergeWriter;
+
 public:
   LCE_FileServicesNotifier(); //: LifeCycleEvent("save_files",""), _service(0) { }
-  virtual ~LCE_FileServicesNotifier( ) { }
+  virtual ~LCE_FileServicesNotifier( );
 
   virtual void execute ();
   virtual bool setParameters (); // {return true;}
@@ -90,6 +94,34 @@ public:
   virtual age_t removeAgeClass ( ) {return 0;}
   virtual age_t addAgeClass ( ) {return 0;}
   virtual age_t requiredAgeClass () {return 0;}
+};
+
+// FileMergerFH
+
+class FileMergerFH : public EventFileHandler < LCE_FileServicesNotifier > {
+
+  vector< trait_t > _traits; // which traits are selected
+  vector< unsigned int> _map_index; // index in trait table of the genetic map
+  multimap< unsigned int, TraitPrototype* > _locposition_map; // holds the mapping of map position to trait
+
+  unsigned int _ntrait;
+
+  string _format;
+
+public:
+  FileMergerFH(LCE_FileServicesNotifier* event) :
+    EventFileHandler(event, ""), _ntrait(0) {}
+
+  virtual ~FileMergerFH() {}
+
+  virtual void FHwrite();
+  virtual void FHread (string& filename) {}
+
+  void setTraits(vector< trait_t >& traits);
+
+  void setFormat(string format) {_format = format;}
+
+
 };
 
 // LCE_StatFH
