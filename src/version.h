@@ -4,8 +4,8 @@
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2018 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2020 Frederic Guillaume
+*   guillaume.fred@gmail.com
 *
 *   This file is part of Nemo
 *
@@ -28,4 +28,4 @@
 #define MINOR_VERSION 3
 #define REVISION 52
 #define RELEASE ""
-#define VERSION_DATE "[16 Aug 2019]"
+#define VERSION_DATE "[23 Jun 2020]"
