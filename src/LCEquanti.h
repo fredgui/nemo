@@ -31,6 +31,7 @@
 #define LCEQUANTI_H
 
 #include "lifecycleevent.h"
+#include "ttquanti.h"
 #include "Uniform.h"
 
 //LCE_QuantiInit
@@ -42,6 +43,7 @@ class LCE_QuantiInit : public virtual LifeCycleEvent
   TMatrix _init_values, _init_freq;
   bool _doByTraitValue, _doByAlleleFreq;
   unsigned int _nTraits, _nLoci;
+  TProtoQuanti* _QantiProto;
   
 public:
   

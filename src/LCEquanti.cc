@@ -39,7 +39,7 @@
 
 // ----------------------------------------------------------------------------------------
 LCE_QuantiInit::LCE_QuantiInit ( ) : LifeCycleEvent("quanti_init","quant"), _doByTraitValue(0),
-  _doByAlleleFreq(0)
+  _doByAlleleFreq(0), _nTraits(0), _nLoci(0), _QantiProto(0)
  {
    add_parameter("quanti_init_trait_values",MAT,0,0,0,0);
    add_parameter("quanti_init_freq",MAT,0,0,0,0);
@@ -51,10 +51,10 @@ bool LCE_QuantiInit::setParameters ( )
 {
   TMatrix pat_mat;
   unsigned int patchNbr = _popPtr->getPatchNbr();
-  TProtoQuanti* proto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
+  _QantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
   
-  _nTraits = proto -> get_nb_traits();
-  _nLoci   = proto->get_nb_locus();
+  _nTraits = _QantiProto -> get_nb_traits();
+  _nLoci   = _QantiProto->get_nb_locus();
   
   if(_paramSet->isSet("quanti_init_trait_values")) {
   
@@ -70,7 +70,7 @@ bool LCE_QuantiInit::setParameters ( )
   
   if(_paramSet->isSet("quanti_init_freq")) {
     
-    if (proto->get_allele_model() > 2) {
+    if (_QantiProto->get_allele_model() > 2) {
       error("allelic model of quanti trait incompatible with initialization by allele frequency.\n");
       error("allelic model must be di-allelic instead of continuous.\n");
       return false;
@@ -112,6 +112,8 @@ void LCE_QuantiInit::execute ( )
       
       _init_values.getRowView(i, _nTraits, values);  
       
+      _QantiProto->set_init_values(values, _nTraits); // the individuals use the proto to set the init values
+
       init_trait_value(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values);
       init_trait_value(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values);
       init_trait_value(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values);
@@ -147,16 +149,15 @@ void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size,
 { 
   Individual* ind;
   TTQuanti* trait;
-//  for(unsigned h = 0; h < _nTraits; h++)
-    
-    for (unsigned int i = 0; i < size ; i++) {
-      ind = _popPtr->get(SEX, age, i, deme);
-      trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-      trait->set_init_value(values);
-      trait->init_sequence();
-      trait->set_value();
-    }
-  
+
+  for (unsigned int i = 0; i < size ; i++) {
+    ind = _popPtr->get(SEX, age, i, deme);
+    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
+//    trait->set_init_value(values);
+    trait->init_sequence(); // this function reads the init values from the trait prototype
+    trait->set_value();
+  }
+
 }
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_allele_freq
