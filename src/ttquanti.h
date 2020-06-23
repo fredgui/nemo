@@ -3,7 +3,7 @@
 *  @file ttquanti.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
+*   Copyright (C) 2006-2020 Frederic Guillaume
 *   frederic.guillaume@ieu.uzh.ch
 *
 *   This file is part of Nemo
@@ -57,87 +57,52 @@ class TTQuanti: public TTraitWithMap {
   
 public:
   
-  TTQuanti () : _sequence(0),_phenotypes(0),_nb_locus(0),_nb_traits(0),_seq_length(0),
-                _genomic_mutation_rate(0),_init_value(0),_myProto(0),_getMutationValues(0),
-                _mutationFuncPtr(0),_doInitMutation(1),_inherit(0)
+  TTQuanti () : _sequence(0),_phenotypes(0),_myProto(0)
   { }
   
-  TTQuanti (const TTQuanti& T) : _sequence(0),_nb_locus(T._nb_locus),_nb_traits(T._nb_traits),
-    _seq_length(T._seq_length),_genomic_mutation_rate(T._genomic_mutation_rate),
-    _myProto(T._myProto),_getMutationValues(T._getMutationValues),
-    _mutationFuncPtr(T._mutationFuncPtr),_doInitMutation(T._doInitMutation),_inherit(T._inherit),
-    _eVariance(T._eVariance)
-  {
-    _phenotypes = new double [_nb_traits];
-    _init_value = new double [_nb_traits];
-    for (unsigned int i = 0; i < _nb_traits; ++i) _init_value[i] = T._init_value[i];
-  }
+  TTQuanti (const TTQuanti& T) : _sequence(0), _phenotypes(0), _myProto(T._myProto)
+  { }
 
-  ~TTQuanti () {reset();}
+  virtual ~TTQuanti () {reset();}
   
   //implements TTrait:
   virtual   void            init ();
   virtual   void            init_sequence ();
   virtual   void            reset ();
   virtual   void            inherit (TTrait* mother, TTrait* father);
-  virtual   void            mutate ()                               {(this->*_mutationFuncPtr)();}
+  virtual   void            mutate ();
   virtual   void*           set_trait (void* value)                 {return value;}
-  virtual   void            set_sequence (void** seq)               {reset(); _sequence = (double**)seq;}
+  virtual   void            set_sequence (void** seq);
   virtual   void            set_value ();
   virtual   void*           getValue () const                       {return _phenotypes;}
   virtual   trait_t         get_type () const                       {return QUANT;}
   virtual   void**          get_sequence () const                   {return (void**)_sequence;}
-  virtual   double          get_allele_value (int loc, int all)     {return (loc < (int)_seq_length && all < 2 ? _sequence[all][loc] : 0);}
-  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value)
-    {assert(locus < _nb_locus && allele < 2); _sequence[allele][locus] = value;}
+  virtual   double          get_allele_value (int loc, int all);
+  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
   virtual   void            show_up  ();
   virtual   TTQuanti*       clone ()                                {return new TTQuanti(*this);}
   virtual   TTQuanti&       operator= (const TTrait& T);
   virtual   bool            operator== (const TTrait& T);
   virtual   bool            operator!= (const TTrait& T);
   
-  double    get_genotype (unsigned int trait);
-  
   //implements StorableComponent:
-  virtual void store_data    ( BinaryStorageBuffer* saver  ) 
-   {saver->store(_sequence[0],_seq_length*sizeof(double));
-    saver->store(_sequence[1],_seq_length*sizeof(double));}
+  virtual   void            store_data    ( BinaryStorageBuffer* saver  );
+  virtual   bool            retrieve_data ( BinaryStorageBuffer* reader );
   
-  virtual bool retrieve_data ( BinaryStorageBuffer* reader ) 
-   {reader->read(_sequence[0],_seq_length*sizeof(double));
-    reader->read(_sequence[1],_seq_length*sizeof(double));return true;}
-  
-  void mutate_noHC ();
-  void mutate_HC   ();
   //accessors:
-  void set_proto                  (TProtoQuanti* proto) {_myProto = proto;}
-  void set_nb_locus               (unsigned int val)    {_nb_locus = val;}
-  void set_nb_traits              (unsigned int val)    {_nb_traits = val;}
-  void set_seq_length             (unsigned int val)    {_seq_length = val;}
-  void set_genomic_mutation_rate  (double val)          {_genomic_mutation_rate = val;}
-  void set_init_value             (double* val, unsigned int doInit);
-  void set_init_value             (double* val);
-  void set_mutation_fptr          (double* (TProtoQuanti::* val) (unsigned int) , bool _isHC) 
-  {_getMutationValues = val; _mutationFuncPtr = (_isHC ? &TTQuanti::mutate_HC : &TTQuanti::mutate_noHC); }
-  void set_inherit_fptr           (void (TProtoQuanti::* val) (sex_t, double*, double**)) {_inherit = val;}
-  void set_eVariance              (vector<double> evar)          {_eVariance = evar;}
+  void                      set_proto  (TProtoQuanti* proto)        {_myProto = proto;}
 
-  void set_allele                 (int locus, int allele, double value) {_sequence[allele][locus] = value;}
+  double                    get_genotype (unsigned int trait);
+  void                      set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = value;}
+  void                      set_value_VE ();
+  void                      set_value_noVE ();
   
 private:
     
   double **_sequence;
   double *_phenotypes;
   
-  unsigned int _nb_locus, _nb_traits, _seq_length;
-  double _genomic_mutation_rate, *_init_value;
-  unsigned int _doInitMutation;
-  vector<double> _eVariance;
-
   TProtoQuanti* _myProto;
-  double* (TProtoQuanti::* _getMutationValues) (unsigned int);
-  void (TProtoQuanti::* _inherit) (sex_t, double*, double**);
-  void (TTQuanti::* _mutationFuncPtr) (void);
 };
 
 // ------------------------------------------------------------------------------
@@ -153,79 +118,98 @@ public:
   TProtoQuanti (const TProtoQuanti& T);
   virtual ~TProtoQuanti ();
   
-  unsigned int get_nb_traits() {return _nb_traits;}
-  unsigned int get_nb_locus() {return _nb_locus;}
-  unsigned int get_seq_length () {return _seq_length;}
-  vector<double>       get_env_var () {return _eVariance;}
-  double       get_trait_var (unsigned int trait) {return _mutation_matrix->get(trait, trait);}
-  double       get_mutation_correlation() {return _mutation_correlation;}
-  unsigned int get_allele_model () {return _allele_model;}
-  double **    get_allele_values () const {return _allele_value;}
+  unsigned int              get_nb_traits()                     {return _nb_traits;}
+  unsigned int              get_nb_locus()                      {return _nb_locus;}
+  unsigned int              get_seq_length ()                   {return _seq_length;}
+  vector<double>            get_env_var ()                      {return _eVariance;}
+  double                    get_trait_var (unsigned int trait)  {return _mutation_matrix->get(trait, trait);}
+  double                    get_mutation_correlation()          {return _mutation_correlation;}
+  unsigned int              get_allele_model ()                 {return _allele_model;}
+  double **                 get_allele_values () const          {return _allele_value;}
+  double                    get_init_value (unsigned int i)     {return _init_value[i]; }
+  void                      set_init_values (const double *values, unsigned int nval);
 
-  void reset_mutation_pointers();
-  bool setMutationParameters ();
-  bool setDiallelicMutationModel();   //@add from ttdouble
-  bool setContinuousMutationModel();  //@add from ttdouble
-  void set_mutation_matrix_decomposition ();
+  void                      reset_mutation_pointers();
+  bool                      setMutationParameters ();
+  bool                      setDiallelicMutationModel();
+  bool                      setContinuousMutationModel();
+  void                      set_mutation_matrix_decomposition ();
   
-  double  get_init_value (unsigned int i) { return _init_value[i]; }
   
-  double* getMutationEffectMultivariateGaussian (unsigned int loc);
-  double* getMutationEffectBivariateGaussian    (unsigned int loc);
-  double* getMutationEffectUnivariateGaussian   (unsigned int loc);
-  double* getMutationEffectUnivariateDiallelic  (unsigned int loc); //@add from ttdouble
-  double* getMutationEffectBivariateDiallelic   (unsigned int loc); //@add from ttdouble
-  
-  void inherit_free (sex_t SEX, double* seq, double** parent);
-  void inherit_low  (sex_t SEX, double* seq, double** parent);
+  double*                   getMutationEffectMultivariateGaussian (unsigned int loc);
+  double*                   getMutationEffectBivariateGaussian    (unsigned int loc);
+  double*                   getMutationEffectUnivariateGaussian   (unsigned int loc);
+  double*                   getMutationEffectUnivariateDiallelic  (unsigned int loc);
+  double*                   getMutationEffectBivariateDiallelic   (unsigned int loc);
+  void                      inherit      (sex_t SEX, double* seq, double** parent);
+  void                      inherit_free (sex_t SEX, double* seq, double** parent);
+  void                      inherit_low  (sex_t SEX, double* seq, double** parent);
+  void                      mutate       (TTQuanti* ind);
+  void                      mutate_noHC  (TTQuanti* ind);
+  void                      mutate_HC    (TTQuanti* ind);
     
   //implements TraitPrototype:
-  virtual   void            reset () {TTProtoWithMap::reset();}
+  virtual   void            reset ()                            {TTProtoWithMap::reset();}
   virtual   TTQuanti*       hatch ();
-  virtual   TProtoQuanti*   clone ()          {return new TProtoQuanti(*this);}
-  virtual   trait_t         get_type () const {return QUANT;}
+  virtual   TProtoQuanti*   clone ()                            {return new TProtoQuanti(*this);}
+  virtual   trait_t         get_type () const                   {return QUANT;}
   
   //implementation of SimComponent:
-  virtual bool setParameters();
-  virtual void loadFileServices ( FileServices* loader );
-  virtual void loadStatServices ( StatServices* loader );
-  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual   bool            setParameters();
+  virtual   void            loadFileServices ( FileServices* loader );
+  virtual   void            loadStatServices ( StatServices* loader );
+  virtual   bool            resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
 
   
   //implementation of StorableComponent:
-  virtual void store_data    ( BinaryStorageBuffer* saver  ) 
+  virtual   void            store_data    ( BinaryStorageBuffer* saver  )
     {saver->store(&_seq_length,sizeof(int));}
   
-  virtual bool retrieve_data ( BinaryStorageBuffer* reader ) 
+  virtual   bool            retrieve_data ( BinaryStorageBuffer* reader )
     {reader->read(&_seq_length,sizeof(int));return true;}
   
 private:    
   
-  unsigned int _nb_locus, _nb_traits, _seq_length;
-  unsigned int _allele_model;
-  double** _allele_value;
+  /**Total number of loci, for all traits*/
+  unsigned int    _nb_locus;
+  /**Number of traits*/
+  unsigned int    _nb_traits;
+  /**Total number of loci, same as _nb_locus*/
+  unsigned int    _seq_length;
+  unsigned int    _allele_model;
+  double          **_allele_value;
   
   //mutations:
-  TMatrix *_mutation_matrix;
-  gsl_matrix *_gsl_mutation_matrix, *_evect;
-  gsl_vector *_eval, *_effects_multivar;
-  gsl_vector *_ws;
-  double _genomic_mutation_rate, _mutation_correlation;
-  double *_mutation_sigma, *_init_value, _effects_bivar[2];
-  unsigned int _doInitMutation;
+  TMatrix         *_mutation_matrix;
+  gsl_matrix      *_gsl_mutation_matrix;
+  gsl_matrix      *_evect;
+  gsl_vector      *_eval;
+  gsl_vector      *_effects_multivar;
+  gsl_vector      *_ws;
+  double          _genomic_mutation_rate;
+  double          _mutation_correlation;
+  double          *_mutation_sigma;
+  double          *_init_value;
+  double          _effects_bivar[2];
+  unsigned int    _doInitMutation;
   
   //recombination:
-  bool* _all_chooser;
-  size_t _locusByteSize, _sizeofLocusType;
+  bool*           _all_chooser;
+  size_t          _locusByteSize;
+  size_t          _sizeofLocusType;
   
-  vector<double> _eVariance;
+  vector<double>  _eVariance;
 
-  double* (TProtoQuanti::* _mutation_func_ptr) (unsigned int);  
+  void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, double*, double**);
+  void    (TProtoQuanti::* _mutation_func_ptr) (TTQuanti*);
+  double* (TProtoQuanti::* _getMutationValues) (unsigned int);
+  void    (TTQuanti::* _set_value_func_ptr)    ();
   
   friend class TTQuanti;
   
   TTQuantiSH* _stats;
   TTQuantiFH* _writer;
+  TTQuantiFH* _reader;
   TTQFreqExtractor* _freqExtractor;
 };
 // ------------------------------------------------------------------------------
@@ -254,7 +238,7 @@ public:
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
     _meanP(0), _meanG(0), _Va(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
     _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
-    _nb_trait(0),_patchNbr(0),_G(0),_evec(0),_eval(0),_ws(0),
+    _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
     {}
   
@@ -317,7 +301,7 @@ public:
   
   virtual void  FHwrite ();
   void print(ofstream& FH, age_idx Ax, bool print_gene, bool print_genotype);
-  virtual void FHread (string& filename) {}
+  virtual void FHread (string& filename);
 };
 // ------------------------------------------------------------------------------
 /**
