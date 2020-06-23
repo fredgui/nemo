@@ -130,10 +130,10 @@ check:
 
   if(!ok) {
 
-    warning("simulation filename \"%s\" already used on disc!", getBaseFileName().c_str());
+//    warning("simulation filename \"%s\" already used on disc!", getBaseFileName().c_str());
 
     for(unsigned int i=0; i < local_files.size(); ++i)
-      warning(" \"%s\" exists", local_files[i].c_str());
+      warning("\"%s\" exists", local_files[i].c_str());
 
     //file mode is set during simulation setup, in SimRunner::init()
     if(_mode == 0) { //"run" & "silent_run"
