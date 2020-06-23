@@ -1125,8 +1125,12 @@ void TTDeletMutBitstrFH::FHwrite()
 {
   if(!get_pop_ptr()->isAlive()) return;
   
+  // sets the pop ptr to a sub sampled pop, if sub sampling happened
+  _pop = get_service()->getSampledPop();
+
   int nb_locus = this->_FHLinkedTrait->get_nb_locus();
-  int patchNbr = get_pop_ptr()->getPatchNbr();
+  int patchNbr = _pop->getPatchNbr();
+  sex_t SEX;
   bitstring** seq;
   Patch* current_patch;
   Individual *ind;
@@ -1166,63 +1170,53 @@ void TTDeletMutBitstrFH::FHwrite()
   
   for (int i = 0; i < patchNbr; ++i) {
     
-    current_patch = get_pop_ptr()->getPatch(i);
+    current_patch = _pop->getPatch(i);
     
-    for (unsigned int j = 0, size = current_patch->size(FEM, OFFSx); j < size; ++j) {
+    for(unsigned int s=0; s < 2; ++s ) {
+
+      SEX = static_cast<sex_t> (s);
+
+      for (unsigned int j = 0, size = current_patch->size(SEX, OFFSx); j < size; ++j) {
       
+
       FILE<<i+1<<" ";
-      ind = current_patch->get(FEM, OFFSx, j);
+      ind = current_patch->get(SEX, OFFSx, j);
       seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
       
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << OFFSPRG << " " << FEM << " " << ind->getPedigreeClass() << " " 
+      FILE << OFFSPRG << " " << SEX << " " << ind->getPedigreeClass() << " " 
            << ind->getHome()<<" "<<ind->getID()<<endl;
     }
+    }
     
-    for (unsigned int j = 0, size = current_patch->size(MAL, OFFSx); j < size; ++j) {
+    
+    for(unsigned int s=0; s < 2; ++s ) {
+
+      SEX = static_cast<sex_t> (s);
+
+      for (unsigned int j = 0, size = current_patch->size(SEX, ADLTx); j < size; ++j) {
       
+
       FILE<<i+1<<" ";
-      ind = current_patch->get(MAL, OFFSx, j);
+      ind = current_patch->get(SEX, ADLTx, j);
       seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
       
       for(int k = 0; k < nb_locus; ++k)
         FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
       
-      FILE << OFFSPRG << " " << MAL << " "  << ind->getPedigreeClass() << " " 
+      FILE << ADULTS << " " << SEX << " " << ind->getPedigreeClass() << " " 
            << ind->getHome()<<" "<<ind->getID()<<endl;
     }
-    
-    for (unsigned int j = 0; j < current_patch->size(FEM, ADLTx); ++j) {
-      
-      FILE<<i+1<<" ";
-      ind = current_patch->get(FEM, ADLTx, j);
-      seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-      
-      for(int k = 0; k < nb_locus; ++k)
-        FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
-      
-      FILE << ADULTS << " " << FEM << " " << ind->getPedigreeClass() << " "
-           << ind->getHome()<<" "<<ind->getID()<<endl;
     }
-    
-    for (unsigned int j = 0; j < current_patch->size(MAL, ADLTx); ++j) {
-      
-      FILE<<i+1<<" ";
-      ind = current_patch->get(MAL, ADLTx, j);
-      seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-      
-      for(int k = 0; k < nb_locus; ++k)
-        FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
-      
-      FILE << ADULTS << " " << MAL << " " << ind->getPedigreeClass() << " "
-           << ind->getHome()<<" "<<ind->getID()<<endl;
-    }
+
   }
   
   FILE.close();
   
+  // reset to pop ptr to main pop:
+  _pop = get_service()->get_pop_ptr();
 }
 // ----------------------------------------------------------------------------------------
 // FHread
@@ -1314,7 +1308,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       trait = dynamic_cast<TTDeletMutations_bitstring*> (ind->getTrait(_FHLinkedTraitIndex));
       trait->set_sequence(seq);
       
-      ind->show_up();
+//      ind->show_up();
       
       _pop->getPatch(pop-1)->add(static_cast<sex_t> (sex), agex, ind);
     }
