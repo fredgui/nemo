@@ -1014,15 +1014,15 @@ TTQuanti& TTQuanti::operator= (const TTrait& T)
 {  
   const TTQuanti& TQ = dynamic_cast<const TTQuanti&>(T);
 
-  assert(*this == TQ);
+  assert(*this == TQ);  // to make sure that the sequences are of same length
 
   if(this != &TQ) {
 
-    unsigned int seq_length = TQ._myProto->_seq_length;
-
     init();
-    memcpy(_sequence[0],TQ._sequence[0], seq_length*sizeof(double));
-    memcpy(_sequence[1],TQ._sequence[1], seq_length*sizeof(double));
+
+    memcpy(_sequence[0], TQ._sequence[0], _myProto->_seq_length*sizeof(double));
+    memcpy(_sequence[1], TQ._sequence[1], _myProto->_seq_length*sizeof(double));
+
     set_value();
   }
 

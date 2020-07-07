@@ -174,9 +174,8 @@ bool LCE_Breed_Disperse::setParameters ()
       _paramSet->getMatrix("breed_disperse_growth_rate", &tmp);
       
       if(tmp.getNbCols() != _popPtr->getPatchNbr()){
-        error("matrix argument to \"breed_disperse_growth_rate\" has wrong number of elements,\
+        return error("matrix argument to \"breed_disperse_growth_rate\" has wrong number of elements,\
               must equal the number of patches.\n");
-        return false;
       }
       
       for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
@@ -249,10 +248,16 @@ void LCE_Breed_Disperse::do_breed_disperse()
                  LCE_Breed_base::makeOffspring( (this->*_make_offspring)(FEM, patch, i) )
                  );
     
+    //the colonizer counter must be set now, not in get_parent(),
+    //otherwise colonizers will be counted twice, once per parent
+    if(patch->size(ADULTS) == 0) patch->nbKolonisers += nfem;
+
     for(unsigned int j = 0; j < nmal; j++) 
       patch->add(MAL, OFFSx, 
                  LCE_Breed_base::makeOffspring( (this->*_make_offspring)(MAL, patch, i) )
                  );
+
+    if(patch->size(ADULTS) == 0) patch->nbKolonisers += nmal;
   }
 }
 // ----------------------------------------------------------------------------------------
@@ -348,9 +353,7 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
   if(LocalPatch != SourcePatch) {
     src_patch->nbEmigrant++;
     
-    if( local_patch->size(ADLTx) == 0 )
-      local_patch->nbKolonisers++;
-    else
+    if( local_patch->size(ADLTx) != 0 ) // only count immigrants, not colonizers
       local_patch->nbImigrant++;
     
   } else
@@ -418,7 +421,7 @@ void LCE_Breed_Selection_Disperse::execute()
   
   if(_npatch != _popPtr->getPatchNbr()) {
     _npatch = _popPtr->getPatchNbr();
-    if(!updateDispMatrix()) fatal("bailing out\n");
+    if(!updateDispMatrix()) fatal("LCE_Breed_Selection_Disperse::execute: bailing out\n");
   }
   
   LCE_Selection_base::resetCounters();  

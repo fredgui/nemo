@@ -709,9 +709,15 @@ bool ParamSet::check_consistency ()
     for(unsigned int i = 0; i < mandatory.size(); ++i)
       message(">>>> \"%s\"\n", mandatory[i].c_str());
 
-    message("\nIf you want to abort now, press Ctrl-C\n\n");
+    message("\n");
 
-    sleep(8);
+    for(unsigned int i = 10; i > 0; i--) {
+      message("\rIf you want to abort now, press Ctrl-C, or wait for %is  ", i);
+      fflush(stdout);
+      sleep(1);
+    }
+
+    message("\n\n");
   }
   //return isOk or check if _isRequired in case no params are set (untouched params)
   return ( isOK | (!_isRequired));

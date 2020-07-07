@@ -65,7 +65,8 @@ private:
   vector< unsigned int >   _numLociPerTrait;
   /** Vector containing a table of number of loci per chromosome for each trait.*/
   vector< unsigned int* >  _numLociPerChrsmPerTrait;
-  /** Vector containing the table of map position for the loci of each trait.*/
+  /** Vector containing the table of map position for the loci of each trait. Positions
+   * are recorded according to the minimum map resolution as used in the lookup table.*/
   vector< unsigned int* >  _locPositionsPerTrait;
   
   /**Vector of tables containing, for each trait, the locus number at which x-overs happen.
@@ -157,6 +158,9 @@ public:
   /** Returns the vector of the first chromosome position for recombination, used for all traits.*/
   vector< bool >& getFirstRecPosition (sex_t SEX) 
   { return _chrsmFirstRecombPosition[SEX]; }
+
+  unsigned int* getLocusPositionTable (trait_t trait)
+  {return _locPositionsPerTrait[ _traits[ trait ] ];}
 };
 
 

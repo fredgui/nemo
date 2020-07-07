@@ -98,13 +98,16 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
   
 //map resolution:
   param_name = prefix + "_genetic_map_resolution";
+
   _mapResolution = (get_parameter(param_name)->isSet() ? get_parameter_value(param_name) : 1);
-//  _map.setResolution(_mapResolution);
+
+  //  _map.setResolution(_mapResolution);
   
   //set map's resolution, depends on current resolution
   //***!! have to update current map if resolution changes !!*** <-----
   //map_resolution = _map.setResolution(map_resolution);
   
+  _recombRate = 0;
   
   reset_recombination_pointers();
 
@@ -131,8 +134,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
       get_parameter(param_name)->getMatrix(&tmp_matx);
       
       if(tmp_matx.getNbRows() != 1) {
-        error("\"%s_recombination_rate\" must be one-dimensional, with chromosome-specific recombination rates as elements.\n", prefix.c_str());
-        return false;
+        return error("\"%s_recombination_rate\" must be one-dimensional, with chromosome-specific recombination rates as elements.\n", prefix.c_str());
       }
       
       _numChromosome = tmp_matx.getNbCols();
@@ -157,8 +159,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
   if ( get_parameter(param_name)->isSet() ) {
     
     if(map_set) {
-      error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",prefix.c_str(), param_name.c_str());
-      return false;
+      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",prefix.c_str(), param_name.c_str());
     }
     //the genetic map gives the position of each locus on the map
     vector< vector<double> > tmp_varmatx;
@@ -200,8 +201,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
   if ( get_parameter(param_name)->isSet() ) {
     
     if(map_set) {
-      error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",param_name.c_str());
-      return false;
+      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",param_name.c_str());
     }
     
     get_parameter(param_name)->getMatrix(&tmp_matx);
@@ -1013,11 +1013,11 @@ void GeneticMap::recombine (sex_t SEX)
       for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; i++) {
       
         
-    	  // RAND::Uniform() : draw position of x-over
-    	  // _totalLength+1 : the +1 is necessary because the lookupTable (the map) starts with position 0
-    	  // 	position 0 should never be drawn as it would suppress recombination b/n two first loci
-    	  // 	it is safe so because the lookupTable has _totalLength +1 elements
-    	  // _lociLookupTable : gives the locus to the right of that 'hit' position
+        // RAND::Uniform() : draw position of x-over
+        // _totalLength+1 : the +1 is necessary because the lookupTable (the map) starts with position 0
+        // 	position 0 should never be drawn as it would suppress recombination b/n two first loci
+        // 	it is safe so because the lookupTable has _totalLength +1 elements
+        // _lociLookupTable : gives the locus to the right of that 'hit' position
         
         
         hit = _lociLookupTable[t][(size_t)(RAND::Uniform()*_recombLength)];
@@ -1035,7 +1035,9 @@ void GeneticMap::recombine (sex_t SEX)
       // record only the positions at which an odd number of x-over happened:
       for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
         
-        if(recIter->second % 2) {_recPositions[SEX][t].push_back(recIter->first); //add locus position
+        if(recIter->second % 2) {
+
+          _recPositions[SEX][t].push_back(recIter->first); //add locus position
         
 //        cout<<recIter->first<<", ";
         }
@@ -1059,6 +1061,13 @@ void GeneticMap::recombine (sex_t SEX)
   }
   
 }
+
+
+//unsigned int* GeneticMap::getLocusPositionTable (trait_t trait)
+//{
+//  return _locPositionsPerTrait[ _traits[ trait ] ];
+//}
+
 // ----------------------------------------------------------------------------------
 // reset_tables
 // ----------------------------------------------------------------------------------
