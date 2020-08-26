@@ -357,7 +357,7 @@ bool LCE_Selection_base::set_sel_model()
     } else if(sel_model == "direct") {
       
       //check if the trait type in the trait table is correct
-      if(_Traits[t] != "delet" || _Traits[t] != "dmi")
+      if(_Traits[t] != "delet" && _Traits[t] != "dmi")
         return error("the selection model \"direct\" does not match with the trait type \"%s\"\n", _Traits[t].c_str());
 
        _getRawFitness.push_back(&LCE_Selection_base::getFitnessDirect);
