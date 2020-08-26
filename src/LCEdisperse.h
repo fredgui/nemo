@@ -76,6 +76,7 @@ public:
   bool checkForwardDispersalMatrix    (TMatrix* mat);
   bool checkBackwardDispersalMatrix   (TMatrix* mat);
   void allocateDispMatrix  (sex_t sex, unsigned int dim);
+  void setIndentityDispMatrix (TMatrix* mat);
   bool setDispMatrix();
   bool setReducedDispMatrix();
   bool updateDispMatrix();

@@ -91,9 +91,24 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
   _disp_propagule_prob = _paramSet->getValue(prefix + "_propagule_prob");
 
 
+  // SET MATRICES FROM INPUT MODELS --------------------------------------------------------
+
+  if(_DispMatrix[0]) delete _DispMatrix[0];
+  _DispMatrix[0] = NULL;
+
+  if(_DispMatrix[1]) delete _DispMatrix[1];
+  _DispMatrix[1] = NULL;
+
+  //skip this if there is only one patch
+  if(_npatch == 1) {
+    warning("not setting the dispersal LCE whith only one patch in the population\n");
+    return false;
+  }
+
   // connectivity matrix is specified in input --------------------------------------------
+
   if(_paramSet->isSet(prefix + "_connectivity_matrix") &&
-     _paramSet->isSet(prefix + "_reduced_matrix"))
+      _paramSet->isSet(prefix + "_reduced_matrix"))
   {
 
     _disp_model=0;
@@ -150,7 +165,7 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
       }
       cout<<"]\n";
     }
-    
+
     cout << "=== male reduced dispersal matrix ===\n";
     for (unsigned int i = 0; i < _npatch; ++i) {
       cout << "  [";
@@ -158,27 +173,26 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
         cout << _reducedDispMatProba[MAL][i][k] << " [" << _reducedDispMat[MAL][i][k] <<"] ";
       }
       cout<<"]\n";
-      
+
     }
 #endif
 
   }
+  // dispersal matrix is specified in input -----------------------------------------------
+
   else if ( (_paramSet->isSet(prefix + "_connectivity_matrix") &&
-             !_paramSet->isSet(prefix + "_reduced_matrix")) ||
-           (!_paramSet->isSet(prefix + "_connectivity_matrix") &&
-            _paramSet->isSet(prefix + "_reduced_matrix")))
+      !_paramSet->isSet(prefix + "_reduced_matrix")) ||
+      (!_paramSet->isSet(prefix + "_connectivity_matrix") &&
+          _paramSet->isSet(prefix + "_reduced_matrix")))
 
   {
     return error("both \"%s_connectivity_matrix\" and \"%s_reduced_matrix\" must be set together\n", prefix.c_str(), prefix.c_str());
   }
 
+  // connectivity or reduced matrices not given in input
   else
 
-  // dispersal matrix is specified in input -----------------------------------------------
   {
-
-    if(_DispMatrix[0]) delete _DispMatrix[0]; //MAL
-    if(_DispMatrix[1]) delete _DispMatrix[1]; //FEM
 
     if(_paramSet->isSet(prefix + "_matrix")) {
 
@@ -209,22 +223,28 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
     }
 
     if( _paramSet->isSet(prefix + "_matrix") ||
-       ( _paramSet->isSet(prefix + "_matrix_fem") && _paramSet->isSet(prefix + "_matrix_mal") )  )
+        ( _paramSet->isSet(prefix + "_matrix_fem") && _paramSet->isSet(prefix + "_matrix_mal") )  )
     {
 
       if(  ( _paramSet->isSet(prefix + "_rate") ||
-           ( _paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")) )
-           || _paramSet->isSet(prefix + "_model") )
+          ( _paramSet->isSet(prefix + "_rate_fem") &&  _paramSet->isSet(prefix + "_rate_mal")) )
+          || _paramSet->isSet(prefix + "_model") )
         warning("parameter \"dispersal_matrix\" takes precedence over parameters \"dispersal_rate\" and \"dispersal_model\"\n");
 
       _disp_model = 0;
 
       if(_DispMatrix[FEM]) {
 
+        //check if we want the Identity matrix
+        if(_DispMatrix[FEM]->length() == 1 && _DispMatrix[FEM]->get(0,0) == 1)
+          setIndentityDispMatrix(_DispMatrix[FEM]);
+
+        //check dimensions
         if(_DispMatrix[FEM]->length() != _npatch*_npatch)
           return error("the size of the female dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
-                _DispMatrix[FEM]->length(),_DispMatrix[FEM]->getNbRows(),_DispMatrix[FEM]->getNbCols(),_npatch*_npatch);
+              _DispMatrix[FEM]->length(),_DispMatrix[FEM]->getNbRows(),_DispMatrix[FEM]->getNbCols(),_npatch*_npatch);
 
+        //check that migration rates sum to 1 per row or column
         if(_isForward) {
           if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
         } else {
@@ -235,11 +255,17 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
       if(_DispMatrix[MAL]) {
 
+        //check if we want the Identity matrix
+        if(_DispMatrix[MAL]->length() == 1 && _DispMatrix[MAL]->get(0,0) == 1)
+          setIndentityDispMatrix(_DispMatrix[MAL]);
+
+        //check dimensions
         if(_DispMatrix[MAL]->length() != _npatch*_npatch)
           return error("the size of the male dispersal matrix is not equal to patch_number X patch_number (%i[%i,%i] != %i)!\n",
-                _DispMatrix[MAL]->length(),_DispMatrix[MAL]->getNbRows(),_DispMatrix[MAL]->getNbCols(),_npatch*_npatch);
+              _DispMatrix[MAL]->length(),_DispMatrix[MAL]->getNbRows(),_DispMatrix[MAL]->getNbCols(),_npatch*_npatch);
 
 
+        //check that migration rates sum to 1 per row or column
         if(_isForward) {
           if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
         } else {
@@ -249,7 +275,8 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
       setReducedDispMatrix();
 
-    } else { // dispersal_matrix is not given in input
+    // dispersal rate is given in input ---------------------------------------------------
+    } else {
 
       if(!_paramSet->isSet(prefix + "_model")) return error("Dispersal model is not set!\n");
 
@@ -286,6 +313,15 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
   return true;
 }
 // ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::setIndentityDispMatrix
+// ----------------------------------------------------------------------------------------
+void LCE_Disperse_base::setIndentityDispMatrix (TMatrix* mat)
+{
+  mat->reset(_npatch, _npatch);
+  mat->assign(0);
+  for(unsigned int i = 0; i < _npatch; ++i) mat->set(i, i, 1);
+}
+// ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::updateDispMatrix
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::updateDispMatrix()
@@ -293,7 +329,7 @@ bool LCE_Disperse_base::updateDispMatrix()
   //called by the 'execute' function when a change in patch number is detected
 
   if ( getDispersalModel() == 0 )
-    return error("cannot update the dispersal matrix provided in input when number of populations changes.\n");
+    return error("cannot update the dispersal matrix provided in input when the number of population changes.\n");
 
   return setDispMatrix();
 }
@@ -432,20 +468,20 @@ bool LCE_Disperse_base::setDispMatrix ()
 {
 
   switch ( getDispersalModel() ) {
-    case 1:
-      if( !setIsland_MigrantPool_Matrix() ) return false;
-      break;
-    case 2:
-      if( !setIsland_PropagulePool_Matrix() ) return false;
-      break;
-    case 3:
-      if( !setSteppingStone1DMatrix() ) return false;
-      break;
-    case 4:
-      if( !setLatticeMatrix() ) return false;
-      break;
-    default:
-      return error("Dispersal model '%i' not yet implemented\n",getDispersalModel());
+  case 1:
+    if( !setIsland_MigrantPool_Matrix() ) return false;
+    break;
+  case 2:
+    if( !setIsland_PropagulePool_Matrix() ) return false;
+    break;
+  case 3:
+    if( !setSteppingStone1DMatrix() ) return false;
+    break;
+  case 4:
+    if( !setLatticeMatrix() ) return false;
+    break;
+  default:
+    return error("Dispersal model '%i' not yet implemented\n",getDispersalModel());
   }
 
   if(_isForward) {
@@ -495,6 +531,11 @@ bool LCE_Disperse_base::setIsland_MigrantPool_Matrix()
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::setIsland_PropagulePool_Matrix()
 {
+#ifdef _DEBUG_
+  cout<<"setIsland_PropagulePool_Matrix(_npatch="<<_npatch<<", _mal_rate="
+      <<_mal_rate<<", _fem_rate="<<_fem_rate<<")"<<endl;
+#endif
+
   allocateDispMatrix(MAL, _npatch);
   allocateDispMatrix(FEM, _npatch);
 
@@ -507,7 +548,7 @@ bool LCE_Disperse_base::setIsland_PropagulePool_Matrix()
 
   double propagulePHI = getPropaguleProb();
   double c1 = (1 - _fem_rate), c2 = (_fem_rate*propagulePHI),
-	c3 = (_fem_rate*(1.0 - propagulePHI)/(_npatch-2));
+      c3 = (_fem_rate*(1.0 - propagulePHI)/(_npatch-2));
 
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
@@ -693,7 +734,7 @@ bool LCE_Disperse_base::setLatticeMatrix()
 // LCE_Disperse_base::setBasicLatticeMatrix
 // ----------------------------------------------------------------------------------------
 bool LCE_Disperse_base::setBasicLatticeMatrix(int rows, int cols, double phi_mal, double phi_fem,
-                                              double disp_mal, double disp_fem)
+    double disp_mal, double disp_fem)
 {
   TMatrix* mmat = _DispMatrix[MAL];
   TMatrix* fmat = _DispMatrix[FEM];
@@ -791,15 +832,15 @@ bool LCE_Disperse_base::setBasicLatticeMatrix(int rows, int cols, double phi_mal
   } //x
 
   switch((unsigned int)get_parameter_value(_prefix + "_border_model")) {
-    case 1:
-      return setLatticeTorrusMatrix(rows, cols, disp_mal, disp_fem, &grid);
-    case 2:
-      return setLatticeReflectingMatrix(rows, cols, &grid);
-    case 3:
-      return setLatticeAbsorbingMatrix();
-    default:
-      error("parameter \"%s_border_model\" accepts only three values: [1,2,3]\n", _prefix.c_str());
-      break;
+  case 1:
+    return setLatticeTorrusMatrix(rows, cols, disp_mal, disp_fem, &grid);
+  case 2:
+    return setLatticeReflectingMatrix(rows, cols, &grid);
+  case 3:
+    return setLatticeAbsorbingMatrix();
+  default:
+    error("parameter \"%s_border_model\" accepts only three values: [1,2,3]\n", _prefix.c_str());
+    break;
   }
 
   return false;
@@ -911,7 +952,7 @@ bool LCE_Disperse_base::setLatticeTorrusMatrix(int rows, int cols, double disp_m
       }
     }
   }
-//the matrix is symmetrical no need to transpose for backward migration
+  //the matrix is symmetrical no need to transpose for backward migration
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -969,7 +1010,7 @@ bool LCE_Disperse_base::setLatticeAbsorbingMatrix()
   double sum;
 
   if(_isForward) {
-  //set the absorbing patch probs to 1 - sum(row)
+    //set the absorbing patch probs to 1 - sum(row)
     for(unsigned int i = 0; i < _npatch; ++i) {
       sum = 0;
       for (unsigned int j = 0; j < _npatch; ++j) {
@@ -985,7 +1026,7 @@ bool LCE_Disperse_base::setLatticeAbsorbingMatrix()
       }
       mmat->set(i, _npatch, 1.0 - sum);
     }
-  //backward migration:
+    //backward migration:
   }else {
     //the missing immigrant rate from non-existing patches must be added to the "philopatric" rate
     for(unsigned int i = 0; i < _npatch; ++i) {
@@ -1015,7 +1056,7 @@ bool LCE_Disperse_base::setLatticeAbsorbingMatrix()
  The migration rates are stored in a reduced dispersal matrix. The original dispersal matrices
  are cleared (de-allocated).
  This offers a double speed-up compared to the classical method.
-*/
+ */
 bool LCE_Disperse_base::setReducedDispMatrix()
 {
   unsigned int border_model = (unsigned int)get_parameter_value(_prefix + "_border_model");
@@ -1028,9 +1069,9 @@ bool LCE_Disperse_base::setReducedDispMatrix()
 
 #ifdef _DEBUG_
   message("== Dispersal matrices ==\n");
-    _DispMatrix[FEM]->show_up();
-    _DispMatrix[MAL]->show_up();
-  message("number of patches is: %i\n",num_patch);
+  _DispMatrix[FEM]->show_up();
+  _DispMatrix[MAL]->show_up();
+  message("== setting reduced dispersal matrices ==\n");
 #endif
 
   // purge the connectivity and reduced dipsersal matrices
@@ -1088,11 +1129,6 @@ bool LCE_Disperse_base::setReducedDispMatrix()
       _reducedDispMat[FEM][i].push_back(ordered_rates_fem.begin()->second);
       _reducedDispMatProba[FEM][i].push_back(ordered_rates_fem.begin()->first);
 
-//      //bug fix for the case of 2 patches only (for some reason the second patch recieves only one value...???)
-//      if(p == ordered_rates_fem.begin() && (_reducedDispMat[FEM][i].size() < ordered_rates_fem.size()) ) {
-//        _reducedDispMat[FEM][i].push_back(p->second);
-//        _reducedDispMatProba[FEM][i].push_back(p->first);
-//      }
     }
 
     //same for the male dispersal matrices
@@ -1113,10 +1149,6 @@ bool LCE_Disperse_base::setReducedDispMatrix()
       _reducedDispMat[MAL][i].push_back(ordered_rates_mal.begin()->second);
       _reducedDispMatProba[MAL][i].push_back(ordered_rates_mal.begin()->first);
 
-//      if(p == ordered_rates_mal.begin() && (_reducedDispMat[MAL][i].size() < ordered_rates_mal.size()) ) {
-//        _reducedDispMat[MAL][i].push_back(p->second);
-//        _reducedDispMatProba[MAL][i].push_back(p->first);
-//      }
     }
   }
 
@@ -1127,16 +1159,16 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   }
 
 #ifdef _DEBUG_
-    cout << "=== female reduced dispersal matrix ===\n";
+  cout << "=== female reduced dispersal matrix ===\n";
   for (unsigned int i = 0; i < num_patch; ++i) {
     cout << "  [";
     for (unsigned int k = 0; k < _reducedDispMat[FEM][i].size(); k++) {
-      cout <<"rate: "<< _reducedDispMatProba[FEM][i][k] << " -> " << _reducedDispMat[FEM][i][k];
+      cout <<"  rate: "<< _reducedDispMatProba[FEM][i][k] << " -> " << _reducedDispMat[FEM][i][k];
     }
     cout<<"]\n";
   }
 
-    cout << "=== male reduced dispersal matrix ===\n";
+  cout << "=== male reduced dispersal matrix ===\n";
   for (unsigned int i = 0; i < num_patch; ++i) {
     cout << "  [";
     for (unsigned int k = 0; k < _reducedDispMat[MAL][i].size(); k++) {
@@ -1199,7 +1231,7 @@ LCE_Disperse_ConstDisp::LCE_Disperse_ConstDisp ()
 {
 
   ParamUpdater< LCE_Disperse_ConstDisp > * updater =
-  new ParamUpdater< LCE_Disperse_ConstDisp > (&LCE_Disperse_ConstDisp::setParameters);
+      new ParamUpdater< LCE_Disperse_ConstDisp > (&LCE_Disperse_ConstDisp::setParameters);
 
   LCE_Disperse_base::addParameters("dispersal", updater);
 }
@@ -1212,31 +1244,31 @@ bool LCE_Disperse_ConstDisp::setParameters(string prefix)
   if(!LCE_Disperse_base::setBaseParameters(prefix)) return false;
 
   switch ( getDispersalModel() ) {
-    case 0: //dispersal matrix given in input
-    case 1:
-    case 3:
-    case 4:
-      doMigration = &LCE_Disperse_ConstDisp::Migrate;
-      break;
-    case 2:
-      doMigration = &LCE_Disperse_ConstDisp::Migrate_propagule;
-      break;
-    default:
-      return error("\nDispersal model '%i' not yet implemented\n",getDispersalModel());
+  case 0: //dispersal matrix given in input
+  case 1:
+  case 3:
+  case 4:
+    doMigration = &LCE_Disperse_ConstDisp::Migrate;
+    break;
+  case 2:
+    doMigration = &LCE_Disperse_ConstDisp::Migrate_propagule;
+    break;
+  default:
+    return error("\nDispersal model '%i' not yet implemented\n",getDispersalModel());
   }
 
   switch ((int)get_parameter_value(prefix + "_border_model")) {
-    case -1:
-    case 1:
-    case 2:
-      doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatch;
-      break;
-    case 3:
-      doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder;
-      break;
-    default:
-      return error("\nDispersal border model '%i' not yet implemented\n",
-            (int)get_parameter_value(prefix + "_border_model"));
+  case -1:
+  case 1:
+  case 2:
+    doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatch;
+    break;
+  case 3:
+    doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder;
+    break;
+  default:
+    return error("\nDispersal border model '%i' not yet implemented\n",
+        (int)get_parameter_value(prefix + "_border_model"));
   }
   return true;
 }
@@ -1247,7 +1279,7 @@ void LCE_Disperse_ConstDisp::execute ()
 {
 #ifdef _DEBUG_
   message("LCE_Disperse_ConstDisp::execute (Patch nb: %i offsprg nb: %i adlt nb: %i "
-          ,_popPtr->getPatchNbr(), _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
+      ,_popPtr->getPatchNbr(), _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
 #endif
   //check whether the number of patches changed during simulation:
   if(_npatch != _popPtr->getPatchNbr()) {
@@ -1362,15 +1394,15 @@ void LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder (sex_t SEX, unsigned i
 LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disp","")
 {
   ParamUpdater<LCE_SeedDisp> * updater =
-  new ParamUpdater<LCE_SeedDisp> (&LCE_SeedDisp::setParameters);
+      new ParamUpdater<LCE_SeedDisp> (&LCE_SeedDisp::setParameters);
 
-//  cout << "calling LCE_SeedDisp()\n";
+  //  cout << "calling LCE_SeedDisp()\n";
 
   set_event_name("seed_disp"); //this resets the paramset, erases the params added by LCE_Disperse_ConstDisp
 
   addParameters("seed_disp", updater);
 
-//  get_paramset()->show_up();
+  //  get_paramset()->show_up();
 }
 // ----------------------------------------------------------------------------------------
 
@@ -1379,10 +1411,10 @@ LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disp","")
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_EvolDisp::LCE_Disperse_EvolDisp ()
 : LifeCycleEvent("disperse_evoldisp",""), _fem_cost(-1.0), _mal_cost(-1.0),
-_fdisp_trait_link(0), _mdisp_trait_link(0)
+  _fdisp_trait_link(0), _mdisp_trait_link(0)
 {
   ParamUpdater<LCE_Disperse_EvolDisp> * updater =
-  new ParamUpdater<LCE_Disperse_EvolDisp> (&LCE_Disperse_EvolDisp::setParameters);
+      new ParamUpdater<LCE_Disperse_EvolDisp> (&LCE_Disperse_EvolDisp::setParameters);
 
   LCE_Disperse_base::addParameters("dispersal", updater);
 
@@ -1418,7 +1450,7 @@ bool LCE_Disperse_EvolDisp::setParameters ()
   _fdisp_trait_link = _popPtr->getTraitIndex("fdisp");
   _mdisp_trait_link = _popPtr->getTraitIndex("mdisp");
 
-   // connectivity matrix is specified in input --------------------------------------------
+  // connectivity matrix is specified in input --------------------------------------------
   if(_paramSet->isSet(_prefix + "_connectivity_matrix")) {
 
     _disp_model=0;
@@ -1434,7 +1466,7 @@ bool LCE_Disperse_EvolDisp::setParameters ()
       _reducedDispMat[FEM].push_back(vector<double>());
 
       for (unsigned int j = 0; j < _reducedDispMat[0][i].size(); ++j) {
-//        _reducedDispMat[0][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
+        //        _reducedDispMat[0][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
         _reducedDispMat[FEM][i].push_back( _reducedDispMat[0][i][j] );
       }
     }
@@ -1475,28 +1507,28 @@ bool LCE_Disperse_EvolDisp::setParameters ()
     exec = &LCE_Disperse_EvolDisp::exec_evol2sex;
 
   switch ( getDispersalModel() ) {
-    case 0:
-    case 1:
-      getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Island;
-      break;
-    case 2:
-      getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Island_Propagule;
-      break;
-    case 3:
-      getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_SteppingStone1D;
-      break;
-    case 4:
-    {
-      if(!LCE_Disperse_base::setLatticeMatrix()) return false;
-      if(!LCE_Disperse_base::setReducedDispMatrix()) return false;
-      getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Lattice;
-      break;
-    }
-    default: {
-      error("\nDispersal model %i not yet implemented with evolving dispersal!\n",
-            getDispersalModel());
-      return false;
-    }
+  case 0:
+  case 1:
+    getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Island;
+    break;
+  case 2:
+    getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Island_Propagule;
+    break;
+  case 3:
+    getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_SteppingStone1D;
+    break;
+  case 4:
+  {
+    if(!LCE_Disperse_base::setLatticeMatrix()) return false;
+    if(!LCE_Disperse_base::setReducedDispMatrix()) return false;
+    getAimedPatch = &LCE_Disperse_EvolDisp::Migrate_Lattice;
+    break;
+  }
+  default: {
+    error("\nDispersal model %i not yet implemented with evolving dispersal!\n",
+        getDispersalModel());
+    return false;
+  }
   }
   return true;
 }
@@ -1507,7 +1539,7 @@ void LCE_Disperse_EvolDisp::execute ()
 {
 #ifdef _DEBUG_
   message("LCE_Disperse_EvolDisp::execute (Patch nb: %i offsprg nbr: %i)\n"
-          ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ));
+      ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ));
 #endif
   if( getDispersalModel() == 2 ) setPropaguleTargets();
 
@@ -1691,6 +1723,6 @@ unsigned int LCE_Disperse_EvolDisp::Migrate_SteppingStone1D(unsigned int home)
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_EvolDisp::Migrate_Lattice(unsigned int home)
 {
- //take one of the two, no difference b/n males and females
+  //take one of the two, no difference b/n males and females
   return( _reducedDispMat[0][home][ RAND::Uniform( _reducedDispMat[0][home].size() ) ] );
 }
