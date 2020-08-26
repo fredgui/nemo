@@ -3,7 +3,7 @@
  *  @file metapop.cc
  *  Nemo2
  *
- *  Copyright (C) 2006-2015 Frederic Guillaume
+ *  Copyright (C) 2006-2020 Frederic Guillaume
  *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
@@ -758,46 +758,29 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
       loadSourcePopulation();
     }
     
-    // once the data is loaded in the _source Metapop, we can use it to fill in the current Metapop:
-    
-    if(_source_preserve) {
-      
-      //load in preserve mode
-      // i.e. make a copy of the saved pop
-      // the population structure in the source is preserved
-      // patches are loaded sequentially using the same patch index as in the source
-      // the number of individuals loaded per patch will match that of the source
-      
-      setPopulationFromSourceInPreserveMode();
-      
-    } else {
-      
-      // the individuals are put in a big bag, destroying the existing structure
-      // individuals will be randomly drawn from this bag with replacement
-      
-      setPopulationFromSource();
-      
+    if(_source_filetype == ".bin") {
+      // once the data is loaded in the _source Metapop, we can use it to fill in the current Metapop:
+      // this only applies to binary file loading, trait file loading is done directly
+      if(_source_preserve) {
+
+        //load in preserve mode
+        // i.e. make a copy of the saved pop
+        // the population structure in the source is preserved
+        // patches are loaded sequentially using the same patch index as in the source
+        // the number of individuals loaded per patch will match that of the source
+
+        setPopulationFromSourceInPreserveMode();
+
+      } else {
+
+        // the individuals are put in a big bag, destroying the existing structure
+        // individuals will be randomly drawn from this bag with replacement
+
+        setPopulationFromSource();
+
+      }
+
     }
-    
-
-    //@TODO double check memory management here, same source may be used by several replicates
-    // pointer reset in Metapop::clear
-    // de-allocating here may free memory for the current sim though
-
-    // tell the BinaryDataLoader to clean up its state:
-    // memory will be freed
-    
-//    if(_source_filetype == ".bin") {
-//
-//      _loader.clear();
-//      _source = NULL;
-//
-//    } else {
-//
-//      if(_source) delete _source;
-//      _source = NULL;
-//
-//    }
     
   } else {
     
@@ -814,7 +797,8 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
   message("+++loaded age is: %i \n", _currentAge);
 #endif
   
-  if(_currentAge == NONE) warning("Metapop::setPopulation: generation 0 is empty!!\n");
+  if(_currentAge == NONE && size() == 0)
+    warning("Metapop::setPopulation: generation 0 is empty!!\n");
 }
 // ----------------------------------------------------------------------------------------
 // setPopulationFromSourceInPreserveMode
@@ -1001,22 +985,28 @@ void Metapop::loadSourcePopulation( )
     
   }
   
-  if(_source_filetype == ".bin")
-    loadPopFromBinarySource(filename);
-  else
-    loadPopFromTraitFile(filename);
-  
-  if(_source->size() == 0)  fatal("source population is empty!\n");
-  else {
-    if(_source->size(OFFSPRG) != 0)
-      _source->setCurrentAge( (_source->getCurrentAge() | OFFSPRG) );
+  if(_source_filetype == ".bin") {
 
-    if(_source->size(ADULTS)  != 0)
-      _source->setCurrentAge( (_source->getCurrentAge() | ADULTS)  );
-  }
-  
+    // loading pop from a binary file
+
+    loadPopFromBinarySource(filename);
+
+    if(_source->size() == 0)  fatal("source population is empty!\n");
+    else {
+      if(_source->size(OFFSPRG) != 0)
+        _source->setCurrentAge( (_source->getCurrentAge() | OFFSPRG) );
+
+      if(_source->size(ADULTS)  != 0)
+        _source->setCurrentAge( (_source->getCurrentAge() | ADULTS)  );
+    }
+
+  } else
+    // loading pop from a trait's genotype text file
+    loadPopFromTraitFile(filename);
+
 #ifdef _DEBUG_
-  message("+++source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
+  if(_source)
+    message("+++source pop loaded: offspring: %i f, %i m; adults: %i f, %i m\n", _source->size(FEM,OFFSPRG),
           _source->size(MAL,OFFSPRG), _source->size(FEM,ADULTS), _source->size(MAL,ADULTS));
 #endif
 }
@@ -1140,17 +1130,17 @@ void Metapop::loadPopFromBinarySource( string &filename )
 // ----------------------------------------------------------------------------------------
 void Metapop::loadPopFromTraitFile( string &filename )
 {
-  if(_source != NULL) delete _source;
-  
-  _source = new Metapop();
-  _source->setMPImanager( _mpimgr );
-  
-  //the population's parameters from current params
-  _source->set_paramsetFromCopy((*this->get_paramset()));
-  
-  //we need this to be able to create new individuals in the source:
-  _source->init( );
-  _source->makePrototype(this->getTraitPrototypes());
+  if(_source != NULL) _source = NULL;
+//
+//  _source = new Metapop();
+//  _source->setMPImanager( _mpimgr );
+//
+//  //the population's parameters from current params
+//  _source->set_paramsetFromCopy((*this->get_paramset()));
+//
+//  //we need this to be able to create new individuals in the source:
+//  _source->init( );
+//  _source->makePrototype(this->getTraitPrototypes());
   
   //now read data from genotype file:
   FileServices *FS = SIMenv::MainSim->get_FileServices();
@@ -1160,12 +1150,29 @@ void Metapop::loadPopFromTraitFile( string &filename )
   if(!file)
     fatal("no file reader exists with source file extension \"%s\".\n",_source_filetype.c_str());
   
-  file->set_pop_ptr(_source);
-  
+  //attach the source pop to the reader
+  file->set_pop_ptr(this);
+
+//  cout << "\n --- pop size BEFORE loading inds from genotype file: "<<size()<<endl;
+
+  //read the genotypes from files into the source metapop object
   file->FHread(filename);
   
-  if(_source->size() == 0)
-    fatal("source population in file \"%s\" is empty.\n",filename.c_str());
+
+//  cout << "\n --- pop size AFTER loading inds from genotype file: "<<size()<<endl;
+
+  if(size() == 0)
+      fatal("source population in file \"%s\" is empty.\n",filename.c_str());
+
+
+  if(size( ADULTS ) != 0)
+    _currentAge |= ADULTS;
+
+  if(size( OFFSPRG ) != 0)
+    _currentAge |= OFFSPRG;
+
+//  if(_source->size() == 0)
+//    fatal("source population in file \"%s\" is empty.\n",filename.c_str());
 }
 // ----------------------------------------------------------------------------------------
 //  Metapop::reset
@@ -1189,16 +1196,19 @@ void Metapop::clear()
   message("Metapop::clear\n");
 #endif
   
-  for(unsigned int i = 0; i < _vPatch.size(); ++i) delete _vPatch[i];
+  for(unsigned int i = 0; i < _vPatch.size(); ++i)
+    delete _vPatch[i];
   
   _vPatch.clear();
   
   _patchNbr = 0;
-  
-  //  purgeRecyclingPOOL();
-  
-  if(_source) delete _source;
-  _source = NULL;
+
+  // clean up source metapop only when the source is NOT a binary file
+  if(_source && _source_filetype != ".bin") {
+    delete _source;
+    _source = NULL;
+  }
+
 }
 // ----------------------------------------------------------------------------------------
 // setCurrentAge
