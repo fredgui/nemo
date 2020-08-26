@@ -133,7 +133,10 @@ public:
     double K = (double)patch->get_K(SEX);
     double r = _growthRates[ patch->getID() ];
     double N = (double)patch->size(ADLTx);
-    return (unsigned int)ceil(N + r*N*((K-N)/K));
+    if( K <= N )
+      return K;
+    else
+      return (unsigned int)ceil(N + r*N*((K-N)/K));
   }
   /**The number of offspring produced is drawn from a Poisson with mean equal to the logistic growth predicate.*/
   unsigned int stochasticLogisticGrowth (Patch* patch, sex_t SEX) 

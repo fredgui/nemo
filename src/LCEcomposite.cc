@@ -154,7 +154,11 @@ bool LCE_Breed_Disperse::setParameters ()
       _get_patchFecundity = &LCE_Breed_Disperse::instantGrowth;
       break;
   }
-  
+  //mean fecundity
+  if(_mean_fecundity->get(0,0) == -1) //wasn't set
+    if(model > 3 && model < 8) //4 - 7: conditional logistic growth, fecundity growth
+      return error("parameter \"mean_fecundity\" is needed with growth models 4 to 7 in LCE breed_disperse\n");
+
   //growth rate
   if (model > 1 && model < 6) {
     
@@ -324,8 +328,9 @@ Individual* LCE_Breed_Disperse::mate_full_selfing(sex_t SEX, Patch *patch, unsig
 // LCE_Breed_Disperse::mate_cloning
 // ----------------------------------------------------------------------------------------
 Individual* LCE_Breed_Disperse::mate_cloning(sex_t SEX, Patch *patch, unsigned int LocalPatch)
-{    
-  return LCE_Breed_base::breed_cloning(get_parent(FEM, FEM, patch, LocalPatch), NULL, LocalPatch);
+{
+  Individual *mom = get_parent(FEM, FEM, patch, LocalPatch);
+  return LCE_Breed_base::breed_cloning(mom, mom, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::get_parent
