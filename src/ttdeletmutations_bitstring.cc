@@ -1153,62 +1153,69 @@ void TTDeletMutBitstrFH::FHwrite()
     FILE<<"loc"<<i+1<<" ";
   
   FILE<<"age sex ped origin ID"<<endl;
-  
+
   if(_FHLinkedTrait->get_iscontinuous()){
+
     float *s = _FHLinkedTrait->get_s_continous();
+
     float *hs = _FHLinkedTrait->get_hs_continous();
-    FILE<<"-1 ";
+
+    FILE<<"-1 ";                  //'pop'
+
     for(int i = 0; i < nb_locus; i++)
       FILE<< s[i] << " " ;
-    FILE<<"-1 -1 -1 -1"<< endl;
-    
+
+    FILE<<"-1 -1 -1 -1 -1"<< endl; //'age' 'sex' 'ped' 'origin' 'ID'
+
     FILE<<"-1 ";
+
     for(int i = 0; i < nb_locus; i++)
       FILE<< hs[i] << " " ;
-    FILE<<"-1 -1 -1 -1"<< endl;
+
+    FILE<<"-1 -1 -1 -1 -1"<< endl;
   }    
-  
+
   for (int i = 0; i < patchNbr; ++i) {
-    
+
     current_patch = _pop->getPatch(i);
-    
+
     for(unsigned int s=0; s < 2; ++s ) {
 
       SEX = static_cast<sex_t> (s);
 
       for (unsigned int j = 0, size = current_patch->size(SEX, OFFSx); j < size; ++j) {
-      
 
-      FILE<<i+1<<" ";
-      ind = current_patch->get(SEX, OFFSx, j);
-      seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-      
-      for(int k = 0; k < nb_locus; ++k)
-        FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
-      
-      FILE << OFFSPRG << " " << SEX << " " << ind->getPedigreeClass() << " " 
-           << ind->getHome()<<" "<<ind->getID()<<endl;
+
+        FILE<<i+1<<" ";
+        ind = current_patch->get(SEX, OFFSx, j);
+        seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        for(int k = 0; k < nb_locus; ++k)
+          FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
+
+        FILE << OFFSPRG << " " << SEX << " " << ind->getPedigreeClass() << " "
+            << ind->getHome()<<" "<<ind->getID()<<endl;
+      }
     }
-    }
-    
-    
+
+
     for(unsigned int s=0; s < 2; ++s ) {
 
       SEX = static_cast<sex_t> (s);
 
       for (unsigned int j = 0, size = current_patch->size(SEX, ADLTx); j < size; ++j) {
-      
 
-      FILE<<i+1<<" ";
-      ind = current_patch->get(SEX, ADLTx, j);
-      seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-      
-      for(int k = 0; k < nb_locus; ++k)
-        FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
-      
-      FILE << ADULTS << " " << SEX << " " << ind->getPedigreeClass() << " " 
-           << ind->getHome()<<" "<<ind->getID()<<endl;
-    }
+
+        FILE<<i+1<<" ";
+        ind = current_patch->get(SEX, ADLTx, j);
+        seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        for(int k = 0; k < nb_locus; ++k)
+          FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
+
+        FILE << ADULTS << " " << SEX << " " << ind->getPedigreeClass() << " "
+            << ind->getHome()<<" "<<ind->getID()<<endl;
+      }
     }
 
   }
@@ -1232,6 +1239,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   if(!FILE) fatal("could not open DELET input file \"%s\"\n",filename.c_str());
   
   unsigned int genot, age, sex, ped, origin, xline = 0;
+  unsigned long ID;
   int pop;
   age_idx agex;
   Individual *ind;
@@ -1241,18 +1249,24 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   seq[1] = new bitstring(nb_locus);
   
   double* effects[2];
-  int lnbr = 2;
+  int lnbr = 3;
   
   effects[0] = new double [nb_locus];
   effects[1] = new double [nb_locus];
   
-  string str;
-  for (unsigned int i = 0; i < nb_locus+5; ++i) {
+  string str;  // swallow header line, read pop + num locus + 5 info fields
+  for (unsigned int i = 0; i < nb_locus + 6; ++i) {
     FILE>>str;
   }
 
+  if(!FILE)
+    fatal("reading delet genotypes from \"%s\" failed (expecting %i elements per line)\n",
+        filename.c_str(), nb_locus + 6);
+
+
+  // read until EOF
+  xline = 0;
   while(FILE>>pop) {
-    //FILE;
 
     if(pop > (int)patchNbr)
       fatal("Patch number found in file exceeds number of patches in the population.\n");
@@ -1263,8 +1277,12 @@ void TTDeletMutBitstrFH::FHread (string& filename)
         FILE>>effects[xline][i];
       }
       
-      for(unsigned int i = 0; i < 4; ++i)
+      for(unsigned int i = 0; i < 5; ++i)
         FILE>>str;
+
+      if(!FILE)
+        fatal("reading delet genotypes from \"%s\" failed (expecting %i elements per line)\n",
+            filename.c_str(), nb_locus + 6);
 
       xline++;
     }
@@ -1277,47 +1295,64 @@ void TTDeletMutBitstrFH::FHread (string& filename)
         all0 = (unsigned char) genot/10;
         all1 = (unsigned char) genot%10;
         
-        if(all0 <= 2) {
+        if(all0 <= 1) {
         
           if(all0) seq[0]->set(i);
         
         } else {
           error("in DELET input file at line %i, locus %i : \
-                first allele value %d is greater than 2!\n", lnbr, i+1, all0);
+                first allele value %d is greater than 1!\n", lnbr, i+1, all0);
           fatal("Please check the input file.\n");
         }
         
-        if(all1 <= 2){
+        if(all1 <= 1){
           
           if(all1) seq[1]->set(i);
         
         } else {
           error("in DELET input file at line %i, locus %i : \
-                second allele value %i is greater than 2!\n", lnbr, i+1, all1);
+                second allele value %i is greater than 1!\n", lnbr, i+1, all1);
           fatal("Please check the input file.\n");
         }
       }
       
-      FILE >> age >> sex >> ped >> origin;
-      
+      FILE >> age >> sex >> ped >> origin >> ID;
+
+      if(!FILE)
+        fatal("reading delet genotypes from \"%s\" failed (expecting %i elements per line)\n",
+            filename.c_str(), nb_locus + 6);
+
       agex = (age == ADULTS ? ADLTx : OFFSx);
       
-      ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
+      ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin);
       ind->setPedigreeClass((unsigned char)ped);
       ind->setAge(age);
+      ind->setHome(origin);
       trait = dynamic_cast<TTDeletMutations_bitstring*> (ind->getTrait(_FHLinkedTraitIndex));
-      trait->set_sequence(seq);
-      
-//      ind->show_up();
-      
+      trait->set_sequence(seq);   //copy the sequence
+      trait->set_value();         //sets the hetero- and homozygosity counters
+
       _pop->getPatch(pop-1)->add(static_cast<sex_t> (sex), agex, ind);
+
+      seq[0]->reset();
+      seq[1]->reset();
+
     }
+
     lnbr++;
     
   }
 
   FILE.close();
   
+  // set the mutation effects from the input file:
+  TProtoDeletMutations_bitstring* proto = dynamic_cast<TProtoDeletMutations_bitstring*>( _FHLinkedTrait );
+
+  for(unsigned int i = 0; i < nb_locus; ++i) {
+    proto->set_effect(1, i, effects[0][i]);  // the order is swapt in the proto, hs first, then s
+    proto->set_effect(0, i, effects[1][i]);
+  }
+
   delete seq[0];
   delete seq[1];
   delete [] effects[0];
