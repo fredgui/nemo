@@ -47,14 +47,19 @@ _mating_system(0), _mating_proportion(1), _mean_fecundity(0), _sd_fecundity(0),
 _do_inherit(0), _mating_males(0), _alpha_male(0),
 //_growthRates(0),
 MatingFuncPtr(0),
-DoBreedFuncPtr(0), FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
-//,GetPatchFecundityFuncPtr(0)
+DoBreedFuncPtr(0), PopModelFuncPtr(0),
+FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
+
 {
   ParamUpdater<LCE_Breed_base> * updater = new ParamUpdater<LCE_Breed_base> (&LCE_Breed_base::setMatingSystem);
   
   add_parameter("mating_system",INT,true,true,1,6, updater);
   add_parameter("mating_proportion",DBL,false,true,0,1,updater);
   add_parameter("mating_males",INT,false,false,0,0, updater);
+  add_parameter("mating_isWrightFisher", BOOL, false, false, 0, 0, updater);
+
+  add_parameter("patch_capacity",INT,false,false,0,0, updater); // this to check on patch settings at init
+
 //  add_parameter("growth_model", INT, false, true, 1, 7, updater);
 //  add_parameter("growth_rate", DBL, false, false, 0, 0, updater);
   
@@ -92,9 +97,18 @@ bool LCE_Breed_base::setMatingSystem ()
   
   //set the mating functions ptr:
   CheckMatingConditionFuncPtr = &LCE_Breed_base::checkNoSelfing;
+
   DoBreedFuncPtr = &LCE_Breed_base::breed;
+
   _do_inherit = true; //is true unless the mating system is cloning
   
+  //by default, the population is not kept at constant size, ie not Wright-Fisher
+  PopModelFuncPtr = &LCE_Breed_base::NonWrightFisherPopulation;
+
+  if(get_parameter("mating_isWrightFisher")->isSet())
+    PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation;
+
+
   switch(_mating_system) {
     //random mating:
     case 1:
@@ -138,6 +152,13 @@ bool LCE_Breed_base::setMatingSystem ()
         MatingFuncPtr = &LCE_Breed_base::partialSelfing;
       
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
+
+      if(get_parameter("patch_capacity")->isSet()){
+
+        fatal("\"mating_system 4\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+
+      }
+
       break;
     }
     //cloning
@@ -149,15 +170,29 @@ bool LCE_Breed_base::setMatingSystem ()
         MatingFuncPtr = &LCE_Breed_base::partialSelfing;
  
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkCloning;
+
       DoBreedFuncPtr = &LCE_Breed_base::breed_cloning;
-      //      _do_inherit = false;
+
+      if(get_parameter("patch_capacity")->isSet()){
+
+        fatal("\"mating_system 5\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+
+      }
+
       break;
     }
-    //random mating in Wright-Fisher model with hermaphrodites:
+    //random mating with hermaphrodites:
     case 6:
     {
       MatingFuncPtr = &LCE_Breed_base::random_hermaphrodite;
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
+
+      if(get_parameter("patch_capacity")->isSet()){
+
+        fatal("\"mating_system 6\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+
+      }
+
       break;
     }
       
@@ -412,38 +447,16 @@ Individual* LCE_Breed_base::breed_cloning(Individual* mother, Individual* father
   return newind;
 }
 // ----------------------------------------------------------------------------------------
-
-//                             LCE_Breed
-
+// LCE_Breed_base::NonWrightFisherPopulation
 // ----------------------------------------------------------------------------------------
-// LCE_Breed::setParameters
-// ----------------------------------------------------------------------------------------
-bool LCE_Breed::setParameters ( )
-{ 
-  return LCE_Breed_base::setParameters( ); 
-}
-// ----------------------------------------------------------------------------------------
-// LCE_Breed::execute
-// ----------------------------------------------------------------------------------------
-void LCE_Breed::execute()
+void LCE_Breed_base::NonWrightFisherPopulation ()
 {
   Patch* patch;
   Individual* mother;
   Individual* father;
   Individual* NewOffsprg;
   unsigned int nbBaby;
-#ifdef _DEBUG_
-  message("LCE_Breed::execute (Patch nb: %i offsprg nb: %i adlt nb: %i)\n"
-          ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ));
-#endif
-  
-  if(_popPtr->size(OFFSPRG) != 0) {
-    warning("offspring containers not empty at time of breeding, flushing.\n");
-    _popPtr->flush(OFFSx);
-  }
-  //because mean fecundity can be patch-specific, we have to check whether the patch number changed
-  if (_mean_fecundity->getNbCols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
-  
+
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
     patch = _popPtr->getPatch(i);
@@ -473,4 +486,83 @@ void LCE_Breed::execute()
       
     }
   }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::WrightFisherPopulation
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_base::WrightFisherPopulation ()
+{
+  Patch* patch = 0;
+  Individual* mother = 0;
+  Individual* father = 0;
+  Individual* NewOffsprg = 0;
+  unsigned int indexOfMother = 0;
+  unsigned int size = 0;
+
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+
+    patch = _popPtr->getPatch(i);
+
+    if( !checkMatingCondition(patch) ) continue;
+
+    size = patch->size(FEM, ADLTx);
+
+    for(unsigned int s = 0; s < 2; ++s) {  //filling male and female offspring containers
+      //-----------------------------------------------------------------------
+      for(unsigned int c = 0; c < patch->get_K(sex_t(s)); ++c)
+      {
+        indexOfMother = RAND::Uniform(size);
+
+        mother = patch->get(FEM, ADLTx, indexOfMother );
+
+        father = this->getFatherPtr(patch, mother, indexOfMother);
+
+        NewOffsprg = makeOffspring( do_breed(mother, father, i) );
+
+        NewOffsprg->setSex(sex_t(s));
+
+        patch->add(sex_t(s), OFFSx, NewOffsprg);
+      }//END FOR ind
+    } //END FOR sex
+  } //END FOR patch
+
+}
+
+// ----------------------------------------------------------------------------------------
+
+//                             LCE_Breed
+
+// ----------------------------------------------------------------------------------------
+// LCE_Breed::setParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_Breed::setParameters ( )
+{
+  return LCE_Breed_base::setParameters( );
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed::execute
+// ----------------------------------------------------------------------------------------
+void LCE_Breed::execute()
+{
+  Patch* patch;
+  Individual* mother;
+  Individual* father;
+  Individual* NewOffsprg;
+  unsigned int nbBaby;
+
+#ifdef _DEBUG_
+  message("LCE_Breed::execute (Patch nb: %i offsprg nb: %i adlt nb: %i)\n"
+          ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ));
+#endif
+
+  if(_popPtr->size(OFFSPRG) != 0) {
+    warning("offspring containers not empty at time of breeding, flushing.\n");
+    _popPtr->flush(OFFSx);
+  }
+
+  //because mean fecundity can be patch-specific, we have to check whether the patch number changed
+  if (_mean_fecundity->getNbCols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
+
+  (this->* PopModelFuncPtr)(); // calls either 'NonWrightFisherPopulation' or 'WrightFisherPopulation'
+
 }

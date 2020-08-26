@@ -57,7 +57,8 @@ class LCE_Breed_base : public virtual LifeCycleEvent
   sex_t  (LCE_Breed_base::* GetOffsprgSex)        ();
   
 protected:
-  
+
+  void        (LCE_Breed_base::* PopModelFuncPtr) (void);
   TMatrix *_mean_fecundity;
   
 public:
@@ -108,6 +109,10 @@ public:
   sex_t  getOffsprgSexCloning()                       {return FEM;}
 
   ///@}
+  void   NonWrightFisherPopulation ();
+
+  void   WrightFisherPopulation    ();
+
   /**Makes a new individual with the right parents.
      Calls IndFactory::makeNewIndividual. The sex of the offspring is determined by a call to 
      getOffsprgSex(). Recombination and mutation are done later, in the makeOffspring() procedure.
