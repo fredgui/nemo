@@ -512,7 +512,7 @@ LCE_Breed_Selection::LCE_Breed_Selection ( ) : LifeCycleEvent("breed_selection",
 _breed_selection(0), _nb_trait(0)
 {
   add_parameter("breed_selection_fecundity_fitness", BOOL, false, false, 0, 0, 0);
-  get_parameter("mean_fecundity")->setIsRequired(true);
+//  get_parameter("mean_fecundity")->setIsRequired(true);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Selection::setParameters

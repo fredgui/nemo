@@ -100,10 +100,10 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
   _DispMatrix[1] = NULL;
 
   //skip this if there is only one patch
-  if(_npatch == 1) {
-    warning("not setting the dispersal LCE whith only one patch in the population\n");
-    return false;
-  }
+//  if(_npatch == 1) {
+//    warning("not setting the dispersal LCE whith only one patch in the population\n");
+//    return false;
+//  }
 
   // connectivity matrix is specified in input --------------------------------------------
 
