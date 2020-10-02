@@ -30,6 +30,7 @@
 #include <cmath>
 #include <limits.h>
 #include <assert.h>
+#include <valarray>
 #include "output.h"
 #include <iostream>
 #include "MPImanager.h"
@@ -541,7 +542,176 @@ public:
 #endif
   }
 
-  static inline void Sample (int from, int to, unsigned int num, int* result, bool replace)
+  static inline void Multinomial (size_t K, unsigned int N, const double p[], unsigned int n[])
+  {
+#if defined(HAS_GSL) && !defined(HAS_SPRNG)
+    return gsl_ran_multinomial (r, K, N, p, n);
+#else
+    // GSL code here:
+    size_t k;
+    double norm = 0.0;
+    double sum_p = 0.0;
+
+    unsigned int sum_n = 0;
+
+    /* p[k] may contain non-negative weights that do not sum to 1.0.
+     * Even a probability distribution will not exactly sum to 1.0
+     * due to rounding errors.
+     */
+
+    for (k = 0; k < K; k++)
+      {
+        norm += p[k];
+      }
+
+    for (k = 0; k < K; k++)
+      {
+        if (p[k] > 0.0)
+          {
+            n[k] = Binomial (p[k] / (norm - sum_p), N - sum_n); //MOD
+          }
+        else
+          {
+            n[k] = 0;
+          }
+
+        sum_p += p[k];
+        sum_n += n[k];
+      }
+
+#endif
+  }
+/**Multinomial draw assuming the probabilities sum to 1.0 and are all > 0.*/
+  static inline void MultinomialOnNormalizedValarray (size_t K, unsigned int N, const std::valarray< double > &p,
+      unsigned int n[])
+  {
+    // GSL code here: FG 2020: modified for normalized arrays
+    size_t k;
+    double sum_p = 0.0;
+
+    unsigned int sum_n = 0;
+
+    for (k = 0; k < K; k++)
+    {
+      n[k] = RAND::Binomial (p[k] / (1.0 - sum_p), N - sum_n); //MOD FG
+      sum_p += p[k];
+      sum_n += n[k];
+    }
+  }
+
+  /**Multinomial draw assuming the probabilities sum to 1.0 and are all > 0, the output is an array of size N.*/
+  static inline void MultinomialOnNormalizedValarray_expandedOut (size_t K, unsigned int N,
+      const std::valarray<double> &p,
+      unsigned int n[])
+  {
+    // GSL code here: FG 2020: modified for normalized arrays
+    size_t k;
+    double sum_p = 0.0;
+    unsigned int _n, sum_n = 0;
+    unsigned int i = 0, pos = 0;
+
+    for (k = 0; k < K; k++) {
+      //draw number of events k with probability p[k]
+      _n =  RAND::Binomial (p[k] / (1.0 - sum_p), N - sum_n);
+
+      for(i = 0; i < _n; i++)
+        n[pos++] = k;
+
+      sum_p += p[k];
+      sum_n += _n;
+      assert(pos <= N);
+    }
+    assert(sum_n == N);
+  }
+
+  /**Multinomial draw assuming the probabilities sum to 1.0 and are all > 0, the output is an array of size N.*/
+  static inline void MultinomialOnNormalizedValarray_scrambleOut (size_t K, unsigned int N,
+      const std::valarray<double> &p,
+      unsigned int n[])
+  {
+    // GSL code here: FG 2020: modified for normalized arrays
+    size_t k;
+    double sum_p = 0.0;
+    unsigned int _n, sum_n = 0;
+    unsigned int i = 0, pos = 0;
+
+    for (k = 0; k < K; k++) {
+      //draw number of events k with probability p[k]
+      _n =  RAND::Binomial (p[k] / (1.0 - sum_p), N - sum_n);
+
+      for(i = 0; i < _n; i++)
+        n[pos++] = k;
+
+      sum_p += p[k];
+      sum_n += _n;
+      assert(pos <= N);
+    }
+    assert(sum_n == N);
+
+    //scramble the output array
+    RAND::ScrambleArrayUInt(N, n);
+
+  }
+
+  /**Multinomial draw assuming the probabilities sum to 1.0 and are all > 0, the output is an array of size N.*/
+  static inline void MultinomialOnNormalizedValarrayZipper_scrambleOut (size_t K, unsigned int N,
+      const std::valarray<double> &p,
+      unsigned int n[])
+  {
+    size_t k;
+    double sum = 0.0;
+    double rand;
+    unsigned int i = 0;
+
+    for (k = 0; k < N; k++) {
+
+      rand = std::min(0.99999995, RAND::Uniform()); // to avoid problems with rounding errors
+      i = 0;
+      sum = p[i];
+
+      //zip through the proba array:
+      while( sum < rand ) {
+        i++;
+        sum += p[i];
+      }
+
+      n[k] = i;
+
+    }
+    //scramble the output array
+    RAND::ScrambleArrayUInt(N, n);
+
+  }
+
+  /**Randomize the elements within an array.
+   * @param length   the length of the array
+   * @param array    the array to scramble
+   */
+  static inline void ScrambleArrayUInt (const int length, unsigned int *array)
+  {
+    unsigned int size = length, pos, last = length - 1, num = length -1, el;
+
+    // with stop after 2 elements are left
+    // this algo allows swapping an element with itself, which is fine
+    for (unsigned int i = 0; i < num; i++) {
+      pos = RAND::Uniform(size);
+      el = array[last];
+      array[last] = array[pos];
+      array[pos] = el;
+      size--; last--;
+    }
+
+     assert(size == 1); //we stopped before swapping the last (first) element with itself
+  }
+
+/**Creates a sample of integers within range [from, to), with or without replacement. Can be used to scramble an array (without replacement).
+ * The random sequence of integers is placed in the 'results' array.
+ * @param from    starting number of the series
+ * @param to      last number of the series
+ * @param num     number of elements to draw within [from, to)
+ * @param result  container to hold the resulting randomized sequence of integers
+ */
+  static inline void Sample (const int from, const int to, const unsigned int num, int* result, bool replace)
   {
     assert(from < to);
 
@@ -549,11 +719,13 @@ public:
 
     assert(num <= seq_length);
 
+    // we build a sequence of indexes to choose from
     int *seq = new int [seq_length];
 
     seq[0] = from;
 
-    for(unsigned int i = 1; seq[i-1] < to && i < seq_length; ++i) seq[i] = seq[i-1] + 1;
+    for(unsigned int i = 1; seq[i-1] < to && i < seq_length; ++i)
+      seq[i] = seq[i-1] + 1;
 
     if(!replace) { //without replacement
 
@@ -568,7 +740,8 @@ public:
       }
 
     } else { //with replacement
-      for (unsigned int i = 0; i < num; i++) result[i] = seq[ RAND::Uniform(seq_length) ];
+      for (unsigned int i = 0; i < num; i++)
+        result[i] = seq[ RAND::Uniform(seq_length) ];
     }
 
     delete [] seq;
