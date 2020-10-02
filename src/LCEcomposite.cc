@@ -26,8 +26,13 @@
  *
  *  @author fred
  */
-#include <algorithm>   //for 'find' on vector
+
 #include "LCEcomposite.h"
+#include <vector>
+#include <numeric>
+#include <algorithm>
+#include <functional>
+#include <valarray>
 
 // ------------------------------------------------------------------------------
 
@@ -512,7 +517,7 @@ LCE_Breed_Selection::LCE_Breed_Selection ( ) : LifeCycleEvent("breed_selection",
 _breed_selection(0), _nb_trait(0)
 {
   add_parameter("breed_selection_fecundity_fitness", BOOL, false, false, 0, 0, 0);
-//  get_parameter("mean_fecundity")->setIsRequired(true);
+//  get_parameter("mean_fecundity")->setIsRequired(true); //not set here or inherited by breed_selection_disperse
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Selection::setParameters
@@ -522,15 +527,36 @@ bool LCE_Breed_Selection::setParameters ( )
   if( !LCE_Breed_base::setParameters( ) ||  !LCE_Selection_base::setParameters( ) )
     return false;
   
-  if(getMeanFecundity(0) <= 0)
-    return error("\"mean_fecundity\" is not set!\n");
-  
-  if(get_parameter("breed_selection_fecundity_fitness")->isSet()){
+  unsigned int mating_system = get_parameter_value("mating_system");
+
+  if(get_parameter("mating_isWrightFisher")->isSet()) {
+
+    if(mating_system == 1)
+
+      _breed_selection = &LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex;
+
+    else if (mating_system == 6)
     
-    _breed_selection = &LCE_Breed_Selection::do_breed_selection_FecFitness ;
+      _breed_selection = &LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex;
+
+    else {
+      return error("the Wright-Fisher population model with selection (breed_selection) can only be set with\
+ a random mating system: models 1 (2 sex random mating) or 6 (1 sex random mating)\n");
+    }
     
   } else {
-    _breed_selection = &LCE_Breed_Selection::do_breed_selection_OffSurvival ;
+
+    // check mating system and mating options:
+    if(getMeanFecundity(0) <= 0)
+      return error("\"mean_fecundity\" is not set!\n");
+
+    if(get_parameter("breed_selection_fecundity_fitness")->isSet()){
+
+      _breed_selection = &LCE_Breed_Selection::do_breed_selection_FecFitness ;
+
+    } else {
+      _breed_selection = &LCE_Breed_Selection::do_breed_selection_OffSurvival ;
+    }
   }
 
   return setNonSelectedTraitTable();
@@ -693,6 +719,147 @@ void LCE_Breed_Selection::do_breed_selection_FecFitness (Patch* patch, unsigned 
     }//_END__WHILE;
   }//end_for indexOfMother
   
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, unsigned int patchID,
+    unsigned int *cntr)
+{
+  //double mean_fec;
+  Individual* FatherPtr = 0;
+  Individual* MotherPtr = 0;
+  Individual* NewOffsprg = 0;
+  unsigned int size_parent[2] = {patch->size(FEM, ADLTx), patch->size(MAL, ADLTx)};
+  unsigned int *offspring_count[2] = {NULL, NULL};
+  unsigned int size_offspring;
+
+  // FEMALE fitness
+  valarray< double > fitness_fem(0.0, size_parent[FEM]);
+  setReproScaledFitness_sum(FEM, fitness_fem, size_parent[FEM], patch); //normalized probabilities = relative fitness
+
+  // MALES fitness
+  valarray< double > fitness_mal(0.0, size_parent[MAL]);
+  setReproScaledFitness_sum(MAL, fitness_mal, size_parent[MAL], patch);
+
+
+  for(unsigned int s = 0; s < 2; ++s) {
+    //filling male and female offspring containers
+    //-----------------------------------------------------------------------
+    size_offspring = patch->get_K(sex_t(s));
+
+    if(offspring_count[FEM]) delete [] offspring_count[FEM];
+
+    if(offspring_count[MAL]) delete [] offspring_count[MAL];
+
+    //stores the index of mother for each offspring
+    offspring_count[FEM] = new unsigned int [ size_offspring ];
+
+    //stores the index of father for each offspring
+    offspring_count[MAL] = new unsigned int [ size_offspring ];
+
+    //randomly draw each mother and each father proportionally to their fitness:
+
+    RAND::MultinomialOnNormalizedValarray_scrambleOut(size_parent[FEM], size_offspring, fitness_fem,
+        offspring_count[FEM]);
+
+    RAND::MultinomialOnNormalizedValarray_scrambleOut(size_parent[MAL], size_offspring, fitness_mal,
+        offspring_count[MAL]);
+
+    //make offspring by paring mothers and fathers
+
+    for(unsigned int i = 0; i < size_offspring; ++i)
+    {
+      MotherPtr = patch->get(FEM, ADLTx, offspring_count[FEM][i] );
+
+      FatherPtr = patch->get(MAL, ADLTx, offspring_count[MAL][i] );
+
+      NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
+
+      NewOffsprg->setSex(sex_t(s));
+
+      patch->add(sex_t(s), OFFSx, NewOffsprg);
+    }//END FOR ind
+  } //END FOR sex
+
+  if(offspring_count[FEM])
+    delete [] offspring_count[FEM];
+
+  if(offspring_count[MAL])
+    delete [] offspring_count[MAL];
+}
+
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, unsigned int patchID,
+    unsigned int *cntr)
+{
+  //WF pop with hermaphrodites
+  Individual* FatherPtr = 0;
+  Individual* MotherPtr = 0;
+  Individual* NewOffsprg = 0;
+  unsigned int size_parent = patch->size(FEM, ADLTx);
+  unsigned int *offspring_count[2] = {NULL, NULL};
+  unsigned int size_offspring;
+
+  // FEMALE fitness
+  valarray< double > fitness_fem(0.0, size_parent);
+  setReproScaledFitness_sum(FEM, fitness_fem, size_parent, patch); //normalized probabilities = relative fitness
+
+    //filling female offspring container only
+    //-----------------------------------------------------------------------
+    size_offspring = patch->get_K(FEM);
+
+    //stores the index of mother for each offspring
+    offspring_count[FEM] = new unsigned int [ size_offspring ];
+
+    //stores the index of "father" for each offspring
+    offspring_count[MAL] = new unsigned int [ size_offspring ];
+
+    //randomly draw each mother and each father proportionally to their fitness:
+
+    RAND::MultinomialOnNormalizedValarray_scrambleOut(size_parent, size_offspring, fitness_fem,
+        offspring_count[FEM]);
+    // second draw for second gamete
+    RAND::MultinomialOnNormalizedValarray_scrambleOut(size_parent, size_offspring, fitness_fem,
+        offspring_count[MAL]);
+
+    //make offspring by paring mothers and fathers
+
+    for(unsigned int i = 0; i < size_offspring; ++i)
+    {
+      MotherPtr = patch->get(FEM, ADLTx, offspring_count[FEM][i] );
+
+      FatherPtr = patch->get(FEM, ADLTx, offspring_count[MAL][i] ); //this is a female too!
+
+      NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
+
+      NewOffsprg->setSex(FEM);
+
+      patch->add(FEM, OFFSx, NewOffsprg);
+    }//END FOR ind
+
+  if(offspring_count[FEM])
+    delete [] offspring_count[FEM];
+
+  if(offspring_count[MAL])
+    delete [] offspring_count[MAL];
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Selection::setOffsprgScalingFactor_sum
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Selection::setReproScaledFitness_sum      (sex_t SEX, valarray< double > &survival, unsigned int numReproFem, Patch* patch)
+{
+  _scaling_factor = 1; //we want the raw fitness before re-scaling
+  for(unsigned int i = 0; i < numReproFem; ++i) {
+    survival[i] = getFitness(patch->get(SEX, ADLTx, i), patch->getID());
+  }
+
+  double sum = survival.sum();
+
+  survival /= sum;
+
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Selection::makeOffspringWithSelection

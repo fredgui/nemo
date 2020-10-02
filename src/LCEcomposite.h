@@ -235,9 +235,12 @@ public:
     @param natalpatch the index of the natal patch of the offfspring where selectin takes palce*/
   Individual* makeOffspringWithSelection (Individual* ind, unsigned int natalpatch);
 
-  void do_breed_selection_FecFitness (Patch* patch, unsigned int patchID, unsigned int *cntr);
-  void do_breed_selection_OffSurvival (Patch* patch, unsigned int patchID, unsigned int *cntr);
-  
+  void do_breed_selection_FecFitness   (Patch* patch, unsigned int patchID, unsigned int *cntr);
+  void do_breed_selection_OffSurvival  (Patch* patch, unsigned int patchID, unsigned int *cntr);
+  void do_breed_selection_WrightFisher_2sex (Patch* patch, unsigned int patchID, unsigned int *cntr);
+  void do_breed_selection_WrightFisher_1sex (Patch* patch, unsigned int patchID, unsigned int *cntr);
+
+  void setReproScaledFitness_sum (sex_t SEX, valarray< double > &survival, unsigned int numReproFem, Patch* patch);
   ///@name Implementations
   ///@{
 //  virtual void init (Metapop* popPtr);
