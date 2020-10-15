@@ -67,7 +67,7 @@ LCE_FileServicesNotifier::LCE_FileServicesNotifier() : LifeCycleEvent("save_file
   add_parameter("files_sample_age", INT, false, false, 0, 0);
   add_parameter("files_merge_output_genotype", STR, false, false, 0, 0);
   add_parameter("files_merge_output_format", STR, false, false, 0, 0);
-  add_parameter("files_merge_logtime", INT, false, false, 0, 0);
+  add_parameter("files_merge_output_logtime", INT, false, false, 0, 0);
   add_parameter("files_merge_output_dir", STR, false, false, 0, 0);
 
 }
