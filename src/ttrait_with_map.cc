@@ -101,12 +101,6 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
 
   _mapResolution = (get_parameter(param_name)->isSet() ? get_parameter_value(param_name) : 1);
 
-  //  _map.setResolution(_mapResolution);
-  
-  //set map's resolution, depends on current resolution
-  //***!! have to update current map if resolution changes !!*** <-----
-  //map_resolution = _map.setResolution(map_resolution);
-  
   _recombRate = 0;
   
   reset_recombination_pointers();
@@ -359,22 +353,25 @@ bool TTProtoWithMap::setRecombinationMapFixed ()
   double interval_scale;
   
   //find the minimum recombination rate, this will give the resolution of the map.
-  for(unsigned int i = 0; i < _numChromosome; i++)
-    _mapResolution = (_recombRatePerChrmsm[i] / (_mapResolution * 0.01) < 1 ?
-                      pow(10.0, floor( log10(_recombRatePerChrmsm[i]) ) + 2 ) :  //+2 because relative to cM (0.01 rec rate)
-                      _mapResolution);  
   
-//  cout << "   map resolution: "<<_mapResolution<<endl;
+//  cout << "   map resolution (start): "<<_mapResolution<<endl;
 
-  interval_scale = 0.01 * _mapResolution;
+  interval_scale = 0.01 * _mapResolution;  // reminder: map resolution is relative to cM = 0.01 rec rate, we rescale
 
+  for(unsigned int i = 0; i < _numChromosome; i++){
+    interval_scale = std::min(_recombRatePerChrmsm[i], interval_scale);
+  }
+
+  _mapResolution = interval_scale / 0.01;  // rescale back from rec rate to cM
+
+//  cout << "   map resolution (min): "<<_mapResolution<<endl;
 //  cout << "   interval scale = "<<interval_scale<<endl;
   
   //recombination rates are distance *between* loci!
   double step;
   for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
 
-    step = round(_recombRatePerChrmsm[i] / interval_scale);
+    step = round(_recombRatePerChrmsm[i] / interval_scale);  //positions are integers!
     
 //    cout << "   chrm "<<i<<" [step="<<step<<"] \n";
 
@@ -643,17 +640,24 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     
   }
   
+#ifdef _DEBUG_
+  cout << "GeneticMap::addTrait: \n";
+  cout << "   _numChromosome = "<<nChrm<<endl;
+  cout << "   _totalNumLoci  = "<<_totalNumLoci<<endl;
+  cout << "   _resolution    = "<<_resolution<<endl;
+  cout << "   _totalLength   = "<<_totalLength<<endl;
+  cout << ":::"<<trait<<"::: params:\n";
+  cout << "   num chromosome = "<<nChrm<<endl;
+  cout << "   num loci       = "<<nLoc<<endl;
+  cout << "   map resolution = "<<resolution<<endl;
+#endif
+
   if (_nTrait == 0) { //this is the first trait to register its map
  
     _numChromosome = nChrm;
     _totalNumLoci = nLoc;
     _resolution = resolution;
     _totalLength = locPositions[nLoc-1];
-//    cout << "GeneticMap::addTrait\n";
-//    cout << "   _numChromosome = "<<nChrm<<endl;
-//    cout << "   _totalNumLoci  = "<<_totalNumLoci<<endl;
-//    cout << "   _resolution    = "<<_resolution<<endl;
-//    cout << "   _totalLength   = "<<_totalLength<<endl;
     
     //destroy all previously allocated tables
     reset_tables();
@@ -673,10 +677,14 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //setting the resolution:
     if (resolution < _resolution) {
       
+//      cout << "GeneticMap::addTrait: rescaling map resolution (old "<< _resolution << "; new "<< resolution<< ")\n";
+
       rescaleMap(resolution);
       
     } else if (resolution > _resolution) {
       
+//      cout << "GeneticMap::addTrait: rescaling locus position (old "<< _resolution << "; new "<< resolution<< "; ratio "<< resolution/_resolution <<")\n";
+
       double ratio = resolution/_resolution;
       
       for(unsigned int i = 0; i < nLoc; ++i)
@@ -777,8 +785,15 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //---- mean num recombination events, map length of 1M = 1 x-over on average
     _totRecombEventsMean = (double)_totalLength * 0.01 * _resolution;
     
-     
-    
+
+#ifdef _DEBUG_
+     cout << "GeneticMap::addTrait: "<<endl;
+     cout << "    map stats for trait \""<<trait<<"\"\n";
+     cout << "   _totalLength         = "<<_totalLength<<endl;
+     cout << "   _totRecombEventsMean = "<<_totRecombEventsMean<<endl;
+#endif
+
+
     //---- create new slot for the lookup table of that trait
     //     will be allocated and filled in setLookupTable
     if ( _lociLookupTable.size() != _nTrait -1 )
@@ -921,10 +936,11 @@ void GeneticMap::setLookupTable(unsigned int idx)
   cout << "\nGeneticMap::setLookupTable ("<<idx<<")\n";
   
   cout << "lookup table: [";
-  for(unsigned int i = 0; i < _totalLength+1; ++i) {
-    if( i < 100 || !(i % 100) ) cout << _lociLookupTable[idx][i] << " ";
+  for(unsigned int i = 0; i < _totalLength+1 && i < 101; ++i) {
+    cout << _lociLookupTable[idx][i] << " ";
     if( i == 100) cout << "|>100) ";
   }
+  if(_totalLength >= 100) cout << "... last pos ("<<_totalLength<<") "<<_lociLookupTable[idx][_totalLength];
   cout << "] (truncated if > 100 positions)\n";
   
   pre_offset = 0; post_offset = 0;
@@ -933,7 +949,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
     cout<<"+++Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n";
     cout << "Loc positions: [ ";
     
-    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i){
+    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c] && i < 101; ++i){
       if( i < 100 || !(i % 100) ) 
         cout << _locPositionsPerTrait[idx][i+stride] << " " ;
       if( i == 100) cout << "|>100) ";
