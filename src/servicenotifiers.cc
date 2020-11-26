@@ -115,9 +115,11 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
 
     vector< string >  traits = get_parameter("files_merge_output_genotype")->getMultiArgs();
 
+    int index;
+
     for(unsigned int i = 0; i < traits.size(); i++)  {
 
-      if(_popPtr->getTraitIndex(traits[i].c_str()) == -1) {
+      if( _popPtr->getTraitIndex(traits[i].c_str()) < 0) {
 
         fatal("FileMerger::cannot find trait \"%s\" among successfully initialized traits.\n", traits[i].c_str());
 
@@ -166,10 +168,13 @@ void FileMergerFH::setTraits(vector< trait_t >& traits)
 
   unsigned int nlocus;
   unsigned int* pos_table;
+  int index;
 
   for(unsigned int i = 0; i < _traits.size(); ++i)
   {
-    //get the trait's params
+    //get the trait's index
+//    index = _pop->getTraitIndex(traits[i]);
+//    _map_index.push_back(index);
     //nlocus =
     //get the loci positions
 
