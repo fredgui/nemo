@@ -54,4 +54,8 @@ extern double my_variance_with_fixed_mean_no_nan (double *data, unsigned int siz
 extern double my_covariance_no_nan (double *data1, double *data2,
                                                     unsigned int size1, unsigned int size2);
 
+extern unsigned long nChooseK(int n, int k);
+
+extern vector< vector<int> > nChooseKVec(int n, int k);
+
 #endif

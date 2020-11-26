@@ -167,5 +167,74 @@ bool setSpatialMatrix (string param, string numColCondition, TMatrix *inMat, TMa
 
   return true;
 }
+// ----------------------------------------------------------------------------------------
+// nChooseK
+// ----------------------------------------------------------------------------------------
+unsigned long nChooseK(int n, int k)
+{
+  if (!(n >= k && k >= 0)) {
+    fatal("nChooseK() requires (n >= k && k >= 0)\n");
+  }
+
+  if ((k == 0) || (n == k)) {
+    return 1;
+  }
+
+  unsigned long result = n;
+  int i = 2;
+  n = n-1; k = k-1;
+  while (k != 0){
+    result = result * n / i;
+    i = i+1;
+    k = k-1;
+    n = n-1;
+  }
+  return result;
+}
+// ----------------------------------------------------------------------------------------
+// nChooseKVec
+// ----------------------------------------------------------------------------------------
+vector< vector<int> > nChooseKVec(int n, int k)
+{
+  vector< vector<int> > results;
+  vector<int> result(k,0);
+
+  unsigned long ncombs = nChooseK(n, k);
+
+  for (int x = 0 ; x < ncombs ; x++) {
+    int i = x; int K = k; int N = n;
+    double c = ncombs * K / N;
+    int counter = 0;
+    for (int element = 0; element < n; element++){
+      if (i < c) {
+        //take this element, and K-1 from the remaining
+        result[counter] = element;
+        ++counter;
+        K = K-1;
+        if (K == 0) {
+          break;
+        }
+        //have c == nChooseK(N-1,K), want nChooseK(N-2,K-1)
+        c = c * K / (N-1);
+      }
+      else {
+        //skip this element, and take all from the remaining
+        i = i-c;
+        //have c == nChooseK(N-1,K-1), want nChooseK(N-2,K-1)
+        c = c * (N-K) / (N-1);
+      }
+      N = N-1;
+    }
+//    cout << "{ ";
+//    for (int x = 0 ; x < k-1 ; x++)
+//      cout << result[x] << " ";
+//    cout << result[k-1] << " }" << endl;
+
+    counter = 0;
+    results.push_back(result);
+  }
+  return results;
+}
+
 
 
