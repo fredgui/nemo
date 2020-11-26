@@ -227,6 +227,12 @@ public:
   
   void registerGeneticMap ();
   
+  void unregisterFromGeneticMap ();
+
+  bool areGeneticMapParamSet(string prefix);
+
+  bool isRecombinationFree(string prefix);
+
   void recordRandomMap ();
 
   static void recombine (unsigned long indID);

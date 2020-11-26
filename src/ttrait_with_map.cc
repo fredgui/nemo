@@ -83,6 +83,43 @@ void TTProtoWithMap::addGeneticMapParameters (string prefix)
   add_parameter(prefix + "_random_genetic_map",     MAT, false, false, 0, 0, 0);  
 }
 // ----------------------------------------------------------------------------------
+// areGeneticMapParamSet
+// ----------------------------------------------------------------------------------
+bool TTProtoWithMap::areGeneticMapParamSet(string prefix)
+{
+   if( get_parameter(prefix + "_recombination_rate")->isSet() )  return true;
+   else if( get_parameter(prefix + "_genetic_map")->isSet() ) return true;
+   else if( get_parameter(prefix + "_random_genetic_map")->isSet() ) return true;
+   else return false;
+}
+// ----------------------------------------------------------------------------------
+// isRecombinationFree
+// ----------------------------------------------------------------------------------
+bool TTProtoWithMap::isRecombinationFree(string prefix)
+{
+  if( ! areGeneticMapParamSet(prefix) ) return true;  //recombination rate is 0.5 by default
+
+  string param_name = prefix + "_recombination_rate";
+
+  if( get_parameter(param_name)->isSet() ){
+
+
+    if( get_parameter(param_name)->isMatrix() ) {
+
+      if(get_parameter(param_name)->getArg() == "{{0.5}}")
+        return true;
+      else
+        return false;
+
+    } else if( get_parameter_value(param_name) == 0.5)
+      return true;
+    else
+      return false;
+  }
+
+  return false;
+}
+// ----------------------------------------------------------------------------------
 // setGeneticMapParameters
 // ----------------------------------------------------------------------------------
 bool TTProtoWithMap::setGeneticMapParameters (string prefix)
@@ -142,6 +179,12 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
         _recombRatePerChrmsm[i] = tmp_matx.get(0, i);
     }     
     
+    if(_numChromosome == 1 && _recombRatePerChrmsm[0] == 0.5) {  // in case "{{0.5}}" was passed as argument
+
+      _recombRate = 0.5;
+
+    }
+
     if( !setRecombinationMapFixed() ) return false;
     
     map_set = true;
@@ -535,6 +578,14 @@ void TTProtoWithMap::registerGeneticMap()
   _isRegistered = true;
 }
 // ----------------------------------------------------------------------------------
+// unregisterFromGeneticMap
+// ----------------------------------------------------------------------------------
+void TTProtoWithMap::unregisterFromGeneticMap ()
+{
+  _map.unregisterTrait(this->get_type());
+  _isRegistered = false;
+}
+// ----------------------------------------------------------------------------------
 // recombine
 // ----------------------------------------------------------------------------------
 void TTProtoWithMap::recombine (unsigned long indID)
@@ -581,6 +632,8 @@ void GeneticMap::unregisterTrait (trait_t trait)
     
     _traits.erase(tIter);
     
+    //@TODO trait lookup tables must be erased as well
+
 //      cout<<"GeneticMap::unregisterTrait::done\n";
   }
   else fatal("Genetic map::unregisterTrait: trait \"%s\" is not registered\n", trait.c_str());
