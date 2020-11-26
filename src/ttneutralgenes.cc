@@ -129,17 +129,20 @@ bool TProtoNeutralGenes::setParameters ()
   //special case:
   if(_allele_num==2) _mutate_func_ptr = &TTNeutralGenes::mutate_2all;
 
-  // recombination parameters, calling the genetic map
-  _recombRate = get_parameter_value("ntrl_recombination_rate"); //member of TTProtoWithMap
-
   // we want to bypass the genetic map if loci are not linked
-  if( _recombRate == 0.5 ) {
+  if( TTProtoWithMap::isRecombinationFree("ntrl")) { //test all possible options to set recomb rate = 0.5
+
+    TTProtoWithMap::_recombRate = 0.5;
 
     _inherit_func_ptr = &TProtoNeutralGenes::inherit_free;
 
   } else {
-    _inherit_func_ptr = &TProtoNeutralGenes::inherit_low;
+
+    // register the locus positions on the genetic map
     return TTProtoWithMap::setGeneticMapParameters ("ntrl");
+
+    _inherit_func_ptr = &TProtoNeutralGenes::inherit_low;
+
   }
 
   return true;

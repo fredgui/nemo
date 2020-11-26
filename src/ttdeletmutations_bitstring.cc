@@ -121,7 +121,6 @@ bool TProtoDeletMutations_bitstring::setParameters ()
   _nb_locus = (int)get_parameter_value("delet_loci");
   _mut_rate = get_parameter_value("delet_mutation_rate");
   
-  _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
   
   //we set the fitness model to 1 (multiplicative by default))
   if(get_parameter("delet_fitness_model")->isSet())
@@ -164,8 +163,21 @@ the forward mutation rate!\n");
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
   
-  
-  return TTProtoWithMap::setGeneticMapParameters ("delet");
+  // we want to bypass the genetic map if loci are not linked
+  if( TTProtoWithMap::isRecombinationFree("delet")) { //test all possible options to set recomb rate = 0.5
+
+    TTProtoWithMap::_recombRate = 0.5;
+
+    _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_free;
+
+  } else {
+
+    if( ! TTProtoWithMap::setGeneticMapParameters ("delet") ) return false;
+
+    _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
+  }
+
+   return true;
 }
 // ----------------------------------------------------------------------------------------
 // setSelectionParameters
