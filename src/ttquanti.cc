@@ -305,22 +305,27 @@ bool TProtoQuanti::setParameters()
   //---------------------------------------------------------------------------------------
   // RECOMBINATION
 
-  if( !setGeneticMapParameters("quanti") ) return false;
-
   //bypass the genetic map for free recombination to save significant time:
   //this is done whenever the recombination rate is set to 0.5
-  if(_recombRate == 0.5) {
 
+  if( TTProtoWithMap::isRecombinationFree("quanti")) { //test all possible options to set recomb rate = 0.5
+
+    TTProtoWithMap::_recombRate = 0.5;
+ 
     _inherit_fun_ptr = &TProtoQuanti::inherit_free;
-
-    //for use in the inherit_free function:
+  
+   //necessary for the inherit_free function:
     if(_all_chooser) delete [] _all_chooser;
     _all_chooser = new bool[_nb_locus];
 
-  } else
+  } else {
+   
+    // the loci positions will be registered in the genetic map
+    if( !setGeneticMapParameters("quanti") ) return false;
+
     _inherit_fun_ptr = &TProtoQuanti::inherit_low;
-
-
+    
+  }
   //---------------------------------------------------------------------------------------
 
 
