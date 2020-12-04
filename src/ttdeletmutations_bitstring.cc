@@ -164,20 +164,20 @@ the forward mutation rate!\n");
     _fitness_scaling_factor = 1.0;
   
   // we want to bypass the genetic map if loci are not linked
-  if( TTProtoWithMap::isRecombinationFree("delet")) { //test all possible options to set recomb rate = 0.5
+  //  if( TTProtoWithMap::isRecombinationFree("delet")) { //test all possible options to set recomb rate = 0.5
 
-    TTProtoWithMap::_recombRate = 0.5;
+  //  TTProtoWithMap::_recombRate = 0.5;
 
-    _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_free;
+  //  _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_free;
 
-  } else {
+  //} else {
 
-    if( ! TTProtoWithMap::setGeneticMapParameters ("delet") ) return false;
+  //  if( ! TTProtoWithMap::setGeneticMapParameters ("delet") ) return false;
 
     _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
-  }
-
-   return true;
+    //}
+    return TTProtoWithMap::setGeneticMapParameters ("delet");
+    //return true;
 }
 // ----------------------------------------------------------------------------------------
 // setSelectionParameters

@@ -139,7 +139,7 @@ bool TProtoNeutralGenes::setParameters ()
   } else {
 
     // register the locus positions on the genetic map
-    return TTProtoWithMap::setGeneticMapParameters ("ntrl");
+    if( ! TTProtoWithMap::setGeneticMapParameters ("ntrl") ) return false;
 
     _inherit_func_ptr = &TProtoNeutralGenes::inherit_low;
 
