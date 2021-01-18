@@ -1054,32 +1054,61 @@ void GeneticMap::recombine (sex_t SEX)
   //create a gamete:
   
   //draw the number of x-over depending on the total map size
-  nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
- 
+//  nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
+
+  nbRec = (unsigned int)RAND::Binomial( _resolution*0.01 , _recombLength );
+
 //  cout << "\n@@@ GeneticMap::recombine( SEX = "<<SEX<<" nbRec = "<<nbRec<<")"<<endl;
 
   //adjust
   if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
   
+  //reset the list of recombination events.
+  _junctions.resize(nbRec);
+
   //now determine where the x-over will take place
   if(nbRec > 0) {
-    
+
+    auto drawRecPosition = [this](unsigned int& n){n = (unsigned int)(RAND::Uniform()*_recombLength);};
+//    auto print = [this](const unsigned int& n){cout<<" "<<n;};
+
+    //draw the positions
+    for_each(_junctions.begin(), _junctions.end(), drawRecPosition);
+
+    //sort them
+    sort(_junctions.begin(), _junctions.end());
+
+//    cout<< " --- sorted junctions ("<< _junctions.size()<<"): ";
+//    for_each(_junctions.cbegin(), _junctions.cend(), print);
+
+    //remove the duplicates (they cancel each other):
+    unique(_junctions.begin(), _junctions.end());
+
+//    cout<<"\n --- after removing duplicates ("<< _junctions.size()<<"): ";
+//    for_each(_junctions.cbegin(), _junctions.cend(), print);
+
+
     //the (automatically sorted) table of < locus number, num of x-over at locus position >
-    map< unsigned int, unsigned int> cumul_rec_positions;
+    map< unsigned int, unsigned int > cumul_rec_positions;
     
     //the iterator to read within the map
     map< unsigned int, unsigned int>::const_iterator recIter;
     
-//    cout<<" --- computing rec map position: ";
+//    cout<<"\n --- computing rec map position: \n";
     //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
     //two consecutive x-overs b/n two loci cancel each other
     //we need to count the number of consecutive x-overs for each trait separately
-    //the use of a map to store the x-over positions insure that they will be sorted
+    //the use of a map to store the x-over positions insures that they will be sorted
+
+    nbRec = _junctions.size();
+
     for (unsigned int t = 0; t < _nTrait; t++) {
       
       cumul_rec_positions.clear();
       
-      for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; i++) {
+//      cout<<"   trait "<< t << endl;
+
+      for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; ++i) {
       
         
         // RAND::Uniform() : draw position of x-over
@@ -1088,10 +1117,11 @@ void GeneticMap::recombine (sex_t SEX)
         // 	it is safe so because the lookupTable has _totalLength +1 elements
         // _lociLookupTable : gives the locus to the right of that 'hit' position
         
+        size_t pos = _junctions[i]; //(size_t)(RAND::Uniform()*_recombLength);
         
-        hit = _lociLookupTable[t][(size_t)(RAND::Uniform()*_recombLength)];
+        hit = _lociLookupTable[t][pos];
         
-//        cout<< "@"<<rand<<"("<< hit <<"),";
+//        cout<< "   @"<<pos<<" -> loc "<< hit <<"\n";
         
         num_interleaved_xover = cumul_rec_positions[hit];
         //returns 0 if position hit was not yet recorded
@@ -1100,7 +1130,7 @@ void GeneticMap::recombine (sex_t SEX)
         //indicates that one more x-over happened b/n two loci
         
        }
-//      cout<<"\n --- recording rec locus position: ";
+//      cout<<"   recording rec locus position: ";
       // record only the positions at which an odd number of x-over happened:
       for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
         

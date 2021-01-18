@@ -78,6 +78,9 @@ private:
    that are used to create a new individual.*/
   vector< bool >  _chrsmFirstRecombPosition[2];
   
+  /**A vector to store the position of the recombination events.*/
+  vector< unsigned int > _junctions;
+
   unsigned int  _numChromosome;
   unsigned int  *_perChrsmLength;          //array length is _numChromosome
   unsigned int  *_chrsmFirstLocusPosition; //array length is _numChromosome

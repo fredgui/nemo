@@ -806,7 +806,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
   //number of x-overs
   unsigned int nbRec = recTable.size();
 
-  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+//  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec-1<<endl;
 
   // c is the chromosome number
   // stride is the number of loci considered so-far
@@ -822,7 +822,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
     //last locus at which a x-over happened, will be first position on current chromosome
     prevLoc = stride;
 
-    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//    cout<<"   chrm "<<c<<" side="<<firstRecPos[c]<<endl;
 
     // copy blocs of loci between x-over points on current chromosome
     // skip it if locus is not on this chromosome but a latter one
@@ -834,8 +834,8 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
       // size of the bloc to copy
       cpy_bloc = (recTable[rec] - prevLoc) * _nb_traits;
 
-      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_locusByteSize<<"B) side "<<flipper<<endl;
+//            cout<<"   copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
+//            <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_locusByteSize<<"B) side "<<flipper<<endl;
 
       memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
@@ -850,15 +850,15 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
 
     cpy_bloc = (chrm_bloc - prevLoc) * _nb_traits;
 
-    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+//        cout << "   copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//             <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
 
     //copy what's left between the last x-over point and the end of the chrmsme
     memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
     stride += _numLociPerChrmsm[c];
   }
-  //  cout<<" done"<<endl;
+//    cout<<"done"<<endl;
 }
 // ----------------------------------------------------------------------------------------
 // inherit

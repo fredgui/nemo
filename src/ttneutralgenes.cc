@@ -364,8 +364,8 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
 
   unsigned int nbRec = recTable.size();
 
-  //  cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<"\n +++ nb Rec = "
-  //       << nbRec-1 << "\n    (recLoc[0]=" << recTable[0] << ")" << endl;
+//    cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<"\n +++ nb Rec = "
+//         << nbRec-1 << "\n    (recLoc[0]=" << recTable[0] << ")" << endl;
 
   //  if (!nbRec) {
   //    memcpy(&seq[0], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
@@ -380,12 +380,12 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
     prevLoc = stride; //stride is the first locus of a chromosome
 
     //do recombination chromosome-wise
-    //      cout<<"   --chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//          cout<<"   --chrm "<<c<<" side="<<firstRecPos[c]<<endl;
 
     for(; rec < nbRec && recTable[rec] < chrm_bloc; rec++) {
 
-      //              cout << "   --copy from "<<prevLoc<<" to "<<recTable[rec] //<<" (side="<<flipper<<")"<<endl
-      //                   <<"    ("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
+//                    cout << "   --copy from "<<prevLoc<<" to "<<recTable[rec] //<<" (side="<<flipper<<")"<<endl
+//                         <<"    ("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
 
       memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
 
@@ -393,8 +393,8 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsi
 
       flipper = !flipper;
     }
-    //          cout <<"   --copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //               <<"   ("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+//              cout <<"   --copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//                   <<"   ("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
 
     //copy what's left between the last x-over point and the end of the chrmsme
     memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
