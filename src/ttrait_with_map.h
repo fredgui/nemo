@@ -89,6 +89,7 @@ private:
   unsigned int  _totalNumLoci;
   double        _resolution;
   double        _totRecombEventsMean;
+  double        _recombinationRate;
   
   
 public:

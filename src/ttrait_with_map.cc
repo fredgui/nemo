@@ -838,6 +838,24 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //---- mean num recombination events, map length of 1M = 1 x-over on average
     _totRecombEventsMean = (double)_totalLength * 0.01 * _resolution;
     
+    //---- set the map size used to draw recombination spots; one less operation in recombine()...
+    _recombLength = _totalLength + 1;
+
+    //---- set the recombination rate between adjacent positions on the map;
+    _recombinationRate = 0.01 * _resolution;
+
+//    cout << " testing Poisson distro: ";
+//    unsigned int cntr = 0;
+//    for(auto i = 0; i < 100000; ++i)
+//      cntr += (unsigned int)RAND::Poisson( _totRecombEventsMean );
+//
+//    cout << cntr <<" x-over\n testing Binomial distro: ";
+//
+//    cntr = 0;
+//    for(auto i = 0; i < 100000; ++i)
+//      cntr += (unsigned int)RAND::Binomial( _recombinationRate , _totalLength );
+//
+//    cout << cntr <<" x-over\n";
 
 #ifdef _DEBUG_
      cout << "GeneticMap::addTrait: "<<endl;
@@ -858,9 +876,6 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //---- set all lookup tables (all genetic maps):
     //     we reset all tables each time a trait is added because _totalLength changes
     for (unsigned int t = 0; t < _nTrait; ++t) setLookupTable(t);
-    
-    //---- set the map size used to draw recombination spots; one less operation in recombine()...
-    _recombLength = _totalLength + 1;
   }
   
   return traitIdx;
@@ -960,7 +975,7 @@ void GeneticMap::setLookupTable(unsigned int idx)
       
       while (pos <= ( _locPositionsPerTrait[idx][loc] + offset) &&
              ((int)pos - post_offset) <= (int)_perChrsmLength[c]) 
-             //table has 1 more elmnt, hence <=
+             //table has 1 more elmnt, hence "<="
       
             _lociLookupTable[idx][pos++] = loc;
 
@@ -1046,6 +1061,7 @@ void GeneticMap::recombine (sex_t SEX)
 {
   unsigned int nbRec = 0;
 
+
   //empty the array of x-over positions
   for (unsigned int t = 0; t < _nTrait; t++) {
     _recPositions[SEX][t].clear();
@@ -1054,9 +1070,10 @@ void GeneticMap::recombine (sex_t SEX)
   //create a gamete:
   
   //draw the number of x-over depending on the total map size
-//  nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
+  nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
 
-  nbRec = (unsigned int)RAND::Binomial( _resolution*0.01 , _recombLength );
+//  nbRec = (unsigned int)RAND::Binomial( _recombinationRate , _totalLength );
+//  call to Poisson() is faster
 
 //  cout << "\n@@@ GeneticMap::recombine( SEX = "<<SEX<<" nbRec = "<<nbRec<<")"<<endl;
 
