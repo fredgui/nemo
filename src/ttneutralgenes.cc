@@ -1241,6 +1241,7 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   while(FILE>>patch) {
 
+
     //check patch value
     if(patch > patchNbr) fatal("found an illegal patch identifier in FSTAT file (%i) at line %i",patch, lnbr);
 
@@ -1306,6 +1307,7 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
     ind = pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
     ind->getTrait(_FHLinkedTraitIndex)->set_sequence((void**)seq);
+
     pop->getPatch(patch-1)->add(static_cast<sex_t> (sex), agex, ind);
 
     lnbr++;

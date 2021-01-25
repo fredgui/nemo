@@ -163,21 +163,9 @@ the forward mutation rate!\n");
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
   
-  // we want to bypass the genetic map if loci are not linked
-  //  if( TTProtoWithMap::isRecombinationFree("delet")) { //test all possible options to set recomb rate = 0.5
-
-  //  TTProtoWithMap::_recombRate = 0.5;
-
-  //  _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_free;
-
-  //} else {
-
-  //  if( ! TTProtoWithMap::setGeneticMapParameters ("delet") ) return false;
-
     _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
-    //}
+
     return TTProtoWithMap::setGeneticMapParameters ("delet");
-    //return true;
 }
 // ----------------------------------------------------------------------------------------
 // setSelectionParameters
@@ -1344,7 +1332,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       trait->set_sequence(seq);   //copy the sequence
       trait->set_value();         //sets the hetero- and homozygosity counters
 
-      _pop->getPatch(pop-1)->add(static_cast<sex_t> (sex), agex, ind);
+      _pop->getPatch(pop-1)->add(sex_t(sex), agex, ind);
 
       seq[0]->reset();
       seq[1]->reset();

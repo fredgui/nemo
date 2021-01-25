@@ -844,18 +844,6 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //---- set the recombination rate between adjacent positions on the map;
     _recombinationRate = 0.01 * _resolution;
 
-//    cout << " testing Poisson distro: ";
-//    unsigned int cntr = 0;
-//    for(auto i = 0; i < 100000; ++i)
-//      cntr += (unsigned int)RAND::Poisson( _totRecombEventsMean );
-//
-//    cout << cntr <<" x-over\n testing Binomial distro: ";
-//
-//    cntr = 0;
-//    for(auto i = 0; i < 100000; ++i)
-//      cntr += (unsigned int)RAND::Binomial( _recombinationRate , _totalLength );
-//
-//    cout << cntr <<" x-over\n";
 
 #ifdef _DEBUG_
      cout << "GeneticMap::addTrait: "<<endl;
@@ -1134,7 +1122,7 @@ void GeneticMap::recombine (sex_t SEX)
         // 	it is safe so because the lookupTable has _totalLength +1 elements
         // _lociLookupTable : gives the locus to the right of that 'hit' position
         
-        size_t pos = _junctions[i]; //(size_t)(RAND::Uniform()*_recombLength);
+        size_t pos = _junctions[i];
         
         hit = _lociLookupTable[t][pos];
         
@@ -1177,12 +1165,6 @@ void GeneticMap::recombine (sex_t SEX)
   }
   
 }
-
-
-//unsigned int* GeneticMap::getLocusPositionTable (trait_t trait)
-//{
-//  return _locPositionsPerTrait[ _traits[ trait ] ];
-//}
 
 // ----------------------------------------------------------------------------------
 // reset_tables

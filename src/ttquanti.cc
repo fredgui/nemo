@@ -326,9 +326,8 @@ bool TProtoQuanti::setParameters()
     _inherit_fun_ptr = &TProtoQuanti::inherit_low;
     
   }
+
   //---------------------------------------------------------------------------------------
-
-
   return true; 
 }
 // ----------------------------------------------------------------------------------------
@@ -1815,7 +1814,7 @@ void TTQuantiSH::addVarPerPatch (age_t AGE)
 void TTQuantiSH::addCovarPerPatch (age_t AGE)
 {
   if(_nb_trait < 2) {
-    warning("not recording traits covariance with only one \"quanti\" trait!\n");
+//    warning("not recording traits covariance with only one \"quanti\" trait!");
     return;
   }
 
