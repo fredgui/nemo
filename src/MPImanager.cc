@@ -49,7 +49,7 @@ MPIenv::MPIenv( int &argc, char **&argv, MPImanager *&_p )
   host = std::string( thost, lhost );
   delete[] thost;
   if ( rank == 0 ) _p = new MPImaster(size-1);
-  else             _p = new MPIslave();
+  else             _p = new MPIworker();
 #else
   size = 1;
   rank = 0;
@@ -128,7 +128,7 @@ unsigned int MPImaster::init( StatServices *StatManager )
   
   MPImanager::init( StatManager ); //sets buf_stride and buf_int
   
-  size = _myenv->slaveCount();
+  size = _myenv->workerCount();
   
   buf_dbl = new double*[size];
   
@@ -138,11 +138,11 @@ unsigned int MPImaster::init( StatServices *StatManager )
   }
   buf_int[0] = new unsigned int[size];
   buf_int[1] = new unsigned int[size];
-  slave_job.resize( size );
+  worker_job.resize( size );
   
-  //--- Each slave is already doing a replicate
+  //--- Each worker is already doing a replicate
   for ( int i = 1; i <= size; i++ ) {
-    slave_job[i-1] = i;
+    worker_job[i-1] = i;
     _request[i-1] = MPI::COMM_WORLD.Irecv( buf_dbl[i-1], buf_stride, 
                                           MPI::DOUBLE, i, 0 );
   }
@@ -162,10 +162,10 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
 #endif
   unsigned int *_buf2 = buf_int[1];
   
-  //--- First, send last replicate to all slave so they exit the replicate loop
-  for ( unsigned int slave = 1; slave <= size; slave++, _buf2++ ) {
+  //--- First, send last replicate to all worker so they exit the replicate loop
+  for ( unsigned int worker = 1; worker <= size; worker++, _buf2++ ) {
     *_buf2 = _repl;
-    MPI::COMM_WORLD.Isend( _buf2, 1, MPI::UNSIGNED, slave, 0 );
+    MPI::COMM_WORLD.Isend( _buf2, 1, MPI::UNSIGNED, worker, 0 );
   }
   
   unsigned int num_stats = StatManager->getNumStats() + 2;
@@ -181,7 +181,7 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
     MPI::COMM_WORLD.Recv( &buf_int[0][reqindx], 1, MPI::UNSIGNED, reqindx+1, 1 );
     
     num_rec = buf_int[0][reqindx];
-    done = slave_job[reqindx];
+    done = worker_job[reqindx];
     
     for(unsigned int i = 0, pos = 0; i < num_rec && pos < buf_stride; ++i) {
       StatManager->copyGenerationStatValues(done, i, &buf_dbl[reqindx][pos], num_stats);
@@ -189,11 +189,11 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
     }
     
     if(StatManager->getNumOccurrences(done) != num_rec)
-      fatal("while recording slave[%i] stats into Master; container size don't match (%i != %i)\n", reqindx+1, StatManager->getNumOccurrences(done), num_rec);
+      fatal("while recording Worker[%i] stats into Master; container size don't match (%i != %i)\n", reqindx+1, StatManager->getNumOccurrences(done), num_rec);
     
     
 //    *_gen = buf_int[0][reqindx];
-//    unsigned int done = slave_job[reqindx], pos = 0, 
+//    unsigned int done = worker_job[reqindx], pos = 0, 
 //    occur = SH->getOccurrence(), actualGen;
 //    
 //    for ( std::list< StatRecBase* >::iterator I = all_stats.begin(); 
@@ -214,7 +214,7 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
   
   
   //--- Free everything
-  slave_job.clear();
+  worker_job.clear();
   
   MPImanager::finish( 0, 0, 0 );
 
@@ -223,51 +223,53 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
 #endif
 }
 //---------------------------------------------------------------------
-// MPImaster::waitSlave
+// MPImaster::waitWorker
 //---------------------------------------------------------------------
-unsigned int MPImaster::waitSlave()
+unsigned int MPImaster::waitWorker()
 {
 #ifdef DEBUG_MPI
-  message("MPI.Master.waitSlave: Waiting\n" );
+  message("MPI.Master.waitWorker: Waiting\n" );
 #endif
   int next = MPI::Request::Waitany( size, _request );
   
-  if ( next == MPI::UNDEFINED ) MPIenv::abort(101); //no more active request
-  
+  if ( next == MPI::UNDEFINED ) {
+      error("MPImaster::waitWorker: MPI::UNDEFINED was returned, aborting\n");
+      MPIenv::abort(101); //no more active request
+  }
   ++next; //this is the rank, not the index
   
-  //receive num of stat records done by slave 'next', recorded in buf_int
+  //receive num of stat records done by worker 'next', recorded in buf_int
   MPI::COMM_WORLD.Recv( &buf_int[0][next-1], 1, MPI::UNSIGNED, next, 1 );
   
 #ifdef DEBUG_MPI
-  message("MPI.Master.waitSlave: Got slave %i\n", next);
+  message("MPI.Master.waitworker: Got worker %i\n", next);
 #endif
   
-  return next; //return slave number
+  return next; //return worker number
 }
 //---------------------------------------------------------------------
 // MPImaster::assign
 //---------------------------------------------------------------------
-unsigned int MPImaster::assign( const unsigned int job, const unsigned int slave )
+unsigned int MPImaster::assign( const unsigned int job, const unsigned int worker )
 {
 #ifdef DEBUG_MPI
-  message("MPI.Master.assign: Assigning replicate %i to slave %i\n", job, slave );
+  message("MPI.Master.assign: Assigning replicate %i to worker %i\n", job, worker );
 #endif
-  unsigned int indx = slave-1;
+  unsigned int indx = worker-1;
   
-  if ( indx >= slave_job.size() ) return 0;
+  if ( indx >= worker_job.size() ) return 0;
   
-  buf_int[1][indx] = job; //new replicate assigned to slave
-  //send new relicate number to slave
-  MPI::COMM_WORLD.Send( &buf_int[1][indx], 1, MPI::UNSIGNED, slave, 0 );
+  buf_int[1][indx] = job; //new replicate assigned to worker
+  //send new relicate number to worker
+  MPI::COMM_WORLD.Send( &buf_int[1][indx], 1, MPI::UNSIGNED, worker, 0 );
   
-  unsigned int done = slave_job[indx]; //replicate that just finished
+  unsigned int done = worker_job[indx]; //replicate that just finished
   
-  slave_job[indx] = job;
+  worker_job[indx] = job;
   
 #ifdef DEBUG_MPI
-  message("MPI.Master.assign: slave %i finished repl %i, assigned repl %i\n", 
-          slave, done, job);
+  message("MPI.Master.assign: worker %i finished repl %i, assigned repl %i\n", 
+          worker, done, job);
 #endif
   return done;
 }
@@ -278,41 +280,41 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
                         unsigned int *_gen, unsigned int *_repl )
 {
 #ifdef DEBUG_MPI
-  message("MPI.Master.iterate: waiting for a slave to finish (current repl=%i, current gen=%i)\n",
+  message("MPI.Master.iterate: waiting for a worker to finish (current repl=%i, current gen=%i)\n",
           *_repl, *_gen);
 #endif
-  //wait for a slave to finish its replicate
+  //wait for a worker to finish its replicate
   //waiting on pending requests for buf_dbl
-  unsigned int slave = waitSlave();
+  unsigned int worker = waitWorker();
   
-  //get the generation at which the slave finished, 
+  //get the generation at which the worker finished, 
   //and assign it to SimRunner::_current_generation (???is private!!!)
-  //*_gen = buf_int[0][slave-1];
+  //*_gen = buf_int[0][worker-1];
   
-  //assign a new replicate to the slave
-  unsigned int done = assign( *_repl, slave );
+  //assign a new replicate to the worker
+  unsigned int done = assign( *_repl, worker );
   
 #ifdef DEBUG_MPI
-  message("MPI.Master.iterate: slave %i finished replicate %i, collecting stats\n",
-          slave, done);
+  message("MPI.Master.iterate: worker %i finished replicate %i, collecting stats\n",
+          worker, done);
 #endif
   
-  //record the stats that the slave just sent to Master in Master's stat recorders  
+  //record the stats that the worker just sent to Master in Master's stat recorders  
   unsigned int num_stats = StatManager->getNumStats() + 2;
-  unsigned int num_rec   = buf_int[0][slave-1];
+  unsigned int num_rec   = buf_int[0][worker-1];
   
   for(unsigned int i = 0, pos = 0; i < num_rec && pos < buf_stride; ++i) {
-    StatManager->copyGenerationStatValues(done, i, &buf_dbl[slave-1][pos], num_stats);
+    StatManager->copyGenerationStatValues(done, i, &buf_dbl[worker-1][pos], num_stats);
     pos += num_stats;
   }
   
   if(StatManager->getNumOccurrences(done) != num_rec)
-    fatal("while recording slave[%i] stats into Master; container size don't match (%i != %i)\n",
-          slave, StatManager->getNumOccurrences(done), num_rec);
+    fatal("while recording Worker[%i] stats into Master; container size don't match (%i != %i)\n",
+          worker, StatManager->getNumOccurrences(done), num_rec);
   
-  //issue a new non-blocking request for next replicate done by this slave
-  _request[slave-1] = MPI::COMM_WORLD.Irecv( buf_dbl[slave-1], buf_stride,
-                                             MPI::DOUBLE, slave, 0 );
+  //issue a new non-blocking request for next replicate done by this worker
+  _request[worker-1] = MPI::COMM_WORLD.Irecv( buf_dbl[worker-1], buf_stride,
+                                             MPI::DOUBLE, worker, 0 );
   
   
  #ifdef DEBUG_MPI
@@ -325,10 +327,10 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
 /*********************************************************************/
 /*                         M P I _ s l a v e                         */
 /*********************************************************************/
-unsigned int MPIslave::init( StatServices *StatManager )
+unsigned int MPIworker::init( StatServices *StatManager )
 {
 #ifdef DEBUG_MPI
-  message("MPI.Slave[%i]: init\n", _myenv->slaveRank());
+  message("MPI.worker[%i]: init\n", _myenv->workerRank());
 #endif
   MPImanager::init( StatManager );
   size = 1;
@@ -337,18 +339,18 @@ unsigned int MPIslave::init( StatServices *StatManager )
   buf_int[0] = new unsigned int[1];
   buf_int[1] = new unsigned int[1];
 #ifdef DEBUG_MPI
-  message("MPI.Slave[%i]: init done\n", _myenv->slaveRank());
+  message("MPI.worker[%i]: init done\n", _myenv->workerRank());
 #endif
-  return _myenv->slaveRank();
+  return _myenv->workerRank();
 }
 //---------------------------------------------------------------------
-// MPIslave::iterate
+// MPIworker::iterate
 //---------------------------------------------------------------------
-void MPIslave::iterate( SimRunner *_sim, StatServices *StatManager, 
+void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager, 
                        unsigned int *_gen, unsigned int *_repl )
 {
 #ifdef DEBUG_MPI
-  message("MPI.Slave[%i]:starting new replicate %i\n", _myenv->slaveRank(), *_repl);
+  message("MPI.Worker[%i]:starting new replicate %i\n", _myenv->workerRank(), *_repl);
 #endif
   time_t t;
   char t_buff[10];
@@ -367,13 +369,13 @@ void MPIslave::iterate( SimRunner *_sim, StatServices *StatManager,
   }
   
 #ifdef DEBUG_MPI
-  message("MPI.Slave[%i]:done with replicate %i (gen %i)\n",
-          _myenv->slaveRank(), *_repl, *_gen);
+  message("MPI.Worker[%i]:done with replicate %i (gen %i)\n",
+          _myenv->workerRank(), *_repl, *_gen);
 #endif
 
-  message("    replicate %i/%i [%s] %i/%i done on slave %i\n", _sim->getCurrentReplicate(),
+  message("    replicate %i/%i [%s] %i/%i done on Worker %i\n", _sim->getCurrentReplicate(),
           _sim->getReplicates(),
-          t_buff, _sim->getCurrentGeneration(), _sim->getGenerations(), _myenv->slaveRank());
+          t_buff, _sim->getCurrentGeneration(), _sim->getGenerations(), _myenv->workerRank());
 
 //  buf_int[0][0] = *_gen; 
 //  //record and send the generation counter, may be less than max num generations
@@ -398,8 +400,8 @@ void MPIslave::iterate( SimRunner *_sim, StatServices *StatManager,
   MPI::COMM_WORLD.Send( buf_dbl[0], buf_stride, MPI::DOUBLE, 0, 0 );
 
 #ifdef DEBUG_MPI
-  message("MPI.Slave[%i]:finished collecting and sending stats for repl %i\n",
-          _myenv->slaveRank(),*_repl);
+  message("MPI.Worker[%i]:finished collecting and sending stats for repl %i\n",
+          _myenv->workerRank(),*_repl);
 #endif
 
   //--- Receive next job

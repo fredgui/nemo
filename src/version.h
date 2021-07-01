@@ -26,6 +26,6 @@
 */ 
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
-#define REVISION 54
+#define REVISION 55
 #define RELEASE ""
-#define VERSION_DATE "[18 Jan 2021]"
+#define VERSION_DATE "[20 Apr 2021]"

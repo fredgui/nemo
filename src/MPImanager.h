@@ -55,9 +55,9 @@ class MPImanager {
     virtual void iterate( SimRunner *_sim, StatServices* StatManager, unsigned int *_gen, unsigned int *_repl ) = 0;
 
  protected:
-    double **buf_dbl; //receives stat records from each slave
-    unsigned int **buf_int; //is [2][size]: replicate [0] and generation [1] done by each slave
-    unsigned int buf_stride, size; //size = slave count
+    double **buf_dbl; //receives stat records from each worker
+    unsigned int **buf_int; //is [2][size]: replicate [0] and generation [1] done by each worker
+    unsigned int buf_stride, size; //size = worker count
 
 };
 
@@ -65,13 +65,13 @@ class MPImanager {
 /**
    The master class should be instantiated only once: on the master node.
    Each call to Iterate does:
-     1) waitSlave(): waits for a slave to finish and returns its index,
-     2) assign( repl, s ): assigns the next replicate to that slave,
-     3) collects alls stats sent by that slave and inserts them into the 
+     1) waitWorker(): waits for a worker to finish and returns its index,
+     2) assign( repl, s ): assigns the next replicate to that worker,
+     3) collects alls stats sent by that worker and inserts them into the 
         stat containers,
      4) increments the replicate counter.
-   The vector slave_job keeps track of running jobs: 
-       slave_job[s]=replicate being run by slave s+1
+   The vector worker_job keeps track of running jobs: 
+       worker_job[s]=replicate being run by worker s+1
    The array _request contains the pointers to pending MPI communications,
  **/
 class MPImaster : public MPImanager {
@@ -85,26 +85,26 @@ class MPImaster : public MPImanager {
 
  private:
     MPI::Request *_request;
-    std::vector< unsigned int > slave_job; //records the current replicate done by slave i
-    unsigned int waitSlave();
-    unsigned int assign( const unsigned int job, const unsigned int slave );
+    std::vector< unsigned int > worker_job; //records the current replicate done by worker i
+    unsigned int waitWorker();
+    unsigned int assign( const unsigned int job, const unsigned int worker );
     
 };
 
 /**
-   The slave class should be instantiated on every slave node.
+   The worker class should be instantiated on every worker node.
    Each call to Iterate does:
      1) setPopulation() and Cycle() in the Metapop caller,
      2) Collects all stats into the buffers and sends them to Master,
      3) Waits for the next assignment from Master.
-   Each slave starts a cycle immediately, before receiving any assignment 
-     from Master: therefore at least SlaveCount() replicates will be performed.
+   Each worker starts a cycle immediately, before receiving any assignment 
+     from Master: therefore at least workerCount() replicates will be performed.
  **/
 
-class MPIslave : public MPImanager {
+class MPIworker : public MPImanager {
 
  public:
-    MPIslave() {}
+    MPIworker() {}
     unsigned int init( StatServices *StatManager );
     void iterate( SimRunner *_sim, StatServices *StatManager, unsigned int *_gen, unsigned int *_repl );
 
@@ -113,8 +113,8 @@ class MPIslave : public MPImanager {
 
 /**
    MPI environment setup.
-   Provides basic node information: rank (0 is master, 1...size-1 are slaves), hostname.
-   Constructor creates the MPImanagers (Master or Slave).
+   Provides basic node information: rank (0 is master, 1...size-1 are workers), hostname.
+   Constructor creates the MPImanagers (Master or worker).
    This can be instantiated also in a single cpu situation, will return trivial values.
    The abort() function should always be used instead of exit().
  **/
@@ -125,8 +125,8 @@ class MPIenv {
     static void  abort( int i );
     static void  finish( MPImanager *p ); 
     bool         isMaster() const   { return (rank==0); }
-    unsigned int slaveCount() const { return size-1; }
-    unsigned int slaveRank() const  { return rank; }
+    unsigned int workerCount() const { return size-1; }
+    unsigned int workerRank() const  { return rank; }
     std::string  hostName() const   { return host; }
 
  private:

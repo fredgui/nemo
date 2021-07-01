@@ -42,5 +42,6 @@ extern void message (const char* message, ...);
 extern void warning (const char* message, ...);
 extern int  error   (const char* message, ...);
 extern void fatal   (const char* message, ...);
+extern void abort   ();
 
 #endif

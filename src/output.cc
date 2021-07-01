@@ -45,11 +45,13 @@ void message (const char* message, ...)
   va_list(ap);
   
   va_start(ap, message);
+
 #ifdef _R_OUTPUT_
   Rvprintf(message, ap);
 #else
   vprintf(message,ap);
 #endif
+
   va_end(ap);
 }
 
@@ -62,11 +64,13 @@ void warning (const char* str, ...)
   std::cout<<"\n>>>> WARNING::";
    
   va_start(ap, str);
+
 #ifdef _R_OUTPUT_
   Rvprintf(str, ap);
 #else
   vprintf(str,ap);
 #endif
+
   va_end(ap);
 }
 
@@ -77,11 +81,13 @@ int error (const char* str, ...)
   std::cerr<<"***ERROR*** ";
  
   va_start(ap, str);
+
 #ifdef _R_OUTPUT_
   REvprintf(str, ap);
 #else
   vfprintf(stderr,str, ap);
 #endif
+
   va_end(ap);
   
   return 0;
@@ -94,12 +100,21 @@ void fatal (const char* str, ...)
   std::cerr<<"***ERROR*** ";
 
   va_start(ap, str);
+
 #ifdef _R_OUTPUT_
   REvprintf(str, ap);
 #else
   vfprintf(stderr,str,ap);
 #endif
+
   va_end(ap);
+
+  MPIenv::abort(1);
+}
+
+void abort ()
+{
+  std::cerr<<"***ERROR*** Aborting the simulation.\n";
 
   MPIenv::abort(1);
 }

@@ -467,11 +467,24 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
     if(patch->size(OFFSx) != 0) patch->flush(OFFSx, _popPtr);
     
     _mean_fitness = getMeanPatchFitness(ADLTx, i);
+//-----------------------------------------------------------------------------
+    if(_mean_fitness == 0) {
+      warning("The mean adult fitness in patch %i is zero!", i+1);
+      warning("The breed_selection_disperse LCE will stall with zero\n\
+              fitness among reproducers. Please check the parameter values\n\
+              of your trait(s) under selection: e.g. check the initial trait\n\
+              values or initial allele frequencies, and selection params.\n");
+      abort();
+    }
+//-----------------------------------------------------------------------------
+
     _scaling_factor = (_mean_fitness >= _base_fitness ? 1 : _base_fitness/_mean_fitness);
     
+    // determine how many male and female offspring we need to produce
     nfem = (this->* _get_numFemOffspring)(patch);
     nmal = (this->* _get_numMalOffspring)(patch);
     
+    // perform breeding
     do_breed(FEM, nfem, counter, patch, i);
     do_breed(MAL, nmal, counter, patch, i);
     
@@ -491,16 +504,16 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse_propagule (int* coun
 void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* counter, Patch* patch,
                                             unsigned int cpatch)
 {
-  //  int viab_count;
+//    int viab_count;
   Individual *new_ind;
   for(unsigned int j = 0; j < size; j++) {
-    //    viab_count = (*counter);
+//        viab_count = (*counter);
     do{
       new_ind = makeOffspringWithSelection( (this->*_make_offspring)(SEX, patch, cpatch), cpatch);
       (*counter)++;
-      //      if((*counter) - viab_count > _max_try) {
-      //        warning("it took more than 500 trials to get a fit offspring.");
-      //      }
+//            if((*counter) - viab_count > 500) {
+//              warning("it took more than %i trials to get a fit offspring.",(*counter) - viab_count);
+//            }
     } while (new_ind == NULL);
     
     patch->add(SEX, OFFSx, new_ind);
@@ -730,15 +743,15 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
   Individual* FatherPtr = 0;
   Individual* MotherPtr = 0;
   Individual* NewOffsprg = 0;
-  unsigned int size_parent[2] = {patch->size(FEM, ADLTx), patch->size(MAL, ADLTx)};
+  unsigned int size_parent[2] = {patch->size(MAL, ADLTx), patch->size(FEM, ADLTx)};//[MAL=0,FEM=1]
   unsigned int *offspring_count[2] = {NULL, NULL};
   unsigned int size_offspring;
 
-  // FEMALE fitness
+  // FEMALE fitness;  FEM = 1
   valarray< double > fitness_fem(0.0, size_parent[FEM]);
   setReproScaledFitness_sum(FEM, fitness_fem, size_parent[FEM], patch); //normalized probabilities = relative fitness
 
-  // MALES fitness
+  // MALES fitness;   Mal = 0
   valarray< double > fitness_mal(0.0, size_parent[MAL]);
   setReproScaledFitness_sum(MAL, fitness_mal, size_parent[MAL], patch);
 

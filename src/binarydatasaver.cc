@@ -445,7 +445,7 @@ void BinaryDataSaver::finish ()
 {
   bool doComp = (_comp_cmd.size() > 0), doTar = (_tar_cmd.size() > 0),
   first = (_popPtr->getCurrentReplicate()
-           == max((unsigned)1,_myenv->slaveRank()));
+           == max((unsigned)1,_myenv->workerRank()));
 
   if (!(doComp || doTar)) return;
 
@@ -470,7 +470,7 @@ void BinaryDataSaver::finish ()
 
     sysCmd << "f " << get_path() << get_service()->getBaseFileName();
 
-    if (!_myenv->isMaster()) sysCmd << _myenv->slaveRank();
+    if (!_myenv->isMaster()) sysCmd << _myenv->workerRank();
 
     sysCmd << _tar_ext << " --remove-files " << get_filename() << _comp_ext;
   }
