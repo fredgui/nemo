@@ -251,6 +251,7 @@ public:
   void write_TAB();
   void write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH);
   void write_PLINK ();
+  void print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch);
   void write_PLINK_BED (ofstream &BED);
   void write_GENEPOP();
   void write_patch_GENEPOP(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits);

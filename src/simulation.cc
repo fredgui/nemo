@@ -118,9 +118,9 @@ bool SimRunner::init()
 
     } else if(_modeArg == "silent_run" || _modeArg == "silent"){
 
-      _FileServices.setMode(0);
+      _FileServices.setMode(2);  // skip simulation if files from previous sims are found, o/w it hangs
       _doRun = true;
-      _mode = 0;
+      _mode = 2;
       SILENT_RUN = true;
 
     } else {
@@ -354,7 +354,7 @@ bool SimRunner::run ( int ARGC, char **ARGV )
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
-    message("\n  http://nemo2.sourceforge.net");
+    message("\n  http://nemo2.sourceforge.net; nemo-simul@googlegroups.com");
     message("\n------------------------------------------------\n");
   }
   

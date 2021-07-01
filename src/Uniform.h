@@ -87,13 +87,13 @@ public:
 
     stream = SelectType(4); //MLFG Modified Lagged Fibonacci
 
-    stream->init_sprng( _myenv->slaveRank(), _myenv->slaveCount()+1, seed, SPRNG_DEFAULT );
+    stream->init_sprng( _myenv->workerRank(), _myenv->workerCount()+1, seed, SPRNG_DEFAULT );
 
-//    message("--- initialized the SPRNG random generator on rank %i\n", _myenv->slaveRank());
+//    message("--- initialized the SPRNG random generator on rank %i\n", _myenv->workerRank());
 //
 //    stream->print_sprng();
 //
-//    message("--- process %i random number: %.14f\n", _myenv->slaveRank(), stream->sprng());
+//    message("--- process %i random number: %.14f\n", _myenv->workerRank(), stream->sprng());
   
 #elif defined(HAS_GSL)
     

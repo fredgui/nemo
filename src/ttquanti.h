@@ -147,6 +147,7 @@ public:
   void                      mutate       (TTQuanti* ind);
   void                      mutate_noHC  (TTQuanti* ind);
   void                      mutate_HC    (TTQuanti* ind);
+  void                      mutate_diallelic_HC (TTQuanti* ind);
     
   //implements TraitPrototype:
   virtual   void            reset ()                            {TTProtoWithMap::reset();}
@@ -300,7 +301,12 @@ public:
   void setOutputOption (string opt) {_output_option = opt;}
   
   virtual void  FHwrite ();
+  void write_TABLE ();
   void print(ofstream& FH, age_idx Ax, bool print_gene, bool print_genotype);
+  void write_PLINK ();
+  void print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch);
+  void print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch);
+
   virtual void FHread (string& filename);
 };
 // ------------------------------------------------------------------------------

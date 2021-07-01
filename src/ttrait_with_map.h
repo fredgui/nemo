@@ -96,8 +96,8 @@ public:
   
   GeneticMap() :_currentIndividual(0), _nTrait(0),
   _numChromosome(0), _perChrsmLength(0), 
-  _chrsmFirstLocusPosition(0), _totalLength(0), _totalNumLoci(0), _resolution(1),
-  _totRecombEventsMean(0) {}
+  _chrsmFirstLocusPosition(0), _totalLength(0), _recombLength(0), _totalNumLoci(0), _resolution(1),
+  _totRecombEventsMean(0), _recombinationRate(0.5) {}
   
   ~GeneticMap() {reset_tables();}
   
@@ -201,7 +201,7 @@ public:
   static GeneticMap   _map;
   
   
-  TTProtoWithMap():_mapIndex(0), _isRegistered(0),_totRecombEventsMean(0), 
+  TTProtoWithMap():_isRegistered(0), _mapIndex(0), _totRecombEventsMean(0),
   _recombRate(0), _mapResolution(1), _numChromosome(0), _numLoci(0),
   _recombRatePerChrmsm(0), _numLociPerChrmsm(0), _chrsmLength(0),
   _lociMapPositions(0) 

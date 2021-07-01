@@ -136,7 +136,7 @@ check:
       warning("\"%s\" exists", local_files[i].c_str());
 
     //file mode is set during simulation setup, in SimRunner::init()
-    if(_mode == 0) { //"run" & "silent_run"
+    if(_mode == 0) { //"run"
 
 #if defined(_R_OUTPUT_) || defined(LOW_VERBOSE) || defined(USE_MPI)
       yn = 's';
@@ -152,9 +152,10 @@ check:
       warning("Overwriting existing files.\n\n");
       yn = 'y';
 
-    } else if( _mode == 2 ) { //"skip"
+    } else if( _mode == 2 ) { //"skip" & "silent_run"
 
-      message("\nPlease choose another base filename or move the existing file(s)\n");
+      error("Files with the same simulation name already exist on disk!\n");
+      error("Choose another base filename or move the existing file(s)\n");
       yn = 's';
 
     } else if( _mode == 3 || _mode == 4) { // "dryrun" & "create_init"
@@ -169,7 +170,7 @@ check:
       case 'y':
         break;
       case 's':
-        message("Skipping this simulation\n");
+        error("Skipping this simulation\n");
         return false;
       default: {
         message("Please give a new output filename : ");
@@ -368,7 +369,7 @@ string& FileServices::getFirstReplicateFileName ()
 
   rpl.fill('0');
   rpl.width( (int)log10((double)_popPtr->getReplicates()) + 1);
-  rpl<< max( (unsigned)1, _myenv->slaveRank() );
+  rpl<< max( (unsigned)1, _myenv->workerRank() );
 
   _rep_filename = _basename + "_" + rpl.str();
 

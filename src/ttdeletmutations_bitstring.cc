@@ -1181,7 +1181,7 @@ void TTDeletMutBitstrFH::FHwrite()
 
     for(unsigned int s=0; s < 2; ++s ) {
 
-      SEX = static_cast<sex_t> (s);
+      SEX = sex_t(s);
 
       for (unsigned int j = 0, size = current_patch->size(SEX, OFFSx); j < size; ++j) {
 
@@ -1201,7 +1201,7 @@ void TTDeletMutBitstrFH::FHwrite()
 
     for(unsigned int s=0; s < 2; ++s ) {
 
-      SEX = static_cast<sex_t> (s);
+      SEX = sex_t(s);
 
       for (unsigned int j = 0, size = current_patch->size(SEX, ADLTx); j < size; ++j) {
 
@@ -1271,12 +1271,16 @@ void TTDeletMutBitstrFH::FHread (string& filename)
     if(pop > (int)patchNbr)
       fatal("Patch number found in file exceeds number of patches in the population.\n");
     
-    if(pop == -1) {
+    if(pop == -1) { // this is a special row used to store mutation effects
+      // copy the mutation effects from the input file
+      // effects are recorded on two lines max, first is for 's', the second for 'hs'
+        
+      assert(xline <= 1);
       
       for(unsigned int i = 0; i < nb_locus; ++i) {
         FILE>>effects[xline][i];
       }
-      
+      // read last five columns, unused (set to -1 in the file)
       for(unsigned int i = 0; i < 5; ++i)
         FILE>>str;
 
@@ -1324,7 +1328,7 @@ void TTDeletMutBitstrFH::FHread (string& filename)
 
       agex = (age == ADULTS ? ADLTx : OFFSx);
       
-      ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin);
+      ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin);
       ind->setPedigreeClass((unsigned char)ped);
       ind->setAge(age);
       ind->setHome(origin);
@@ -1345,14 +1349,15 @@ void TTDeletMutBitstrFH::FHread (string& filename)
 
   FILE.close();
   
-  // set the mutation effects from the input file:
-  TProtoDeletMutations_bitstring* proto = dynamic_cast<TProtoDeletMutations_bitstring*>( _FHLinkedTrait );
-
-  for(unsigned int i = 0; i < nb_locus; ++i) {
-    proto->set_effect(1, i, effects[0][i]);  // the order is swapt in the proto, hs first, then s
-    proto->set_effect(0, i, effects[1][i]);
+  // set the mutation effects from the input file, but only if they have been read:
+  if(xline == 2) {
+      TProtoDeletMutations_bitstring* proto = dynamic_cast<TProtoDeletMutations_bitstring*>( _FHLinkedTrait );
+      
+      for(unsigned int i = 0; i < nb_locus; ++i) {
+          proto->set_effect(1, i, effects[0][i]);  // the order is swapt in the proto, hs first, then s
+          proto->set_effect(0, i, effects[1][i]);
+      }
   }
-
   delete seq[0];
   delete seq[1];
   delete [] effects[0];

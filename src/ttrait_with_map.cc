@@ -77,7 +77,7 @@ TTProtoWithMap::~TTProtoWithMap ()
 void TTProtoWithMap::addGeneticMapParameters (string prefix)
 {
   add_parameter(prefix + "_recombination_rate",     DBL, false, true,  0, 0.5, 0);
-  add_parameter(prefix + "_genetic_map_resolution", DBL, false, true,  0, 1, 0);
+  add_parameter(prefix + "_genetic_map_resolution", DBL, false, false,  0, 0, 0);
   add_parameter(prefix + "_chromosome_num_locus",   MAT, false, false, 0, 0, 0);
   add_parameter(prefix + "_genetic_map",            MAT, false, false, 0, 0, 0);
   add_parameter(prefix + "_random_genetic_map",     MAT, false, false, 0, 0, 0);  
@@ -1087,7 +1087,7 @@ void GeneticMap::recombine (sex_t SEX)
 //    for_each(_junctions.cbegin(), _junctions.cend(), print);
 
     //remove the duplicates (they cancel each other):
-    unique(_junctions.begin(), _junctions.end());
+//    unique(_junctions.begin(), _junctions.end());
 
 //    cout<<"\n --- after removing duplicates ("<< _junctions.size()<<"): ";
 //    for_each(_junctions.cbegin(), _junctions.cend(), print);

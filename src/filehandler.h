@@ -55,10 +55,10 @@ class FileHandler : public Handler {
 private:
   /**Link to the files manager.*/
   FileServices* _service;
-  /**Flag telling if the file must be written by the master or the slave node.
+  /**Flag telling if the file must be written by the master or the worker node.
     *An example of master-only file is the stats files (.txt and _bygen.txt) that
     *aggregate the stats from each node. Binary files or FSTAT files are written
-    *by the slave nodes, each file beeing written for one replicate only.
+    *by the worker nodes, each file beeing written for one replicate only.
     *The default behaviour is to be TRUE in the non-MPI version and FALSE in the
     *MPI version.
     */

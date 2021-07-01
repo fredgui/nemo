@@ -264,9 +264,15 @@ bool TProtoQuanti::setParameters()
   if( !setMutationParameters() ) return false;
 
 
-  if(_allele_model == 1 || _allele_model == 3) // no "house-of-cards" models
+  if(_allele_model == 1 || _allele_model == 3) {// no "house-of-cards" models
+
     _mutation_func_ptr = &TProtoQuanti::mutate_noHC;
-  else
+
+  } else if(_allele_model == 2) {
+
+    _mutation_func_ptr = &TProtoQuanti::mutate_diallelic_HC;
+
+  } else
     _mutation_func_ptr = &TProtoQuanti::mutate_HC;
 
   // SET POINTERS TO MUTATION FUNCTIONS
@@ -278,7 +284,9 @@ bool TProtoQuanti::setParameters()
       _getMutationValues = &TProtoQuanti::getMutationEffectUnivariateDiallelic;
 
     } else {
+
       _getMutationValues = &TProtoQuanti::getMutationEffectUnivariateGaussian;
+
     }
 
   } else if (_nb_traits == 2) { // bivariate models
@@ -286,8 +294,11 @@ bool TProtoQuanti::setParameters()
     if (_allele_model == 1 || _allele_model == 2) {
 
       _getMutationValues = &TProtoQuanti::getMutationEffectBivariateDiallelic;
+
     } else {
+
       _getMutationValues = &TProtoQuanti::getMutationEffectBivariateGaussian;
+
     }
 
   } else if (_nb_traits > 2) { // multivariate models, only for non-diallelic loci
@@ -591,8 +602,7 @@ bool TProtoQuanti::setContinuousMutationModel ()
       _mutation_sigma[i] = sqrt(_mutation_matrix->get(i, i));
 
   }
-  else
-    if(!get_parameter("quanti_mutation_variance")->isSet()) {
+  else if(!get_parameter("quanti_mutation_variance")->isSet()) {
 
     return error("\"quanti_mutation_matrix\" or \"quanti_mutation_variance\" must be specified!\n");
   }
@@ -890,6 +900,30 @@ inline void TProtoQuanti::mutate_noHC (TTQuanti* ind)
 
 }
 // ----------------------------------------------------------------------------------------
+// mutate_diallelic_HC
+// ----------------------------------------------------------------------------------------
+inline void TProtoQuanti::mutate_diallelic_HC (TTQuanti* ind)
+{
+  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int mut_locus, mut_all, block, pos;
+
+  while(NbMut != 0) {
+
+    mut_locus = RAND::Uniform(_nb_locus);
+    mut_all = RAND::RandBool();
+
+    block = mut_locus*_nb_traits;
+
+    for(unsigned int i = 0; i < _nb_traits; i++) {
+      pos = block + i;
+      ind->set_allele( pos, mut_all, -1.0 * ind->get_allele_value(pos, mut_all));
+    }
+
+    NbMut--;
+  }
+
+}
+// ----------------------------------------------------------------------------------------
 // mutate_HC
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_HC (TTQuanti* ind)
@@ -1092,8 +1126,8 @@ inline void TTQuanti::init ()
 void TTQuanti::set_sequence(void** seq)
 {
   init();
-  memcpy(_sequence[0],seq[0], _myProto->_seq_length*sizeof(double));
-  memcpy(_sequence[1],seq[1], _myProto->_seq_length*sizeof(double));
+  memcpy(_sequence[0], seq[0], _myProto->_seq_length*sizeof(double));
+  memcpy(_sequence[1], seq[1], _myProto->_seq_length*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -1350,7 +1384,9 @@ void TTQuanti::show_up  ()
   message("\
           Trait's type: QUANTI\n\
           traits: %i\n\
-          loci: %i\n",_myProto->_nb_traits,_myProto->_nb_locus);
+          loci: %i\n\
+          seq length: %i\n",_myProto->_nb_traits,_myProto->_nb_locus
+          ,_myProto->_seq_length);
 
   for(unsigned int i = 0; i < _myProto->_nb_traits; i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
@@ -2236,20 +2272,45 @@ void TTQuantiFH::FHwrite()
   // sets the pop ptr to a sub sampled pop, if sub sampling happened
   _pop = get_service()->getSampledPop();
 
+  if(_output_option == "PLINK" || _output_option == "plink")
+    write_PLINK();
+  else
+    write_TABLE();
+
+
+  // reset to pop ptr to main pop:
+  _pop = get_service()->get_pop_ptr();
+
+}
+// ----------------------------------------------------------------------------------------
+// write_TABLE
+// ----------------------------------------------------------------------------------------
+void TTQuantiFH::write_TABLE()
+{
   std::string filename = get_filename();
 
   std::ofstream FILE (filename.c_str(), ios::out);
 
   if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
 
+  //print the genotype at each locus
   bool print_gene = (_output_option == "genotypes" || _output_option == "genotype");
+
+  //print the genotypic value of the individual in sus of the phenotype
   bool print_genotype = (!_FHLinkedTrait->get_env_var().empty());
 
+  // First column is the patch ID:
   FILE<<"pop ";
+
+  // print the allelic values?
   if(print_gene) {
+
+    // we print allelic values ordered trait:locus, alleles at loci affecting one trait are grouped
     for(unsigned int k = 0; k < _FHLinkedTrait->get_nb_traits(); k++)
       for(unsigned int l = 0; l < _FHLinkedTrait->get_nb_locus(); l++)
-        FILE<<"t"<<k+1<<".l"<<l+1<<".1 "<<"t"<<k+1<<".l"<<l+1<<".2 ";
+
+        // "x" maternally inherited, "y" paternally inherited
+        FILE<<"t"<<k+1<<"l"<<l+1<<"x "<<"t"<<k+1<<"l"<<l+1<<"y ";
   }
 
   for(unsigned int k = 0; k < _FHLinkedTrait->get_nb_traits(); k++) {
@@ -2357,6 +2418,250 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
     }
   }
 }
+
+// ----------------------------------------------------------------------------------------
+// write_PLINK
+// ----------------------------------------------------------------------------------------
+void TTQuantiFH::write_PLINK ()
+{
+  if(_FHLinkedTrait->get_allele_model() > 2)
+    fatal("PLINK file output for the quanti trait is only possible for di-allelic loci (for now)\n");
+
+  unsigned int patchNbr = _pop->getPatchNbr();
+  double** seq;
+  Patch* current_patch;
+  Individual *ind;
+
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".ped";
+
+#ifdef _DEBUG_
+  message("TTQuantiFH::write_PLINK (%s)\n",filename.c_str());
+#endif
+
+  // the PED file -------------------------------------------------------------------------
+  ofstream PED (filename.c_str(), ios::out);
+
+  if(!PED) fatal("could not open plink .ped output file!!\n");
+
+  for (unsigned int i = 0; i < patchNbr; ++i) {
+
+    current_patch = _pop->getPatch(i);
+
+    if( _pop->getCurrentAge() | ADULTS)
+      print_PLINK_PED(PED, ADLTx, current_patch);
+
+    if( _pop->getCurrentAge() | OFFSPRG)
+      print_PLINK_PED(PED, OFFSx, current_patch);
+
+  }
+
+
+  PED.close();
+  // the FAM file -------------------------------------------------------------------------
+  // we write the .fam file only when more than one trait; phenotype columns are added here
+
+  if(_FHLinkedTrait->get_nb_traits() > 1) {
+
+    filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".fam";
+
+    ofstream FAM (filename.c_str(), ios::out);
+
+    if(!FAM) fatal("could not open plink .fam output file!!\n");
+
+  for (unsigned int i = 0; i < patchNbr; ++i) {
+
+    current_patch = _pop->getPatch(i);
+
+    if( _pop->getCurrentAge() | ADULTS)
+         print_PLINK_FAM(FAM, ADLTx, current_patch);
+
+    if( _pop->getCurrentAge() | OFFSPRG)
+         print_PLINK_FAM(FAM, OFFSx, current_patch);
+     }
+
+    FAM.close();
+  }
+
+  // the MAP file -------------------------------------------------------------------------
+  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
+
+  ofstream MAP (filename.c_str(), ios::out);
+
+  if(!MAP) fatal("could not open plink .map output file!!\n");
+
+  // the BIM file -------------------------------------------------------------------------
+  //  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bim";
+  //
+  //  ofstream BIM (filename.c_str(), ios::out);
+  //
+  //  if(!BIM) fatal("could not open plink .bim output file!!\n");
+
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+  double **map;
+  map = new double* [nb_locus];
+  for(unsigned int k = 0; k < nb_locus; ++k) map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
+
+  if( _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus)) {
+
+    for(unsigned int k = 0, loc = 0; k < _FHLinkedTrait->get_nb_traits() ; ++k) {  //_FHLinkedTrait->get_nb_traits()
+      for (unsigned int l = 0; l < nb_locus; ++l) { // this will give the locus ID
+
+        // write: chromosome, locus name, map position, locus number
+        MAP<<map[l][0]+1<<" T"<<k+1<<"loc"<<l+1<<" "<<map[l][1]<<" "<<l+1<<endl;
+
+        //      BIM<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<" A G"<<endl; //A is the MAJ
+      }
+    }
+  } else
+    error("an error occurred when trying to write the .map PLINK file, skipping.\n");
+
+  MAP.close();
+
+  for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
+  delete [] map;
+}
+// ----------------------------------------------------------------------------------------
+// print PED
+// ----------------------------------------------------------------------------------------
+void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
+{
+  Individual *ind;
+  double** seq;
+  char BASE[2] = {'A','G'};
+  double** ref_all = _FHLinkedTrait->get_allele_values();
+  unsigned int loc;
+  unsigned int nb_trait = _FHLinkedTrait->get_nb_traits();
+  unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+
+  // SPECIFICATION FOR THE .fam FILE = 6 first values in .ped files:
+//  .fam (PLINK sample information file)
+//
+//  Sample information file accompanying a .bed binary genotype table.
+//  Also generated by "--recode lgen" and "--recode rlist".
+//
+//  A text file with no header line, and one line per sample with the following six fields:
+//
+//      1. Family ID ('FID')
+//      2. Within-family ID ('IID'; cannot be '0')
+//      3. Within-family ID of father ('0' if father isn't in dataset)
+//      4. Within-family ID of mother ('0' if mother isn't in dataset)
+//      5. Sex code ('1' = male, '2' = female, '0' = unknown)
+//      6. Phenotype value ('1' = control, '2' = case, '-9'/'0'/non-numeric = missing data if case/control)
+//
+//  If there are any numeric phenotype values other than {-9, 0, 1, 2}, the phenotype is interpreted as a quantitative trait instead of case/control status. In this case, -9 normally still designates a missing phenotype; use --missing-phenotype if this is problematic.
+
+
+  // here, we save the phenotypic value of the first trait by default
+  // the complete set of phenotypic values for all traits is saved in the .fam file
+
+  for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
+
+    ind = patch->get(FEM, Ax, j);
+
+    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID() //not in file for adults
+        <<" 2 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
+
+    seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+    for(unsigned int k = 0; k < nb_trait; ++k) {
+      for (unsigned int l = 0; l < nb_locus; ++l) {
+
+        loc = l * nb_trait + k;
+
+        FH<< BASE[ (seq[0][loc] == ref_all[loc][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[loc][1]) ]<<" ";
+      }
+    }
+
+    FH <<std::endl;
+
+  }
+
+  for (unsigned int j = 0; j < patch->size(MAL, Ax); ++j) {
+
+    ind = patch->get(MAL, Ax, j);
+
+    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0"  //<<ind->getFatherID()<<" "<<ind->getMotherID()
+        <<" 1 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
+
+    seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+    for(unsigned int k = 0; k < nb_trait; ++k) {
+      for (unsigned int l = 0; l < nb_locus; ++l) {
+
+        loc = l * nb_trait + k;
+
+        FH<< BASE[ (seq[0][loc] == ref_all[loc][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[loc][1]) ]<<" ";
+      }
+    }
+    FH<<std::endl;
+
+  }
+}
+// ----------------------------------------------------------------------------------------
+// print FAM
+// ----------------------------------------------------------------------------------------
+void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
+{
+  Individual *ind;
+  unsigned int nb_trait = _FHLinkedTrait->get_nb_traits();
+
+  // SPECIFICATION FOR THE .fam FILE = 6 first values in .ped files:
+//  .fam (PLINK sample information file)
+//
+//  Sample information file accompanying a .bed binary genotype table.
+//  Also generated by "--recode lgen" and "--recode rlist".
+//
+//  A text file with no header line, and one line per sample with the following six fields:
+//
+//      1. Family ID ('FID')
+//      2. Within-family ID ('IID'; cannot be '0')
+//      3. Within-family ID of father ('0' if father isn't in dataset)
+//      4. Within-family ID of mother ('0' if mother isn't in dataset)
+//      5. Sex code ('1' = male, '2' = female, '0' = unknown)
+//      6. Phenotype value ('1' = control, '2' = case, '-9'/'0'/non-numeric = missing data if case/control)
+//
+//  If there are any numeric phenotype values other than {-9, 0, 1, 2}, the phenotype is interpreted as a
+//  quantitative trait instead of case/control status. In this case, -9 normally still designates a missing
+//  phenotype; use --missing-phenotype if this is problematic.
+
+
+  // here, we save the phenotypic value of the first trait by default
+  // the complete set of phenotypic values for all traits is saved in the .fam file
+
+  for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
+
+    ind = patch->get(FEM, Ax, j);
+
+    FH<<"fam"<< ind->getHome()+1
+        <<" "<< ind->getID()+1
+        <<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID() //not in file for adults
+        <<" 2";
+
+    for(unsigned int k = 0; k < nb_trait; ++k) {
+      FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
+    }
+
+    FH <<std::endl;
+
+  }
+
+  for (unsigned int j = 0; j < patch->size(MAL, Ax); ++j) {
+
+    ind = patch->get(MAL, Ax, j);
+
+    FH<<"fam"<< ind->getHome()+1
+        <<" "<< ind->getID()+1
+        <<" 0 0"  //<<ind->getFatherID()<<" "<<ind->getMotherID()
+        <<" 1";
+
+    for(unsigned int k = 0; k < nb_trait; ++k) {
+      FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
+    }
+
+    FH<<std::endl;
+
+  }
+}
 // ----------------------------------------------------------------------------------------
 // FHread
 // ----------------------------------------------------------------------------------------
@@ -2374,7 +2679,7 @@ void TTQuantiFH::FHread (string& filename)
 
   if(!FILE) fatal("could not open QUANTI input file \"%s\"\n",filename.c_str());
 
-  unsigned int stage, age, sex, ped, origin, dummy;
+  unsigned int age, sex, ped, origin, dummy;
   unsigned int loc;
   age_idx stagex;
   unsigned int pop;
@@ -2425,9 +2730,9 @@ void TTQuantiFH::FHread (string& filename)
     // read extra fields
     FILE >> age >> sex >> origin >> ped >> dummy >> dummy >> dummy >> dummy;
 
-    stagex = static_cast<age_idx> (stage);
+    stagex = age_idx(age);
 
-    ind = _pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
+    ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
     ind->setAge(age);
     trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
@@ -2436,7 +2741,7 @@ void TTQuantiFH::FHread (string& filename)
 
     //      ind->show_up();
 
-    _pop->getPatch(pop-1)->add(static_cast<sex_t> (sex), stagex, ind);
+    _pop->getPatch(pop-1)->add(sex_t(sex), stagex, ind);
 
     lnbr++;
   }

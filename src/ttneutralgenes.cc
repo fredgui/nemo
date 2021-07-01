@@ -790,12 +790,18 @@ void TTNeutralGenesFH::write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofs
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_PLINK ()
 {
+
+  if(_FHLinkedTrait->get_allele_num() > 2)
+    fatal("PLINK file output for the neutral loci is only possible for di-allelic loci (for now)\n");
+
+
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
   unsigned char** seq;
   Patch* current_patch;
   Individual *ind;
+  age_t pop_age = _pop->getCurrentAge(); //flag telling which age class should contain individuals
 
   std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".ped";
 
@@ -808,14 +814,18 @@ void TTNeutralGenesFH::write_PLINK ()
 
   if(!PED) fatal("could not open plink .ped output file!!\n");
 
-  // the FAM file -------------------------------------------------------------------------
-  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".fam";
+  for (unsigned int i = 0; i < patchNbr; ++i) {
 
-  ofstream FAM (filename.c_str(), ios::out);
+    current_patch = _pop->getPatch(i);
 
-  if(!FAM) fatal("could not open plink .fam output file!!\n");
+    if( pop_age & ADULTS )
+      print_PLINK_PED(PED, ADLTx, current_patch);
 
-  char BASE[2] = {'A','G'};
+
+    if( pop_age & OFFSPRG )
+      print_PLINK_PED(PED, OFFSx, current_patch);
+
+  }
 
   // BED files (binary output)
   //  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bed";
@@ -827,95 +837,6 @@ void TTNeutralGenesFH::write_PLINK ()
   //  write_PLINK_BED(BED);
 
 
-  unsigned long uniq_fam_id = 1;
-
-  for (unsigned int i = 0; i < patchNbr; ++i) {
-
-    current_patch = _pop->getPatch(i);
-
-    for (unsigned int j = 0; j < current_patch->size(FEM, OFFSx); ++j) {
-
-      ind = current_patch->get(FEM, OFFSx, j);
-
-      PED<<"fam"<<uniq_fam_id<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                <<" 2 -9 ";
-
-      FAM<<"fam"<<uniq_fam_id++<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-               <<" 2 -9 "<<endl;
-
-      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-
-      for(unsigned int k = 0; k < nb_locus; ++k) {
-        for (unsigned int l = 0; l < ploidy; ++l) {
-          PED<< BASE[ (unsigned int)(seq[l][k]) ]<<" ";
-        }
-      }
-
-      PED <<std::endl;
-
-    }
-
-    for (unsigned int j = 0; j < current_patch->size(MAL, OFFSx); ++j) {
-
-      ind = current_patch->get(MAL, OFFSx, j);
-
-      PED<<"fam"<<uniq_fam_id<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                    <<" 1 -9 ";
-
-      FAM<<"fam"<<uniq_fam_id++<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                   <<" 1 -9 "<<endl;
-
-      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-
-      for(unsigned int k = 0; k < nb_locus; ++k) {
-        for (unsigned int l = 0; l < ploidy; ++l) {
-          PED<< BASE[ (unsigned int)(seq[l][k]) ] <<" ";
-        }
-      }
-      PED<<std::endl;
-
-    }
-
-    for (unsigned int j = 0; j < current_patch->size(FEM, ADLTx); ++j) {
-
-      ind = current_patch->get(FEM, ADLTx, j);
-      PED<<"fam"<<uniq_fam_id<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                <<" 2 -9 ";
-
-      FAM<<"fam"<<uniq_fam_id++<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-               <<" 2 -9 "<<endl;
-
-      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-
-      for(unsigned int k = 0; k < nb_locus; ++k) {
-        for (unsigned int l = 0; l < ploidy; ++l) {
-          PED<< BASE[ (unsigned int)(seq[l][k]) ]<<" ";
-        }
-      }
-      PED<<std::endl;
-    }
-
-    for (unsigned int j = 0; j < current_patch->size(MAL, ADLTx); ++j) {
-
-      ind = current_patch->get(MAL, ADLTx, j);
-      PED<<"fam"<<uniq_fam_id<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                <<" 1 -9 ";
-
-      FAM<<"fam"<<uniq_fam_id++<<" "<<ind->getID()<<" "<<ind->getFatherID()<<" "<<ind->getMotherID()
-                        <<" 1 -9 "<<endl;
-
-      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-
-      for(unsigned int k = 0; k < nb_locus; ++k) {
-        for (unsigned int l = 0; l < ploidy; ++l) {
-          PED<< BASE[ (unsigned int)(seq[l][k]) ] <<" ";
-        }
-      }
-      PED<<std::endl;
-    }
-
-  }
-
   // the MAP file -------------------------------------------------------------------------
   filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
 
@@ -924,33 +845,117 @@ void TTNeutralGenesFH::write_PLINK ()
   if(!MAP) fatal("could not open plink .map output file!!\n");
 
   // the BIM file -------------------------------------------------------------------------
-  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bim";
-
-  ofstream BIM (filename.c_str(), ios::out);
-
-  if(!BIM) fatal("could not open plink .bim output file!!\n");
+//  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bim";
+//
+//  ofstream BIM (filename.c_str(), ios::out);
+//
+//  if(!BIM) fatal("could not open plink .bim output file!!\n");
 
   double **map;
   map = new double* [nb_locus];
   for(unsigned int k = 0; k < nb_locus; ++k) map[k] = new double[2];
 
-  if( _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus)) {
+  bool found = _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus);
 
+  if( found ) {
+
+    // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
     for(unsigned int k = 0; k < nb_locus; ++k) {
-      MAP<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<endl;
-      BIM<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<" A G"<<endl; //A is the MAJ
+      MAP<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]<<" "<<k+1<<endl;
+    }
+  } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
+
+    warning("PLINK .map file: we assume QTL are unlinked, separated by 50M and on a single chromosome\n");
+
+    // we're gonna set all loci on a single chrmsme, but 50M apart
+    for(unsigned int k = 0; k < nb_locus; ++k) {
+      MAP<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<< k*5000.0 + 1.0<<" "<<k+1<<endl;
     }
   }
 
   PED.close();
-  FAM.close();
   MAP.close();
-  BIM.close();
-  //  BED.close();
+//  BIM.close();
+  //      BIM<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<" A G"<<endl; //A is the MAJ
+
+//  BED.close();
 
   for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
   delete [] map;
 }
+
+// ----------------------------------------------------------------------------------------
+// print PED
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
+{
+  Individual *ind;
+  double** seq;
+  char BASE[2] = {'A','G'};
+  unsigned int loc;
+  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
+  unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
+
+  // SPECIFICATION FOR THE .fam FILE = 6 first values in .ped files:
+//  .fam (PLINK sample information file)
+//
+//  Sample information file accompanying a .bed binary genotype table.
+//  Also generated by "--recode lgen" and "--recode rlist".
+//
+//  A text file with no header line, and one line per sample with the following six fields:
+//
+//      1. Family ID ('FID')
+//      2. Within-family ID ('IID'; cannot be '0')
+//      3. Within-family ID of father ('0' if father isn't in dataset)
+//      4. Within-family ID of mother ('0' if mother isn't in dataset)
+//      5. Sex code ('1' = male, '2' = female, '0' = unknown)
+//      6. Phenotype value ('1' = control, '2' = case, '-9'/'0'/non-numeric = missing data if case/control)
+//
+//  If there are any numeric phenotype values other than {-9, 0, 1, 2}, the phenotype is interpreted as a quantitative trait instead of case/control status. In this case, -9 normally still designates a missing phenotype; use --missing-phenotype if this is problematic.
+
+
+  // here, we save the phenotypic value of the first trait by default
+  // the complete set of phenotypic values for all traits is saved in the .fam file
+
+  for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
+
+    ind = patch->get(FEM, Ax, j);
+
+    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()<<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID()
+              <<" 2 -9";
+
+    seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+    for(unsigned int k = 0; k < nb_locus; ++k) {
+      for (unsigned int l = 0; l < ploidy; ++l) {
+        FH<< BASE[ (unsigned int)(seq[l][k]) ]<<" ";
+      }
+    }
+
+    FH <<std::endl;
+
+  }
+
+  for (unsigned int j = 0; j < patch->size(MAL, Ax); ++j) {
+
+    ind = patch->get(MAL, Ax, j);
+
+    FH<<"fam"<<ind->getHome()+1<<" 0 0"  //<<ind->getID()+1<<ind->getFatherID()<<" "<<ind->getMotherID()
+        <<" 1 -9";
+
+    seq = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+    for(unsigned int k = 0; k < nb_locus; ++k) {
+      for (unsigned int l = 0; l < ploidy; ++l) {
+        FH<<" "<< BASE[ (unsigned int)(seq[l][k]) ];
+      }
+    }
+
+    FH<<std::endl;
+
+  }
+}
+
 // ----------------------------------------------------------------------------------------
 // write_PLINK_BED
 // ----------------------------------------------------------------------------------------
@@ -1025,7 +1030,7 @@ void TTNeutralGenesFH::write_FSTAT ()
   Patch* current_patch;
   Individual *ind;
 
-  position = nb_all > 99 ? 3 : 2; //assumes nb_all not sup. to 999
+  position = nb_all > 99 ? 3 : nb_all > 9 ? 2 : 1; //assumes nb_all not sup. to 999
 
   std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName()
                                         + get_extension();
@@ -1304,11 +1309,11 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
     }
 
 
-    ind = pop->makeNewIndividual(0, 0, static_cast<sex_t> (sex), origin - 1);
+    ind = pop->makeNewIndividual(0, 0, sex_t(sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
     ind->getTrait(_FHLinkedTraitIndex)->set_sequence((void**)seq);
 
-    pop->getPatch(patch-1)->add(static_cast<sex_t> (sex), agex, ind);
+    pop->getPatch(patch-1)->add(sex_t(sex), agex, ind);
 
     lnbr++;
 
