@@ -687,6 +687,17 @@ inline void TTNeutralGenes::mutate_2all ()
 //                     N E U T R A L   T R A I T   F I L E   H A N D L E R
 
 // ----------------------------------------------------------------------------------------
+// setOutputOption
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenesFH::setOutputOption(string opt)
+{
+
+  if(opt != "1")              //it means that the param received an argument value
+    _output_option = opt;
+  else
+    _output_option = "locus"; //default
+}
+// ----------------------------------------------------------------------------------------
 // FHwrite
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::FHwrite  () 
@@ -798,9 +809,7 @@ void TTNeutralGenesFH::write_PLINK ()
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
-  unsigned char** seq;
   Patch* current_patch;
-  Individual *ind;
   age_t pop_age = _pop->getCurrentAge(); //flag telling which age class should contain individuals
 
   std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".ped";
@@ -821,21 +830,13 @@ void TTNeutralGenesFH::write_PLINK ()
     if( pop_age & ADULTS )
       print_PLINK_PED(PED, ADLTx, current_patch);
 
-
     if( pop_age & OFFSPRG )
       print_PLINK_PED(PED, OFFSx, current_patch);
 
   }
 
-  // BED files (binary output)
-  //  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bed";
-  //
-  //  ofstream BED (filename.c_str(), ios::out|ios::binary);
-  //
-  //  if(!BED) fatal("could not open plink .bed output file!!\n");
-  //
-  //  write_PLINK_BED(BED);
 
+  PED.close();
 
   // the MAP file -------------------------------------------------------------------------
   filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
@@ -843,13 +844,6 @@ void TTNeutralGenesFH::write_PLINK ()
   ofstream MAP (filename.c_str(), ios::out);
 
   if(!MAP) fatal("could not open plink .map output file!!\n");
-
-  // the BIM file -------------------------------------------------------------------------
-//  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bim";
-//
-//  ofstream BIM (filename.c_str(), ios::out);
-//
-//  if(!BIM) fatal("could not open plink .bim output file!!\n");
 
   double **map;
   map = new double* [nb_locus];
@@ -873,12 +867,7 @@ void TTNeutralGenesFH::write_PLINK ()
     }
   }
 
-  PED.close();
   MAP.close();
-//  BIM.close();
-  //      BIM<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<" A G"<<endl; //A is the MAJ
-
-//  BED.close();
 
   for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
   delete [] map;
@@ -1182,17 +1171,6 @@ void TTNeutralGenesFH::write_patch_GENEPOP(Patch* patch, sex_t SEX, age_idx AGE,
 
 }
 // ----------------------------------------------------------------------------------------
-// setOutputOption
-// ----------------------------------------------------------------------------------------
-void TTNeutralGenesFH::setOutputOption(string opt)
-{
-
-  if(opt != "1")              //it means that the param received an argument value
-    _output_option = opt;
-  else
-    _output_option = "locus"; //default
-}
-// ----------------------------------------------------------------------------------------
 // FHread
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::FHread (string& filename)
@@ -1223,16 +1201,22 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   } else if (nloci_infile == nb_locus + 4) {
     is_extended = true;
-  } else
+  } else if (nloci_infile == nb_locus){
     is_extended = false;
+  } else {
+
+    error("when reading the first line of the input FSTAT file \"%s\" \n", filename.c_str());
+    fatal("please specify either (num locus) or (num locus + 5) as the second number on the first line of the input file.\n");
+
+  }
 
   if(nall_infile != nb_all)  fatal("# of alleles in FSTAT file differs from simulation settings\n");
 
   digit = (int) pow(10.0,(double)digit);
-  string loc_name;
+  string str;
 
   for(unsigned int i = 0; i < nloci_infile; ++i) {
-    FILE >> loc_name; //we don't do anything with this here
+    FILE >> str; //we don't do anything with this here
   }
 
 
@@ -1246,6 +1230,12 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   while(FILE>>patch) {
 
+    if(FILE.bad()) {
+      error("Reading input genotypes from \"%s\" failed at line %i.\n",filename.c_str(), lnbr);
+      FILE.clear();
+      FILE >> str;
+      fatal("Expecting population number as first element on the line, but received this: %s \n", str.c_str());
+    }
 
     //check patch value
     if(patch > patchNbr) fatal("found an illegal patch identifier in FSTAT file (%i) at line %i",patch, lnbr);

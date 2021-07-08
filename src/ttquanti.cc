@@ -815,23 +815,23 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
   //number of x-overs
   unsigned int nbRec = recTable.size();
 
-//  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec-1<<endl;
+  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
 
   // c is the chromosome number
-  // stride is the number of loci considered so-far
+  // stride is the number of loci considered so-far, sum of chromosome loci
   // rec is the number of x-over done so-far
   for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
 
     //the copy of the chromosome with which with start
     flipper = firstRecPos[c];
 
-    //number of loci copied so-far
+    //number of loci to consider, including previous chromosomes
     chrm_bloc = stride + _numLociPerChrmsm[c];
 
     //last locus at which a x-over happened, will be first position on current chromosome
     prevLoc = stride;
 
-//    cout<<"   chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
 
     // copy blocs of loci between x-over points on current chromosome
     // skip it if locus is not on this chromosome but a latter one
@@ -843,8 +843,8 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
       // size of the bloc to copy
       cpy_bloc = (recTable[rec] - prevLoc) * _nb_traits;
 
-//            cout<<"   copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-//            <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_locusByteSize<<"B) side "<<flipper<<endl;
+      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
+      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_locusByteSize<<"B) side "<<flipper<<endl;
 
       memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
@@ -859,15 +859,15 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
 
     cpy_bloc = (chrm_bloc - prevLoc) * _nb_traits;
 
-//        cout << "   copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-//             <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
 
     //copy what's left between the last x-over point and the end of the chrmsme
     memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
     stride += _numLociPerChrmsm[c];
   }
-//    cout<<"done"<<endl;
+  //  cout<<" done"<<endl;
 }
 // ----------------------------------------------------------------------------------------
 // inherit
@@ -2428,29 +2428,27 @@ void TTQuantiFH::write_PLINK ()
     fatal("PLINK file output for the quanti trait is only possible for di-allelic loci (for now)\n");
 
   unsigned int patchNbr = _pop->getPatchNbr();
-  double** seq;
   Patch* current_patch;
-  Individual *ind;
 
   std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".ped";
-
-#ifdef _DEBUG_
-  message("TTQuantiFH::write_PLINK (%s)\n",filename.c_str());
-#endif
 
   // the PED file -------------------------------------------------------------------------
   ofstream PED (filename.c_str(), ios::out);
 
   if(!PED) fatal("could not open plink .ped output file!!\n");
 
+#ifdef _DEBUG_
+  message("TTQuantiFH::write_PLINK (%s)\n",filename.c_str());
+#endif
+
   for (unsigned int i = 0; i < patchNbr; ++i) {
 
     current_patch = _pop->getPatch(i);
 
-    if( _pop->getCurrentAge() | ADULTS)
+    if( _pop->getCurrentAge() & ADULTS)
       print_PLINK_PED(PED, ADLTx, current_patch);
 
-    if( _pop->getCurrentAge() | OFFSPRG)
+    if( _pop->getCurrentAge() & OFFSPRG)
       print_PLINK_PED(PED, OFFSx, current_patch);
 
   }
@@ -2468,14 +2466,18 @@ void TTQuantiFH::write_PLINK ()
 
     if(!FAM) fatal("could not open plink .fam output file!!\n");
 
+#ifdef _DEBUG_
+  message("TTQuantiFH::write_PLINK (%s)\n",filename.c_str());
+#endif
+
   for (unsigned int i = 0; i < patchNbr; ++i) {
 
     current_patch = _pop->getPatch(i);
 
-    if( _pop->getCurrentAge() | ADULTS)
+    if( _pop->getCurrentAge() & ADULTS)
          print_PLINK_FAM(FAM, ADLTx, current_patch);
 
-    if( _pop->getCurrentAge() | OFFSPRG)
+    if( _pop->getCurrentAge() & OFFSPRG)
          print_PLINK_FAM(FAM, OFFSx, current_patch);
      }
 
@@ -2489,32 +2491,44 @@ void TTQuantiFH::write_PLINK ()
 
   if(!MAP) fatal("could not open plink .map output file!!\n");
 
-  // the BIM file -------------------------------------------------------------------------
-  //  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".bim";
-  //
-  //  ofstream BIM (filename.c_str(), ios::out);
-  //
-  //  if(!BIM) fatal("could not open plink .bim output file!!\n");
+#ifdef _DEBUG_
+  message("TTQuantiFH::write_PLINK (%s)\n",filename.c_str());
+#endif
 
   unsigned int nb_locus = _FHLinkedTrait->get_nb_locus();
+
   double **map;
   map = new double* [nb_locus];
-  for(unsigned int k = 0; k < nb_locus; ++k) map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
+  for(unsigned int k = 0; k < nb_locus; ++k) 
+    map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
 
-  if( _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus)) {
+  bool found = _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus);
 
-    for(unsigned int k = 0, loc = 0; k < _FHLinkedTrait->get_nb_traits() ; ++k) {  //_FHLinkedTrait->get_nb_traits()
+  if( found ) {
+
+    for(unsigned int k = 0; k < _FHLinkedTrait->get_nb_traits() ; ++k) {  //_FHLinkedTrait->get_nb_traits()
+      for (unsigned int l = 0; l < nb_locus; ++l) { // this will give the locus ID
+
+        // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
+        MAP<<map[l][0]+1<<" T"<<k+1<<"loc"<<l+1<<" "<<map[l][1]<<" "<<l+1<<endl;
+
+      }
+    }
+  } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
+
+    warning("PLINK .map file: we assume QTL are unlinked, separated by 50M and on a single chromosome\n");
+
+    // we're gonna set all loci on a single chrmsme, but 50M apart
+    for(unsigned int k = 0; k < _FHLinkedTrait->get_nb_traits() ; ++k) {  //_FHLinkedTrait->get_nb_traits()
       for (unsigned int l = 0; l < nb_locus; ++l) { // this will give the locus ID
 
         // write: chromosome, locus name, map position, locus number
-        MAP<<map[l][0]+1<<" T"<<k+1<<"loc"<<l+1<<" "<<map[l][1]<<" "<<l+1<<endl;
+        MAP<< 1 <<" T"<<k+1<<"loc"<<l+1<<" "<< l*5000.0 + 1.0 <<" "<<l+1<<endl;
 
-        //      BIM<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]+1<<" "<<k+1<<" A G"<<endl; //A is the MAJ
       }
     }
-  } else
-    error("an error occurred when trying to write the .map PLINK file, skipping.\n");
 
+  }
   MAP.close();
 
   for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
@@ -2568,7 +2582,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
         loc = l * nb_trait + k;
 
-        FH<< BASE[ (seq[0][loc] == ref_all[loc][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[loc][1]) ]<<" ";
+        FH<< BASE[ (seq[0][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[l][1]) ]<<" ";
       }
     }
 
@@ -2590,7 +2604,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
         loc = l * nb_trait + k;
 
-        FH<< BASE[ (seq[0][loc] == ref_all[loc][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[loc][1]) ]<<" ";
+        FH<< BASE[ (seq[0][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[l][1]) ]<<" ";
       }
     }
     FH<<std::endl;
