@@ -84,6 +84,7 @@ public:
   string      concat                    (const string& argstr);
   string      rep                       (const string& argstr);
   string      seq                       (const string& argstr);
+  string      tempseq                   (const string& argstr);
   string      matrix                    (const string& argstr);
   string      diag_matrix               (const string& argstr);
   string      sym_matrix                (const string& argstr);

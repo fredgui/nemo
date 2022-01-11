@@ -56,6 +56,7 @@ ParamsParser::ParamsParser(const char* name)
 
   _macroMap["rep"] = &ParamsParser::rep;
   _macroMap["seq"] = &ParamsParser::seq;
+  _macroMap["tempseq"] = &ParamsParser::tempseq;
   _macroMap["c"] = &ParamsParser::concat;
   _macroMap["q"] = &ParamsParser::quote;
   _macroMap["runif"] = &ParamsParser::runif;
@@ -617,7 +618,7 @@ string ParamsParser::seq (const string& argstr)
   // check the sign of the increment if increasing sequence
   if(current < to && i < 0) {
 
-    warning("third argument \"by\" to macro \"seq\" must be a positive number when from < to in seq(%s): changing sign now\n", i+1, argstr.c_str());
+    warning("third argument \"by\" to macro \"seq\" must be a positive number when from < to in seq(%s): changing sign now\n", argstr.c_str());
 
     i *= -1.0; //make it positive
   }
@@ -637,11 +638,79 @@ string ParamsParser::seq (const string& argstr)
   return out;
 }
 //----------------------------------------------------------------------------------------
+// ParamsParser::tempseq
+// ----------------------------------------------------------------------------------------
+string ParamsParser::tempseq (const string& argstr)
+{
+  string syntax = "tempseq(at=\"...\", seq=\"...\") ";
+
+  int max_arg = 2, min_arg = 2;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "tempseq", syntax, false);
+
+  //get arg values by name:
+  string arg;
+  vector<string>::const_iterator argPos;
+
+
+  // look for a named argument
+
+  // check if arg "at" is named ( at="..." )
+  auto has_at = [] (const string& s) {return (s.find("at") != string::npos);};
+
+  argPos = find_if(macro_args.begin(), macro_args.end(), has_at);
+
+  if( argPos != macro_args.end() )
+    arg = getMacroParamValue(*argPos, "at", syntax);
+  else
+    arg = macro_args[0];  // default assignment by position
+
+  vector<string> at_time = tstring::split(tstring::removeEnclosingChar(arg, '"', '"', false), ',');
+
+  if(at_time[0] != "0")
+    fatal("argument \"at\" to \"tempseq\" must start with value \'0\' (for parameter's initial value at generation 0).\n");
+
+  // check if arg "seq" is named:
+  auto has_seq = [] (const string& s) {return (s.find("seq") != string::npos);};
+
+  argPos = find_if(macro_args.begin(), macro_args.end(), has_seq);
+
+  if( argPos != macro_args.end() )
+    arg = getMacroParamValue(*argPos, "seq", syntax);
+  else
+    arg = macro_args[1];  // default assignment by position
+
+  vector<string> values = tstring::split(tstring::removeEnclosingChar(arg, '"', '"', false), ',');
+
+  //------- process input and build output string ---------
+  size_t num_gen = at_time.size();
+  size_t num_val = values.size();
+
+  if(num_val < num_gen)
+    fatal("argument \"seq\" to \"tempseq\" contains less values than \"at\"\n");
+
+  if(num_val > num_gen)
+    fatal("argument \"seq\" to \"tempseq\" contains more values than \"at\"\n");
+
+  string out = "(";
+
+  for(auto i = 0; i < num_gen-1; ++i) {
+
+    out += "@g" + at_time[i] + " " + values[ i % num_val] + ", ";
+  }
+
+  out += "@g" + at_time[num_gen-1] + " " + values[ (num_gen-1) % num_val] + ")";
+
+
+  cout<<"\n TEMPSEQ: "<<out<<endl;
+  return out;
+}
+//----------------------------------------------------------------------------------------
 // ParamsParser::matrix
 // ----------------------------------------------------------------------------------------
 string ParamsParser::matrix (const string& argstr)
 {
-  string syntax = "matrix(\"... , ... , ...\", nrow, ncol)";
+  string syntax = "matrix(\"...\", nrow, ncol)";
 
   int max_arg = 3, min_arg = 3;
 
@@ -786,7 +855,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
   // look for diagonal elements
   auto is_diag = [] (const string& s) {return (s.find("diag") != string::npos);};
 
-  vector<string>::iterator diagPos = find_if(macro_args.begin(), macro_args.end(), is_diag);
+  vector<string>::const_iterator diagPos = find_if(macro_args.begin(), macro_args.end(), is_diag);
 
   vector<string> diag;
   string diag_arg;
