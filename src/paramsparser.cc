@@ -557,7 +557,7 @@ string ParamsParser::rep (const string& argstr)
   string sep = macro_args[2];
 
   if ( !tstring::isanumber(macro_args[1]) ) {
-    fatal("macro \"rep\" must receive a number as second argument in: rep(x, num, sep=\" \")\n");
+    fatal("rep(): second argument must be a number in: rep(x, num, sep=\" \")\n");
   }
 
   string what = macro_args[0];
@@ -577,7 +577,7 @@ string ParamsParser::rep (const string& argstr)
 
   out += what;
 
-  return out; // string("< rep macro called >");
+  return out;
 }
 //----------------------------------------------------------------------------------------
 // ParamsParser::seq
@@ -717,7 +717,7 @@ string ParamsParser::matrix (const string& argstr)
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "matrix", syntax, false);
 
   if(macro_args[0][0] != '"' && macro_args[0].back() != '"')
-    fatal("the first argument to macro \"matrix\" must be quoted with \" in matrix(%s)\n",argstr.c_str());
+    fatal("matrix(): first argument must be quoted with \" in: matrix(%s)\n",argstr.c_str());
 
   vector<string> elmnts = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', false), ',');
 
@@ -725,10 +725,10 @@ string ParamsParser::matrix (const string& argstr)
   unsigned int ncol = tstring::str2uint(macro_args[2]);
 
   if(elmnts.size() < nrow*ncol)
-    fatal("not enough elements provided to macro \"matrix()\", got %i, must be %i\n", elmnts.size(), nrow*ncol);
+    fatal("matrix(): not enough elements provided, got %i, must be rows*columns = %i\n", elmnts.size(), nrow*ncol);
 
   if(elmnts.size() > nrow*ncol)
-    fatal("too many elements provided to macro \"matrix()\", got %i, must be %i\n", elmnts.size(), nrow*ncol);
+    fatal("matrix(): too many elements provided, got %i, must be rows*columns = %i\n", elmnts.size(), nrow*ncol);
 
   // start writing the matrix into the output string
   string out("{");
@@ -780,7 +780,7 @@ string ParamsParser::diag_matrix               (const string& argstr)
     // the value may contain several elements that might need to be repeated:
     if(elmnts.size() > 1 && elmnts.size() != nrow) {
 
-      fatal("the number of elements to use for the diag matrix in \"diag()\" is different from parameter \"n\" in diag(%s)\n\
+      fatal("diag(): the number of elements to use for the diag matrix is different from parameter \"n\" in: diag(%s)\n\
           use quoted rep() if you intend to repeat a pattern, eg: diag(q(rep(..., n1)),n2)\n", syntax.c_str());
 
     } else if (elmnts.size() == 1){
@@ -836,7 +836,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
   vector<string> upper = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', true), ',');
 
   if(!tstring::isanumber(macro_args[1]))
-    fatal("secong argument \"nrow\" to \"smatrix()\" is not a number in: smatrix(%s)\n", argstr.c_str());
+    fatal("smatrix(): secong argument \"nrow\" is not a number in: smatrix(%s)\n", argstr.c_str());
   else
     nrow = tstring::str2int(macro_args[1]);
 
@@ -850,7 +850,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
 
   // check size
   if( upper.size() != nrow*(nrow-1)/2 )
-    fatal("number of elements (%i) passed to \"smatrix()\" doesn't match with the number of rows (%i) specified in smatrix(%s)\n", upper.size(), nrow, argstr.c_str());
+    fatal("smatrix(): number of elements (%i) passed doesn't match with the number of rows (%i) specified in: smatrix(%s)\n", upper.size(), nrow, argstr.c_str());
 
   // look for diagonal elements
   auto is_diag = [] (const string& s) {return (s.find("diag") != string::npos);};
@@ -873,7 +873,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
       diag.assign(nrow, val);
     }
     else if (diag.size() != nrow) {
-      fatal("number of elements to \"diag\" argument of smatrix() doesn't matcht the matrix size in (%s)\n", argstr.c_str());
+      fatal("smatrix(): number of elements to \"diag\" doesn't match with the matrix size in: smatrix(%s)\n", argstr.c_str());
     }
 
   } else
@@ -924,12 +924,12 @@ string ParamsParser::runif (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"runif\" must be a positive integer in: runif(%s)\n", argstr.c_str());
+    fatal("runif(): first argument must be a positive integer in: runif(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"runif\" must be a positive integer in: runif(%s)\n", argstr.c_str());
+    fatal("runif(): first argument must be a positive integer in: runif(%s)\n", argstr.c_str());
 
 
 //  map<string, double> dev_param; dev_param["min"] = 0.0; dev_param["max"] = 1.0;
@@ -967,7 +967,7 @@ string ParamsParser::runif (const string& argstr)
 
       }else {
 
-        fatal("when calling macro \"runif\", syntax is: %s\n",syntax.c_str());
+        fatal("runif() syntax is: %s\n",syntax.c_str());
       }
     }
   }
@@ -1001,12 +1001,12 @@ string ParamsParser::rnorm (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rnorm\" must be a positive integer in: rnorm(%s)\n", argstr.c_str());
+    fatal("rnorm(): first argument must be a positive integer in: rnorm(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rnorm\" must be a positive integer in: rnorm(%s)\n", argstr.c_str());
+    fatal("rnorm(): first argument must be a positive integer in: rnorm(%s)\n", argstr.c_str());
 
   // get the mean and sd values, if present
   if(macro_args.size()-1 > 1){
@@ -1036,7 +1036,7 @@ string ParamsParser::rnorm (const string& argstr)
 
       } else {
 
-        fatal("when calling macro \"rnorm\", syntax is: %s\n",syntax.c_str());
+        fatal("rnorm() syntax is: %s\n",syntax.c_str());
       }
 
     }
@@ -1071,12 +1071,12 @@ string ParamsParser::rpoiss (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rpoiss\" must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
+    fatal("rpoiss(): first argument must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rpoiss\" must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
+    fatal("rpoiss(): first argument must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
 
 
   // get the mean value, if present
@@ -1097,7 +1097,7 @@ string ParamsParser::rpoiss (const string& argstr)
 
     } else {
 
-      fatal("when calling macro \"rpoiss\", syntax is: %s\n",syntax.c_str());
+      fatal("rpoiss() syntax is: %s\n",syntax.c_str());
     }
   }
 
@@ -1130,12 +1130,12 @@ string ParamsParser::rbernoul (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rbernoul\" must be a positive integer in: rbernoul(%s)\n", argstr.c_str());
+    fatal("rbernoul(): first argument must be a positive integer in: rbernoul(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rbernoul\" must be a positive integer in: rbernoul(%s)\n", argstr.c_str());
+    fatal("rbernoul(): first argument must be a positive integer in: rbernoul(%s)\n", argstr.c_str());
 
 
   // get the mean value, if present
@@ -1156,7 +1156,7 @@ string ParamsParser::rbernoul (const string& argstr)
 
     } else {
 
-      fatal("when calling macro \"rbernoul\", syntax is: %s\n",syntax.c_str());
+      fatal("rbernoul() syntax is: %s\n",syntax.c_str());
     }
   }
 
@@ -1189,12 +1189,12 @@ string ParamsParser::rexp (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rexp\" must be a positive integer in: rexp(%s)\n", argstr.c_str());
+    fatal("rexp(): first argument must be a positive integer in: rexp(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rexp\" must be a positive integer in: rexp(%s)\n", argstr.c_str());
+    fatal("rexp(): first argument must be a positive integer in: rexp(%s)\n", argstr.c_str());
 
 
   // get the mean value, if present
@@ -1215,7 +1215,7 @@ string ParamsParser::rexp (const string& argstr)
 
     } else {
 
-      fatal("when calling macro \"rexp\", syntax is: %s\n",syntax.c_str());
+      fatal("rexp() syntax is: %s\n",syntax.c_str());
     }
   }
 
@@ -1250,12 +1250,12 @@ string ParamsParser::rgamma (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rgamma\" must be a positive integer in: rgamma(%s)\n", argstr.c_str());
+    fatal("rgamma(): first argument must be a positive integer in: rgamma(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rgamma\" must be a positive integer in: rgamma(%s)\n", argstr.c_str());
+    fatal("rgamma(): first argument must be a positive integer in: rgamma(%s)\n", argstr.c_str());
 
 
   // omit last arg which is always the separator character
@@ -1284,15 +1284,15 @@ string ParamsParser::rgamma (const string& argstr)
 
     } else {
 
-      fatal("when calling macro \"rgamma\", syntax is: %s\n",syntax.c_str());
+      fatal("rgamma() syntax is: %s.\n",syntax.c_str());
     }
   }
 
   if(a < 0)
-    fatal("shape parameter \"a\" of rgamma() macro must be positive.\n");
+    fatal("rgamma(): shape parameter \"a\" must be positive in %s.\n",syntax.c_str());
 
   if(b < 0)
-    fatal("rate parameter \"b\" of rgamma() macro must be positive.\n");
+    fatal("rgamma(): rate parameter \"b\" must be positive in %s.\n",syntax.c_str());
 
 
   string sep = macro_args.back();
@@ -1326,12 +1326,12 @@ string ParamsParser::rlognorm (const string& argstr)
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("first argument to macro \"rlognorm\" must be a positive integer in: rlognorm(%s)\n", argstr.c_str());
+    fatal("rlognorm(): first argument must be a positive integer in: rlognorm(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("argument \"n\" to macro \"rlognorm\" must be a positive integer in: rlognorm(%s)\n", argstr.c_str());
+    fatal("rlognorm(): first argument must be a positive integer in: rlognorm(%s)\n", argstr.c_str());
 
 
   // omit last arg which is always the separator character
@@ -1360,7 +1360,7 @@ string ParamsParser::rlognorm (const string& argstr)
 
     } else {
 
-      fatal("when calling macro \"rlognorm\", syntax is: %s\n",syntax.c_str());
+      fatal("rlognorm() syntax is: %s\n",syntax.c_str());
     }
   }
 
