@@ -28,6 +28,7 @@
 */
 
 #include <iostream>
+#include <iomanip>
 #include <sstream>
 #include <streambuf>
 #include <fstream>
@@ -41,6 +42,8 @@
 #include "tstring.h"
 #include "tmatrix.h"
 #include "Uniform.h"
+#include <cmath>
+#include <cfloat>
 
 #define EOL '\n'
 
@@ -592,7 +595,7 @@ string ParamsParser::seq (const string& argstr)
   for (int i = 0; i < 3; ++i) {
 
     if(!tstring::isanumber(macro_args[i]))
-      fatal("argument %i in macro \"seq\" must be a number in seq(%s)\n", i+1, argstr.c_str());
+      fatal("seq(): argument %i must be a number in: seq(%s)\n", i+1, argstr.c_str());
 
   }
 
@@ -618,20 +621,19 @@ string ParamsParser::seq (const string& argstr)
   // check the sign of the increment if increasing sequence
   if(current < to && i < 0) {
 
-    warning("third argument \"by\" to macro \"seq\" must be a positive number when from < to in seq(%s): changing sign now\n", argstr.c_str());
+    warning("seq(): third argument \"by\" must be a positive number when from < to in: seq(%s).\n Changing sign now\n", argstr.c_str());
 
     i *= -1.0; //make it positive
   }
-
   // loop until reaching "to"
-  while(sign*current <= sign*to) {
+  while(sign*(current-to) < 1.0e-15) { // to avoid precision errors, it's a workaround, setting epsilon to a fixed value
 
     out += tstring::dble2str(current);
 
     current += i;
 
     // check next value to place the separator thus avoiding adding a separator after the last value
-    if(sign*current <= sign*to)
+    if(sign*(current-to) < 1.0e-15)
       out += sep;
   };
 
@@ -668,7 +670,7 @@ string ParamsParser::tempseq (const string& argstr)
   vector<string> at_time = tstring::split(tstring::removeEnclosingChar(arg, '"', '"', false), ',');
 
   if(at_time[0] != "0")
-    fatal("argument \"at\" to \"tempseq\" must start with value \'0\' (for parameter's initial value at generation 0).\n");
+    fatal("tempseq(): argument \"at\" must start with value \'0\' (for parameter's initial value at generation 0) in: tempseq(%s).\n",argstr.c_str());
 
   // check if arg "seq" is named:
   auto has_seq = [] (const string& s) {return (s.find("seq") != string::npos);};
@@ -687,10 +689,10 @@ string ParamsParser::tempseq (const string& argstr)
   size_t num_val = values.size();
 
   if(num_val < num_gen)
-    fatal("argument \"seq\" to \"tempseq\" contains less values than \"at\"\n");
+    fatal("tempseq(): argument \"seq\" contains less values than \"at\" in: tempseq(%s).\n",argstr.c_str());
 
   if(num_val > num_gen)
-    fatal("argument \"seq\" to \"tempseq\" contains more values than \"at\"\n");
+    fatal("tempseq(): argument \"seq\" contains more values than \"at\" in: tempseq(%s)\n",argstr.c_str());
 
   string out = "(";
 
@@ -701,8 +703,6 @@ string ParamsParser::tempseq (const string& argstr)
 
   out += "@g" + at_time[num_gen-1] + " " + values[ (num_gen-1) % num_val] + ")";
 
-
-  cout<<"\n TEMPSEQ: "<<out<<endl;
   return out;
 }
 //----------------------------------------------------------------------------------------
