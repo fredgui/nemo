@@ -292,7 +292,9 @@ string ParamsParser::parseMacroFunctionBlock(const string& in_arg)
   rest = in_arg.substr(opar_pos+1,  in_arg.size() - opar_pos - 1);
 
   //a macro name can only start after the last delimiter in front of it
-  first_macro_ch = front.find_last_of("(){}[], ");
+  first_macro_ch = front.find_last_of("(){}[], =");
+  // '=' is included because arguments to macros can be named and assigned a call to a nested macro
+  // eg: tempseq(at=seq(),seq=seq())
 
   //the open par may not be part of a macro, or there might not be any delim in front, check this:
   if(first_macro_ch == string::npos)
@@ -379,8 +381,10 @@ string ParamsParser::parseMacroFunctionBlock(const string& in_arg)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::callMacro(const string& name, const string& argstr)
 {
-//  vector<string> macro_args = tstring::splitExcludeEnclosedDelimiters(argstr, ',');
   string out;
+#ifdef _DEBUG_
+  message(" ^^^^ calling macro: %s(%s)\n",name.c_str(), argstr.c_str());
+#endif
 
   auto elmnt = _macroMap.find(name);
 
@@ -391,13 +395,20 @@ string ParamsParser::callMacro(const string& name, const string& argstr)
 
   out = (this->*(elmnt->second))(argstr);
 
+#ifdef _DEBUG_
+  message(" ^^^^     returning: %s\n",out.c_str());
+#endif
+
   return out;
 }
 //----------------------------------------------------------------------------------------
 // ParamsParser::getMacroArgs
 // ----------------------------------------------------------------------------------------
-vector<string> ParamsParser::getMacroArgs (const string& argstr, const int min_arg, const size_t max_arg, const string macro_name, const string syntax, bool lastArgIsSeparatorChar)
+vector<string> ParamsParser::getMacroArgs (const string& argstr, const int min_arg,
+    const size_t max_arg, const string macro_name, const string syntax, bool lastArgIsSeparatorChar)
 {
+
+//  cout<<" getMacroArgs:: argstr="<<argstr<<endl;
 
   vector<string> macro_args = tstring::splitExcludeEnclosedDelimiters(argstr, ',');
 
@@ -419,7 +430,7 @@ vector<string> ParamsParser::getMacroArgs (const string& argstr, const int min_a
     // make sure it was specified in input
     if(macro_args.size() > min_arg) {
     // check if separator is given in arg (we'll assume it is the last arg...)
-       if(argstr.rfind("sep") != string::npos || argstr.find_last_of('\"') != string::npos) {
+       if(argstr.rfind("sep") != string::npos) {
 
         // get the separator char from the last character string
         sep = getMacroSepParamChar(macro_args[ last_arg ], macro_name);
@@ -504,11 +515,12 @@ string ParamsParser::concat (const string& argstr)
 
   int last = macro_args.size() - 2; //omit separator at last position
 
+  // stick each element together, un-quoting them, if needed
   for (int i = 0; i < last; ++i) {
-    out += macro_args[i] + sep;
+    out += tstring::removeEnclosingChar(macro_args[i], '"', '"', true) + sep;
   }
   // add last element without separator
-  out += macro_args[last];
+  out += tstring::removeEnclosingChar(macro_args[last], '"', '"', true);
 
 
   return out;
@@ -544,9 +556,9 @@ string ParamsParser::quote (const string& argstr)
 string ParamsParser::rep (const string& argstr)
 {
 
-  string syntax="rep(x, n, sep=\",\")";
+  string syntax="rep(x, n, each=1, sep=\",\")";
 
-  int max_arg = 3;
+  int max_arg = 4;
 
   vector<string> macro_args = getMacroArgs(argstr, 2, max_arg, "rep", syntax, true);
 
@@ -554,28 +566,60 @@ string ParamsParser::rep (const string& argstr)
 //
 //  for_each(macro_args.cbegin(), macro_args.cend(), print);
 
-  string sep = macro_args[2];
+  auto num_args = macro_args.size();
 
-  if ( !tstring::isanumber(macro_args[1]) ) {
-    fatal("rep(): second argument must be a number in: rep(x, num, sep=\" \")\n");
-  }
-
+  // ---- get the string to repeat ----
   string what = macro_args[0];
 
   //removing enclosing "" if added:
   what = tstring::removeEnclosingChar(what, '"', '"', true);
 
+  // ---- the second argument is the number of repetition ----
+  if ( !tstring::isanumber(macro_args[1]) ) {
+    fatal("rep(): second argument must be a number in: rep(x, n, each=1, sep=\",\")\n");
+  }
+
   int num = tstring::str2int(macro_args[1]);
+
+  // ---- looking for the "each" argument ----
+  auto has_each = [] (const string& s) {return (s.find("each") != string::npos);};
+
+  auto argPos = find_if(macro_args.begin(), macro_args.end(), has_each);
+
+  string arg;
+
+  if( argPos != macro_args.end() )
+    arg = getMacroParamValue(*argPos, "each", syntax);
+  else
+    arg = "1";  // default value if argument is absent, mean "each" must be named
+
+  int each = tstring::str2int(arg);
+
+  // the separator char has been set at the back by default
+  string sep;
+
+  sep = macro_args[num_args-1];
+
+
+  // processing the input in case where "each" has been specified
+  vector<string> elmnts;
+
+  if(argPos != macro_args.end())
+    elmnts  = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', true), ',');
+  else
+    elmnts.push_back(what);
 
   string out;
 
-  for(int i = 0; i < num-1; ++i) {
-
-    out += what + sep;
-
+  for(int i = 0; i < num; ++i) {
+    for(auto e = 0; e < elmnts.size(); ++e) {
+      for(int j = 0; j < each; ++j) {
+        out += elmnts[e] + sep;
+      }
+    }
   }
-
-  out += what;
+  // remove last separator
+  out = tstring::removeLastCharOf(out, ',');
 
   return out;
 }
@@ -615,15 +659,17 @@ string ParamsParser::seq (const string& argstr)
     sign = -1.0;
 
     if(i > 0)
-      i *= sign; // must be negative when decrement
+      fatal("seq(): third argument \"by\" must be a negative number when from > to in: seq(%s).\n", argstr.c_str());
+
+//      i *= sign; // must be negative when decrement
   }
 
   // check the sign of the increment if increasing sequence
   if(current < to && i < 0) {
 
-    warning("seq(): third argument \"by\" must be a positive number when from < to in: seq(%s).\n Changing sign now\n", argstr.c_str());
+    fatal("seq(): third argument \"by\" must be a positive number when from < to in: seq(%s).\n", argstr.c_str());
 
-    i *= -1.0; //make it positive
+//    i *= -1.0; //make it positive
   }
   // loop until reaching "to"
   while(sign*(current-to) < 1.0e-15) { // to avoid precision errors, it's a workaround, setting epsilon to a fixed value
@@ -644,7 +690,7 @@ string ParamsParser::seq (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::tempseq (const string& argstr)
 {
-  string syntax = "tempseq(at=\"...\", seq=\"...\") ";
+  string syntax = "tempseq(at, seq) ";
 
   int max_arg = 2, min_arg = 2;
 
@@ -710,7 +756,7 @@ string ParamsParser::tempseq (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::matrix (const string& argstr)
 {
-  string syntax = "matrix(\"...\", nrow, ncol)";
+  string syntax = "matrix(x, nrow, ncol)";
 
   int max_arg = 3, min_arg = 3;
 
@@ -756,7 +802,7 @@ string ParamsParser::matrix (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::diag_matrix               (const string& argstr)
 {
-  string syntax = "diag(val, num)";
+  string syntax = "diag(x, n)";
 
   int max_arg = 2, min_arg = 1;
   string out;
@@ -823,7 +869,7 @@ string ParamsParser::diag_matrix               (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::sym_matrix                (const string& argstr)
 {
-  string syntax = "smatrix(x or \"...\", nrow, diag = x or \"...\")";
+  string syntax = "smatrix(x, nrow, diag=0)";
 
   // first arg is row-oriented
   int max_arg = 3, min_arg = 2;
