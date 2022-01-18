@@ -898,6 +898,10 @@ void LCE_Selection_base::execute ()
 {
   Patch * patch;
   unsigned int popSize = _popPtr->size(OFFSPRG);
+
+#ifdef _DEBUG_
+  message("LCE_Selection_base::execute (tot offsprg nb: %i", popSize);
+#endif
   
   resetCounters();
 
@@ -924,6 +928,10 @@ void LCE_Selection_base::execute ()
   }
 
   setMeans(popSize);
+
+#ifdef _DEBUG_
+  message(", after selection: %i, mean fitness offspring=%f)\n",_popPtr->size(OFFSPRG), _mean_fitness);
+#endif
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::doViabilitySelection
@@ -957,6 +965,33 @@ void LCE_Selection_base::doViabilitySelection (sex_t SEX, age_idx AGE, Patch* pa
     }
 
   }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::resetCounters
+// ----------------------------------------------------------------------------------------
+void LCE_Selection_base::resetCounters  ()
+{
+  for(unsigned int i = 0; i < 5; i++) {
+    _fitness[i] = 0;
+    _survival[i] = 0;
+    _ind_cntr[i] = 0;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::setMeans
+// ----------------------------------------------------------------------------------------
+void LCE_Selection_base::setMeans       (unsigned int tot_ind)
+{
+  _mean_fitness = 0;
+
+  for(unsigned int i = 0; i < 5; i++) {
+    _mean_fitness += _fitness[i];
+    _fitness[i] /= _ind_cntr[i];
+    _survival[i] /= _ind_cntr[i];
+    _ind_cntr[i] /= tot_ind;
+  }
+
+  _mean_fitness /= tot_ind;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Selection::set_std_rate_of_change

@@ -1161,18 +1161,18 @@ bool LCE_Disperse_base::setReducedDispMatrix()
 #ifdef _DEBUG_
   cout << "=== female reduced dispersal matrix ===\n";
   for (unsigned int i = 0; i < num_patch; ++i) {
-    cout << "  [";
+    cout << "  ["<<i<<": ";
     for (unsigned int k = 0; k < _reducedDispMat[FEM][i].size(); k++) {
-      cout <<"  rate: "<< _reducedDispMatProba[FEM][i][k] << " -> " << _reducedDispMat[FEM][i][k];
+      cout <<"m="<< _reducedDispMatProba[FEM][i][k] << " -> " << _reducedDispMat[FEM][i][k]<<", ";
     }
     cout<<"]\n";
   }
 
   cout << "=== male reduced dispersal matrix ===\n";
   for (unsigned int i = 0; i < num_patch; ++i) {
-    cout << "  [";
+    cout << "  ["<<i<<": ";
     for (unsigned int k = 0; k < _reducedDispMat[MAL][i].size(); k++) {
-      cout <<"rate: "<< _reducedDispMatProba[MAL][i][k] << " -> " << _reducedDispMat[MAL][i][k];
+      cout <<"m="<< _reducedDispMatProba[MAL][i][k] << " -> " << _reducedDispMat[MAL][i][k]<<", ";
     }
     cout<<"]\n";
 

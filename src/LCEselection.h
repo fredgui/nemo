@@ -153,29 +153,12 @@ public:
   void changeLocalOptima ();
 
   /**Resets the fitness counters.*/
-  void resetCounters  ()
-  {
-    for(unsigned int i = 0; i < 5; i++) {
-      _fitness[i] = 0;
-      _survival[i] = 0;
-      _ind_cntr[i] = 0;
-    }
-  }
+  void resetCounters  ();
+
   /**Computes the average fitness of each pedigree class.
      Called after selection has been done in the whole population.
      @param tot_ind count of the total number of individuals produced*/
-  void setMeans       (unsigned int tot_ind)
-  {
-    _mean_fitness = 0;
-    for(unsigned int i = 0; i < 5; i++) {
-      _mean_fitness += _fitness[i];
-      _fitness[i] /= _ind_cntr[i];
-      _survival[i] /= _ind_cntr[i];
-      _ind_cntr[i] /= tot_ind;
-    }
-    _mean_fitness /= tot_ind;
-  }
-  
+  void setMeans       (unsigned int tot_ind);
   
   /**Computes the mean fitness of the whole population for a given age class.
     @param age the age-class index*/
@@ -281,8 +264,7 @@ public:
   /**Resets the fitness scaling factor equal to one.
     @param age the age-class index
     @param p the focal patch index*/
-  void   setScalingFactorAbsolute (age_idx age, unsigned int p)
-  { _scaling_factor = 1; }
+  void   setScalingFactorAbsolute (age_idx age, unsigned int p) { _scaling_factor = 1; }
   
   /**Selectively removes individuals in the population depending on their fitness.
     Calls the fitness function for each individual. Updates the fitness counters.
