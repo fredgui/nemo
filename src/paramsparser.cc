@@ -64,7 +64,7 @@ ParamsParser::ParamsParser(const char* name)
   _macroMap["q"] = &ParamsParser::quote;
   _macroMap["runif"] = &ParamsParser::runif;
   _macroMap["rnorm"] = &ParamsParser::rnorm;
-  _macroMap["rpoiss"] = &ParamsParser::rpoiss;
+  _macroMap["rpois"] = &ParamsParser::rpoiss;
   _macroMap["rlognorm"] = &ParamsParser::rlognorm;
   _macroMap["rgamma"] = &ParamsParser::rgamma;
   _macroMap["rbernoul"] = &ParamsParser::rbernoul;
@@ -188,33 +188,11 @@ void ParamsParser::getArguments (string& arg_str, vector< string >& arg_vect)
     if(c == '{' || c == '(' || c == '[' || c == '\"')
     {
       getBlockArgument(IN, c, arg); //because it may span more than one line
-
-//      // treat the block as a new stream to look for macros and do the replacements
-//      BLOCK.str(arg);
-//
-//      block_args.clear();
-//
-//      while(BLOCK.good() && !BLOCK.eof()) {
-//
-//        BLOCK>>block_elmnt;
-//
-//        block_elmnt = replaceMacro(BLOCK, block_elmnt);
-//
-//        block_args.push_back(block_elmnt);
-//      }
-//
-//      // concatenate the elements back together:
-//      arg.clear();
-//      for (int i = 0; i < block_args.size(); ++i) {
-//        arg += block_args[i] + " ";
-//      }
     } 
     else //not a block argument
     {
       IN.putback(c);
       IN>>arg; //this stops if a whitespace is found, thus not including macro arguments if a macro
-
-//      arg = replaceMacro(IN, arg);
     }
 
 
@@ -1107,22 +1085,22 @@ string ParamsParser::rnorm (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::rpoiss (const string& argstr)
 {
-  string syntax = "rpoiss(n, mean=1, sep=\",\")";
+  string syntax = "rpois(n, mean=1, sep=\",\")";
 
   int max_arg = 3, min_arg = 1;
   double mean = 1.0;
   unsigned int num_deviates;
 
-  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "rpoiss", syntax, true);
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "rpois", syntax, true);
 
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
-    fatal("rpoiss(): first argument must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
+    fatal("rpois(): first argument must be a positive integer in: rpois(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
   if(!num_deviates > 0)
-    fatal("rpoiss(): first argument must be a positive integer in: rpoiss(%s)\n", argstr.c_str());
+    fatal("rpois(): first argument must be a positive integer in: rpois(%s)\n", argstr.c_str());
 
 
   // get the mean value, if present
@@ -1143,7 +1121,7 @@ string ParamsParser::rpoiss (const string& argstr)
 
     } else {
 
-      fatal("rpoiss() syntax is: %s\n",syntax.c_str());
+      fatal("rpois() syntax is: %s\n",syntax.c_str());
     }
   }
 
