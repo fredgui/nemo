@@ -94,6 +94,7 @@ public:
 
   double                    get_genotype (unsigned int trait);
   void                      set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = value;}
+  void                      set_phenotype (unsigned int trait, double value);
   void                      set_value_VE ();
   void                      set_value_noVE ();
   
@@ -145,6 +146,7 @@ public:
   void                      inherit_free (sex_t SEX, double* seq, double** parent);
   void                      inherit_low  (sex_t SEX, double* seq, double** parent);
   void                      mutate       (TTQuanti* ind);
+  void                      mutate_nill  (TTQuanti* ind);
   void                      mutate_noHC  (TTQuanti* ind);
   void                      mutate_HC    (TTQuanti* ind);
   void                      mutate_diallelic_HC (TTQuanti* ind);

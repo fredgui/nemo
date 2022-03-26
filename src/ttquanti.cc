@@ -77,10 +77,13 @@ TProtoQuanti::TProtoQuanti() :
     _locusByteSize(0),
     _sizeofLocusType(sizeof(double)),
     _eVariance(0),
+    _inherit_fun_ptr(0),
     _mutation_func_ptr(0),
+    _getMutationValues(0),
+    _set_value_func_ptr(0),
     _stats(0),
     _writer(0),
-_reader(0),
+    _reader(0),
     _freqExtractor(0)
 {
   set_paramset("quantitative_trait", false, this);
@@ -96,7 +99,6 @@ _reader(0),
   add_parameter("quanti_mutation_rate",DBL,true,true,0,1, 0);
   add_parameter("quanti_mutation_variance",DBL,false,false,0,0, 0);
   add_parameter("quanti_mutation_correlation",DBL,false,false,0,0, 0);
-  add_parameter("quanti_mutation_covariance",DBL,false,false,0,0, 0);
   add_parameter("quanti_mutation_matrix",MAT,false,false,0,0, 0);
 
   //genetic map parameters:
@@ -161,12 +163,6 @@ TProtoQuanti::~TProtoQuanti ()
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setParameters()
 {  
-  if(get_parameter("quanti_mutation_covariance")->isSet()) {
-
-    return error("\"quanti_mutation_covariance\" is deprecated, use \"quanti_mutation_correlation\" instead.\n");
-
-  }
-
   // Mandatory parameters:
 
   // number of quantitative traits
@@ -263,8 +259,13 @@ bool TProtoQuanti::setParameters()
 
   if( !setMutationParameters() ) return false;
 
+  // SET POINTER TO MUTATE FUNCTION
 
-  if(_allele_model == 1 || _allele_model == 3) {// no "house-of-cards" models
+  if(_genomic_mutation_rate == 0) {
+
+    _mutation_func_ptr = &TProtoQuanti::mutate_nill;
+
+  } else if(_allele_model == 1 || _allele_model == 3) {// no "house-of-cards" models
 
     _mutation_func_ptr = &TProtoQuanti::mutate_noHC;
 
@@ -275,7 +276,7 @@ bool TProtoQuanti::setParameters()
   } else
     _mutation_func_ptr = &TProtoQuanti::mutate_HC;
 
-  // SET POINTERS TO MUTATION FUNCTIONS
+  // SET POINTERS TO MUTATION EFFECTS FUNCTIONS
 
   if(_nb_traits == 1) { // univariate models
 
@@ -870,11 +871,18 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, double** parent)
   //  cout<<" done"<<endl;
 }
 // ----------------------------------------------------------------------------------------
-// inherit
+// mutate
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate (TTQuanti* ind)
 {
   (this->*_mutation_func_ptr)(ind);
+}
+// ----------------------------------------------------------------------------------------
+// mutate
+// ----------------------------------------------------------------------------------------
+inline void TProtoQuanti::mutate_nill (TTQuanti* ind)
+{
+  //nill
 }
 // ----------------------------------------------------------------------------------------
 // mutate_noHC
@@ -1344,6 +1352,15 @@ inline void TTQuanti::set_value_VE ()
     _phenotypes[i] += RAND::Gaussian( _myProto->_eVariance[i] ); // variances have been square-rooted before
   }
 
+}
+// ----------------------------------------------------------------------------------------
+// set_phenotype
+// ----------------------------------------------------------------------------------------
+void TTQuanti::set_phenotype (unsigned int trait, double value)
+{
+  assert(trait < _myProto->_nb_traits && _phenotypes != NULL);
+
+  _phenotypes[trait] = value;
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype
@@ -2365,7 +2382,7 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
           for(unsigned int l = 0; l < nb_locus; l++) {
             loc = l * nb_trait + k;
 
-            FH<<genes[0][loc]<<" "<<genes[1][loc]<<" ";
+            FH<<genes[FEM][loc]<<" "<<genes[MAL][loc]<<" ";
           }
         }
       }
@@ -2400,7 +2417,7 @@ void TTQuantiFH::print(ofstream& FH, age_idx Ax, bool print_gene, bool print_gen
           for(unsigned int l = 0; l < nb_locus; l++) {
             loc = l * nb_trait + k;
 
-            FH<<genes[0][loc]<<" "<<genes[1][loc]<<" ";
+            FH<<genes[FEM][loc]<<" "<<genes[MAL][loc]<<" ";
           }
         }
       }
@@ -2582,7 +2599,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
         loc = l * nb_trait + k;
 
-        FH<< BASE[ (seq[0][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[l][1]) ]<<" ";
+        FH<< BASE[ (seq[FEM][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[MAL][loc] == ref_all[l][1]) ]<<" ";
       }
     }
 
@@ -2604,7 +2621,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
         loc = l * nb_trait + k;
 
-        FH<< BASE[ (seq[0][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[1][loc] == ref_all[l][1]) ]<<" ";
+        FH<< BASE[ (seq[FEM][loc] == ref_all[l][1]) ]<<" "<< BASE[ (seq[MAL][loc] == ref_all[l][1]) ]<<" ";
       }
     }
     FH<<std::endl;
