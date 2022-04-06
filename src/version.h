@@ -4,7 +4,7 @@
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2020 Frederic Guillaume
+*   Copyright (C) 2006-2021 Frederic Guillaume
 *   guillaume.fred@gmail.com
 *
 *   This file is part of Nemo
@@ -28,4 +28,15 @@
 #define MINOR_VERSION 3
 #define REVISION 55
 #define RELEASE ""
-#define VERSION_DATE "[08 Jul 2021]"
+#define VERSION_DATE "[15 Dec 2021]"
+
+inline void START_MESSAGE ()
+{
+    message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
+    message("\n  Copyright (C) 2006-2021 The Authors");
+    message("\n  This is free software; see the source for copying");
+    message("\n  conditions. There is NO warranty; not even for ");
+    message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
+    message("\n  http://nemo2.sourceforge.net; nemo-simul@googlegroups.com");
+    message("\n------------------------------------------------\n");
+}

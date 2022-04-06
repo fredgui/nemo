@@ -132,7 +132,7 @@ bool SimRunner::init()
     }
     // else, set default run mode values:
   } else {
-    _modeArg = "run";
+    _modeArg = "skip";
     _doRun = true;
     _FileServices.setMode(0);
     SILENT_RUN = false;
@@ -349,13 +349,9 @@ bool SimRunner::run ( int ARGC, char **ARGV )
   
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {
-    message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2020 Frederic Guillaume");
-    message("\n  This is free software; see the source for copying");
-    message("\n  conditions. There is NO warranty; not even for ");
-    message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
-    message("\n  http://nemo2.sourceforge.net; nemo-simul@googlegroups.com");
-    message("\n------------------------------------------------\n");
+
+    START_MESSAGE();
+
   }
   
   //--------------------------------------------------------------------  
@@ -367,10 +363,13 @@ bool SimRunner::run ( int ARGC, char **ARGV )
   this->build_allParams();
   
   //--------------------------------------------------------------------  
-  //get the input parameters
+  //get the input parameters from the input parameter file
+
+  // create a stream parser attached to the file reader
   FileParser Reader("");
+
   if (ARGC == 1)
-    build_records(Reader.getParsedParameters("Nemo2.ini"));
+    build_records(Reader.getParsedParameters("Nemo2.ini")); // this calls StreamParser::ParamParser::getParsedParameters
   else
     for (int i = 1; i < ARGC; ++i)
       build_records(Reader.getParsedParameters(ARGV[i]));

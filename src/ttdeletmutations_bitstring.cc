@@ -191,44 +191,40 @@ bool TProtoDeletMutations_bitstring::setSelectionParameters ()
   
   _continuous_effects = true;
   
-  if(distro.empty() || distro.compare("constant") == 0) {
+  if(distro.empty() || distro == "constant") {
     
     _continuous_effects = false;
     
     _set_effects_func = 0;
     
-  } else if(distro.compare("exponential") == 0) {
+  } else if(distro == "exponential") {
     
     _set_effects_func = &TProtoDeletMutations_bitstring::set_effects_exp;
     
-  } else if(distro.compare("gamma") == 0) {
+  } else if(distro == "gamma") {
     
     _set_effects_func = &TProtoDeletMutations_bitstring::set_effects_gamma;
     //check params:
     if(_dist_p1 == -1) {
-      error("missing parameter 1 (shape) of the gamma distribution for the deleterious mutation effects.");
-      return false;
+      return error("missing parameter 1 (shape) of the gamma distribution for the deleterious mutation effects.");
     }
     
     if(_dist_p2 == -1)
       _dist_p2 = _strength / _dist_p1; //mean of gamma == _strength = a*b with a == shape == _dist_p1
     
-  } else if(distro.compare("lognormal") == 0) {
+  } else if(distro == "lognormal") {
     
     _set_effects_func = &TProtoDeletMutations_bitstring::set_effects_lognorm;
     //check params:
     if(_dist_p1 == -1) {
-      error("missing parameter 1 (mu) of the log-normal distribution for the deleterious mutation effects.");
-      return false;
+      return error("missing parameter 1 (mu) of the log-normal distribution for the deleterious mutation effects.");
     }
     if(_dist_p2 == -1) {
-      error("missing parameter 2 (sigma) of the log-normal distribution for the deleterious mutation effects.");
-      return false;
+      return error("missing parameter 2 (sigma) of the log-normal distribution for the deleterious mutation effects.");
     }
     
   } else {
-    error("Deleterious effects distribution \"%s\" not implemented.",distro.c_str());
-    return false;
+    return error("Deleterious effects distribution \"%s\" not implemented.",distro.c_str());
   }
   
   

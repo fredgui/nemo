@@ -384,7 +384,7 @@ public:
     
     while(i < str.size()) {
       if(!isdigit(str[i]))
-        if(str[i] != '.' && str[i] != 'e' && str[i] != '-')
+        if(str[i] != '.' && str[i] != 'e' && str[i] != '-'  && str[i] != '+')
           return false;
       i++;
     }

@@ -31,6 +31,7 @@
 #include "simulation.h"
 #include "simenv.h"
 #include "metapop.h"
+#include "Uniform.h"
 
 using namespace std;
 
@@ -42,6 +43,10 @@ int main (int argc, char **argv)
   Metapop *thePop = new Metapop;
   SimRunner *theSim = SIMenv::setMainSim( thePop );
   
+  // initialize the random number generator with default seed
+  // it will be reinitialized later with user-provided seed, if any
+  RAND::init(time(0));
+
   if( !theSim->run(argc, argv) ) fatal(" could not run the simulation!\n");
   
   delete theSim;

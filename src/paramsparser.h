@@ -36,12 +36,22 @@
 #include <map>
 
 using namespace std;
+
+class MacroCaller {
+
+public:
+
+  MacroCaller();
+  virtual ~MacroCaller(){}
+
+  virtual string call (string) = 0;
+};
 /**Provides interface to read input parameters from various sources and parses them. */
 class ParamsParser {
   
 public:
   
-  ParamsParser(const char* name) {_sname = name;}
+  ParamsParser(const char* name); // {_sname = name;}
   virtual ~ParamsParser(){}
   
   void setName(const char* name) {_sname = name;}
@@ -57,9 +67,34 @@ public:
   virtual bool read(const char* stream) = 0;
   /**Builds the _parsedParams from the _inputParams.
     This defines rules of sequential, matricial params, etc.*/
-  void parse();
-  static void getBlockArgument (istream& IN, char& c, string& arg);
-  static void getArguments (string& arg_str, vector< string >& arg_vect);
+  void        parse();
+  static void getBlockArgument          (istream& IN, char& c, string& arg);
+  static void getArguments              (string& arg_str, vector< string >& arg_vect);
+
+  /** Macros */
+  string      replaceMacro              (const string& arg);
+  string      parseMacroFunctionBlock   (const string& in_arg);
+  string      callMacro                 (const string& name, const string& argstr);
+  vector<string> getMacroArgs           (const string& args, const int min_arg, const size_t max_arg, const string macro_name, const string syntax, bool lastArgIsSeparatorChar = true);
+  string      getMacroSepParamChar      (const string& sep_in, const string macro_name);
+  string      getMacroParamValue        (const string& str_in, const string& par_name, const string& macro_name);
+  /** Macro "q" returns a quoted string. Useful to quote result of call to enclosed macro.*/
+  string      quote                     (const string& argstr);
+  /** Macro "c" returns a character-delimited string of atomic arguments. Can be passed as arguments to other macros.*/
+  string      concat                    (const string& argstr);
+  string      rep                       (const string& argstr);
+  string      seq                       (const string& argstr);
+  string      tempseq                   (const string& argstr);
+  string      matrix                    (const string& argstr);
+  string      diag_matrix               (const string& argstr);
+  string      sym_matrix                (const string& argstr);
+  string      runif                     (const string& argstr);
+  string      rnorm                     (const string& argstr);
+  string      rpoiss                    (const string& argstr);
+  string      rbernoul                  (const string& argstr);
+  string      rgamma                    (const string& argstr);
+  string      rlognorm                  (const string& argstr);
+  string      rexp                      (const string& argstr);
   
 protected:
   
@@ -69,10 +104,15 @@ protected:
 private:
   /**Attached file of stream name.*/
   const char* _sname;
+
   /**The whole, unparsed set of input parameters.*/
   map< string, string > _inputParams;
+
   /**The parsed set of simulation parameters after sequential parameters have been separated.*/
   map< string, vector< string > > _parsedParams;
+
+  /**The macro table, mapping call name to caller.*/
+  map< string, string (ParamsParser::* )(const string& )> _macroMap;
     
 };
 
@@ -87,7 +127,7 @@ public:
   static  bool   removeComment           (istream& IN, int& l_count);
   static  bool   removeSpaceAndComment   (istream& IN, int& l_count, bool keepLast = false);
   virtual bool   readArguments           (istream& IN, int& l_count, string& args);
-  static  string readUntilCharacter      (istream& IN, int& l_count, char& start_c, const char end_c);
+  static  string readUntilCharacter      (istream& IN, int& l_count, const char start_c, const char end_c);
   static  void   eatLine                 (istream& IN, int& l_count);
   void           replaceCR                (string& stream, const char rpl = '\n');
 
