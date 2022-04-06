@@ -28,12 +28,12 @@
 #define MINOR_VERSION 3
 #define REVISION 55
 #define RELEASE ""
-#define VERSION_DATE "[15 Dec 2021]"
+#define VERSION_DATE "[06 Apr 2022]"
 
 inline void START_MESSAGE ()
 {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2021 The Authors");
+    message("\n  Copyright (C) 2006-2022 The Authors");
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
