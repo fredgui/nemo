@@ -92,11 +92,10 @@ public:
   //accessors:
   void                      set_proto  (TProtoQuanti* proto)        {_myProto = proto;}
 
-  double                    get_genotype (unsigned int trait);
+  double                    get_additive_genotype (unsigned int trait);
+  double                    get_full_genotype     (unsigned int trait);
   void                      set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = value;}
   void                      set_phenotype (unsigned int trait, double value);
-  void                      set_value_VE ();
-  void                      set_value_noVE ();
   
 private:
     
@@ -123,15 +122,37 @@ public:
   unsigned int              get_nb_locus()                      {return _nb_locus;}
   unsigned int              get_seq_length ()                   {return _seq_length;}
   vector<double>            get_env_var ()                      {return _eVariance;}
+  vector<double>            get_heritability ()                 {return _h2;}
+  unsigned int              get_h2_setTime   ()                 {return _h2_setTime;}
+  bool                      get_h2_isBroad   ()                 {return _h2_isBroad;}
   double                    get_trait_var (unsigned int trait)  {return _mutation_matrix->get(trait, trait);}
   double                    get_mutation_correlation()          {return _mutation_correlation;}
   unsigned int              get_allele_model ()                 {return _allele_model;}
   double **                 get_allele_values () const          {return _allele_value;}
   double                    get_init_value (unsigned int i)     {return _init_value[i]; }
-  void                      set_init_values (const double *values, unsigned int nval);
+  TTQuantiSH*               get_stater  ()                      {return _stats;}
+
+  void                      set_eVarianceSD                     (unsigned int trait, double SD);
+  void                      set_init_values                     (const double *values, unsigned int nval);
+  void                      set_trait_value_func_ptr            (bool withVe);
+  double                    set_trait_value_VE                  (const TTQuanti* ind, const unsigned int trait);
+  double                    set_trait_value_noVE                (const TTQuanti* ind, const unsigned int trait);
+  double                    set_genotype_value_additive         (const double** sequ, const unsigned int trait);
+  // dominance
+  double                    set_genotype_value_dominance        (const double** sequ, const unsigned int trait);
+  double                    get_genotype                        (const double a1, const double a2, const unsigned int locus, const unsigned int trait);
+  double                    get_genotype_dominance_h            (double a1, double a2, double h);
+  double                    get_genotype_dominance_k            (double a1, double a2, double k);
+  unsigned int              get_dominance_model                 () {return _dominance_model;}
+  double                    get_dominance                       (unsigned int locus, unsigned int trait)
+                                                                   {return _dominance_effects.get(trait, locus); }
+  TMatrix                   get_dominance_effects               () {return _dominance_effects;}
+
+
+  bool                      setMutationParameters ();
+  bool                      setDominanceParameters ();
 
   void                      reset_mutation_pointers();
-  bool                      setMutationParameters ();
   bool                      setDiallelicMutationModel();
   bool                      setContinuousMutationModel();
   void                      set_mutation_matrix_decomposition ();
@@ -142,9 +163,9 @@ public:
   double*                   getMutationEffectUnivariateGaussian   (unsigned int loc);
   double*                   getMutationEffectUnivariateDiallelic  (unsigned int loc);
   double*                   getMutationEffectBivariateDiallelic   (unsigned int loc);
-  void                      inherit      (sex_t SEX, double* seq, double** parent);
-  void                      inherit_free (sex_t SEX, double* seq, double** parent);
-  void                      inherit_low  (sex_t SEX, double* seq, double** parent);
+  void                      inherit      (sex_t SEX, double* seq, const double** parent);
+  void                      inherit_free (sex_t SEX, double* seq, const double** parent);
+  void                      inherit_low  (sex_t SEX, double* seq, const double** parent);
   void                      mutate       (TTQuanti* ind);
   void                      mutate_nill  (TTQuanti* ind);
   void                      mutate_noHC  (TTQuanti* ind);
@@ -180,7 +201,9 @@ private:
   /**Total number of loci, same as _nb_locus*/
   unsigned int    _seq_length;
   unsigned int    _allele_model;
-  double          **_allele_value;
+  double          **_allele_value;// num locus x 2
+  double          *_init_value;   // num traits
+  double          *_phenotypes;   // num traits
   
   //mutations:
   TMatrix         *_mutation_matrix;
@@ -192,9 +215,13 @@ private:
   double          _genomic_mutation_rate;
   double          _mutation_correlation;
   double          *_mutation_sigma;
-  double          *_init_value;
   double          _effects_bivar[2];
   unsigned int    _doInitMutation;
+  unsigned int    _dominance_model;
+  TMatrix         _dominance_mean;
+  TMatrix         _dominance_sd;
+  TMatrix         _dominance_effects;
+  bool            _dominance_is_constant;
   
   //recombination:
   bool*           _all_chooser;
@@ -202,11 +229,16 @@ private:
   size_t          _sizeofLocusType;
   
   vector<double>  _eVariance;
+  vector<double>  _h2;
+  unsigned int    _h2_setTime;
+  bool            _h2_isBroad;
 
-  void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, double*, double**);
+  void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, double*, const double**);
   void    (TProtoQuanti::* _mutation_func_ptr) (TTQuanti*);
   double* (TProtoQuanti::* _getMutationValues) (unsigned int);
-  void    (TTQuanti::* _set_value_func_ptr)    ();
+  double  (TProtoQuanti::* _getGenotypeWithDominance) (double, double, double);
+  double  (TProtoQuanti::* _set_trait_value_func_ptr) (const TTQuanti*, const unsigned int);
+  double  (TProtoQuanti::* _set_genotype_func_ptr)    (const double**, const unsigned int);
   
   friend class TTQuanti;
   
@@ -220,12 +252,15 @@ private:
 *  TTQuantiSH
  */
 // ------------------------------------------------------------------------------
+
+typedef double ALLELE; //for the QUANTINEMO hack:
+
 class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
   
   double *_meanP, *_meanG, *_Va, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
   double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
 
-  unsigned int _nb_trait, _patchNbr;
+  unsigned int _nb_locus, _nb_trait, _patchNbr;
   bool _eVar;
 
   gsl_matrix *_G, *_evec;
@@ -241,7 +276,7 @@ public:
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
     _meanP(0), _meanG(0), _Va(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
     _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
-    _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
+    _nb_locus(0), _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
     {}
   
@@ -286,6 +321,10 @@ public:
   double getCovarPerPatch          (unsigned int p, unsigned int i) {return _pcovar[p][i];}
   double getEigenVectorEltPerPatch (unsigned int p, unsigned int v) {return _peigvect[p][v];}
   double getSkewPerPatch           (unsigned int i, unsigned int p);
+  vector<double> getSNPalleleFreqInPatch  (Patch* patch);
+  vector<double> getVaWithDominance (Patch* curPop, const age_idx AGE);
+  vector<double> getVaNoDominance   (Patch* curPop, const age_idx AGE);
+
 };
 // ------------------------------------------------------------------------------
 /**
@@ -300,11 +339,11 @@ public:
   TTQuantiFH(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".quanti") {}
   virtual ~TTQuantiFH(){}
   
-  void setOutputOption (string opt) {_output_option = opt;}
+  void setOutputOption (string opt);
   
   virtual void  FHwrite ();
   void write_TABLE ();
-  void print(ofstream& FH, age_idx Ax, bool print_gene, bool print_genotype);
+  void print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_gene, bool print_genotype, bool print_additive_genotype);
   void write_PLINK ();
   void print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch);
   void print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch);

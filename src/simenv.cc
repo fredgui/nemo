@@ -73,6 +73,7 @@ void SIMenv::loadDefaultComponents( SimBuilder* sim )
   sim->add_LCE(new LCE_Breed_Disperse());
   sim->add_LCE(new LCE_Breed_Selection_Disperse());
   sim->add_LCE(new LCE_Breed_Wolbachia());
+  sim->add_LCE(new LCE_Breed_Quanti());
   sim->add_LCE(new LCE_Disperse_ConstDisp());
   sim->add_LCE(new LCE_SeedDisp());
   sim->add_LCE(new LCE_Disperse_EvolDisp());

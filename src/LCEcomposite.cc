@@ -160,7 +160,7 @@ bool LCE_Breed_Disperse::setParameters ()
       break;
   }
   //mean fecundity
-  if(_mean_fecundity->get(0,0) == -1) //wasn't set
+  if(_mean_fecundity.get(0,0) == -1) //wasn't set
     if(model > 3 && model < 8) //4 - 7: conditional logistic growth, fecundity growth
       return error("parameter \"mean_fecundity\" is needed with growth models 4 to 7 in LCE breed_disperse\n");
 
