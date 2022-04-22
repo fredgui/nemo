@@ -39,7 +39,6 @@
 #include "Uniform.h"
 #include "tstring.h"
 #include "utils.h"
-#include "ttree.h"
 #ifdef HAS_GSL
 #include <gsl/gsl_statistics_double.h>
 #include <gsl/gsl_math.h>
