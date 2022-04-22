@@ -337,7 +337,7 @@ string ParamsParser::parseMacroFunctionBlock(const string& in_arg)
 
 //    cout<< " not calling macro: name =\"\"; arg string is <"<<rest<<">"<<"\n";
 
-    out_arg += rest + tail +")"; //need to put back the closing ')' because not a macro
+    out_arg += rest +")" + tail; //need to put back the closing ')' because not a macro
 
   }
   else
