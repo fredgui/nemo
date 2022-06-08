@@ -1782,6 +1782,7 @@ void TTQuantiSH::resetPtrs ( )
   if(_meanP != NULL) delete [] _meanP;
   if(_meanG != NULL) delete [] _meanG;
   if(_Va != NULL) delete [] _Va;
+  if(_Vg != NULL) delete [] _Vg;
   if(_Vb != NULL) delete [] _Vb;
   if(_Vp != NULL) delete [] _Vp;
   if(_covar != NULL) delete [] _covar;
@@ -1855,6 +1856,7 @@ void TTQuantiSH::init()
   _meanP = new double [_nb_trait];
   _meanG = new double [_nb_trait];
   _Va = new double [_nb_trait];
+  _Vg = new double [_nb_trait];
   _Vb = new double [_nb_trait];
   _Vp = new double [_nb_trait];
   _eigval = new double [_nb_trait];
@@ -1978,12 +1980,19 @@ void TTQuantiSH::addQuanti (age_t AGE)
     add("", name + t1,AGE,i,0,0,&TTQuantiSH::getMeanPhenot,0,0);
   } 
 
-  //Va
-  for(unsigned int i = 0; i < _nb_trait; i++) {
-    t1 = tstring::int2str(i+1);
-    add("", name + t1 +".Vg",AGE,i,0,0,&TTQuantiSH::getVa,0,0);
+  //Va, no dominance
+  if(_SHLinkedTrait->get_dominance_model() == 0) {
+    for(unsigned int i = 0; i < _nb_trait; i++) {
+      t1 = tstring::int2str(i+1);
+      add("", name + t1 +".Va",AGE,i,0,0,&TTQuantiSH::getVa,0,0);
+    }
+  } else {
+    //if dominance, then what we record is Vg, not Va
+    for(unsigned int i = 0; i < _nb_trait; i++) {
+          t1 = tstring::int2str(i+1);
+          add("", name + t1 +".Vg",AGE,i,0,0,&TTQuantiSH::getVa,0,0);
+        }
   }
-
 
   //Vp
   if(_eVar) {
@@ -2771,11 +2780,13 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
 
     meanG /= size;
 
-//    cout <<"TTQuantiSH::getVaNoDominance:: mean genotype = "<<meanG<<endl;
-
     varA[TRAIT] = my_variance_with_fixed_mean(genot, size, meanG); // not a sample variance
 
-//    cout <<"TTQuantiSH::getVaNoDominance:: Va = "<<varA[TRAIT]<<endl;
+    // record the genotypic variance in the stater
+    _Vg[TRAIT] = varA[TRAIT];
+
+#ifdef _DEBUG_
+    message("TTQuantiSH::getVaNoDominance:: Va = %d\n",varA[TRAIT]);
 
     double Vacheck = 0, a, d,avG;
     //compute the allele frequencies:
@@ -2790,7 +2801,9 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
       Vacheck += 2*freqs[pos]*(1 - freqs[pos])*avG*avG;
     }
 
-//    cout <<"TTQuantiSH::getVaNoDominance:: Va check = "<<Vacheck<<endl;
+    message("TTQuantiSH::getVaNoDominance:: Va check = %d\n",Vacheck);
+#endif
+
   }
 
   delete [] genot;
@@ -2810,7 +2823,13 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
       sizeM = patch->size(MAL, AGE);
   unsigned int size  = sizeF + sizeM;
 
-  if(!size) {return vector<double>(_nb_trait, -1.0);}
+#ifdef _DEBUG_
+  message("\nTTQuantiSH::getVaWithDominance in patch %i; size = %i + %i\n", patch->getID(), sizeF, sizeM);
+#endif
+
+  if(!size)
+    return vector<double>(_nb_trait, -1.0);
+
 
   //compute the allele frequencies:
   vector< double > freqs = getSNPalleleFreqInPatch(patch); //it has num locus x num traits elements, in a 1D array
@@ -2923,11 +2942,8 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
     meanG /= size;
 
-    varG = my_variance_with_fixed_mean(genot, size, meanG);
-
-    cout <<"TTQuantiSH::getVaWithDominance:: mean genotype = "<<meanG<<endl;
-
-    cout <<"TTQuantiSH::getVaWithDominance:: var genotype Vg = "<< varG <<endl;
+    // record the genotypic variance in the stater, will be needed to comput Ve
+    _Vg[TRAIT] = my_variance_with_fixed_mean(genot, size, meanG);
 
     for(unsigned int l = 0; l < _nb_locus; ++l)
     {
@@ -2938,37 +2954,38 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
 
     // compute the average excess (alphaStar) which is identical to the additive effects under random mating
-    vector< double > alphaStar[2];
-    alphaStar[0].assign(_nb_locus, 0.0);
-    alphaStar[1].assign(_nb_locus, 0.0);
-
-    double mean_alpha = 0;
-
-    for(unsigned int l = 0; l < _nb_locus; ++l)
-    {
-
-      pos = l * _nb_trait + TRAIT;
-
-      // average excess of each allele; the frequency table contains the frequency of the first allele only
-      // here, we condition on the genotype being present in the population, in case HW equilibrium is not reached
-      // eq 4.13b Lynch & Walsh 98
-      // allele frequency freq[pos] is that of the first allele at [0]
-      alphaStar[0][l] = genotypeValues[1][l] * (1.0 - freqs[pos]) + genotypeValues[0][l] * freqs[pos] - meanG;  // alpha*_1
-
-      alphaStar[1][l] = genotypeValues[1][l] * freqs[pos] + genotypeValues[2][l] * (1.0-freqs[pos]) - meanG;    // alpha*_2
-
-//      alphaStar[0][l] = genotypeValues[1][l] * genotypeFreq[1][l] + genotypeValues[0][l] * genotypeFreq[0][l] - meanG;  // alpha*_1
+    // !!! THIS DOESN'T WORK AT ALL !!!
+//    vector< double > alphaStar[2];
+//    alphaStar[0].assign(_nb_locus, 0.0);
+//    alphaStar[1].assign(_nb_locus, 0.0);
 //
-//      alphaStar[1][l] = genotypeValues[1][l] * genotypeFreq[1][l] + genotypeValues[2][l] * genotypeFreq[2][l] - meanG;    // alpha*_2
-
-      mean_alpha += (alphaStar[0][l] + alphaStar[1][l])/2;
-
-      varA[TRAIT] += alphaStar[0][l]*alphaStar[0][l]*freqs[pos] + alphaStar[1][l]*alphaStar[1][l]*(1-freqs[pos]); // SUM(p_i*alpha_i^2)
-
-    }
-    varA[TRAIT] *= 2;    // for diploids
-
-    cout <<"TTQuantiSH::getVaWithDominance:: Va = "<<varA[TRAIT]<< " (mean alpha = "<<mean_alpha/_nb_locus<<")"<<endl;
+//    double mean_alpha = 0;
+//
+//    for(unsigned int l = 0; l < _nb_locus; ++l)
+//    {
+//
+//      pos = l * _nb_trait + TRAIT;
+//
+//      // average excess of each allele; the frequency table contains the frequency of the first allele only
+//      // here, we condition on the genotype being present in the population, in case HW equilibrium is not reached
+//      // eq 4.13b Lynch & Walsh 98
+//      // allele frequency freq[pos] is that of the first allele at [0]
+//      alphaStar[0][l] = genotypeValues[1][l] * (1.0 - freqs[pos]) + genotypeValues[0][l] * freqs[pos] - meanG;  // alpha*_1
+//
+//      alphaStar[1][l] = genotypeValues[1][l] * freqs[pos] + genotypeValues[2][l] * (1.0-freqs[pos]) - meanG;    // alpha*_2
+//
+////      alphaStar[0][l] = genotypeValues[1][l] * genotypeFreq[1][l] + genotypeValues[0][l] * genotypeFreq[0][l] - meanG;  // alpha*_1
+////
+////      alphaStar[1][l] = genotypeValues[1][l] * genotypeFreq[1][l] + genotypeValues[2][l] * genotypeFreq[2][l] - meanG;    // alpha*_2
+//
+//      mean_alpha += (alphaStar[0][l] + alphaStar[1][l])/2;
+//
+//      varA[TRAIT] += alphaStar[0][l]*alphaStar[0][l]*freqs[pos] + alphaStar[1][l]*alphaStar[1][l]*(1-freqs[pos]); // SUM(p_i*alpha_i^2)
+//
+//    }
+//    varA[TRAIT] *= 2;    // for diploids
+//
+//    cout <<"TTQuantiSH::getVaWithDominance:: Va = "<<varA[TRAIT]<< " (mean alpha = "<<mean_alpha/_nb_locus<<")"<<endl;
 
     // check form general formula Va = 2pq[a + d(q-p)]^2 !! q here is 1-freqs[pos], freq of smaller allele (reducing value) which has index [1]
     double Vacheck = 0, a, d,avG, VDcheck = 0, vd;
@@ -2984,11 +3001,15 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
     }
 
     if(_SHLinkedTrait->get_h2_isBroad())
-      varA [TRAIT] = varG;
+      varA [TRAIT] = _Vg[TRAIT];
     else
       varA[TRAIT] = Vacheck;
 
-    cout <<"TTQuantiSH::getVaWithDominance:: Va check = "<<Vacheck<<" Vd check = "<<VDcheck<<" Vg = "<<Vacheck+VDcheck<<endl;
+#ifdef _DEBUG_
+    message("TTQuantiSH::getVaWithDominance:: mean genotype = %d\n", meanG);
+    message("TTQuantiSH::getVaWithDominance:: var genotype Vg = %d\n",_Vg[TRAIT]);
+    message("TTQuantiSH::getVaWithDominance:: estimates: Va = %d, Vd = %d, Vg = %d\n", Vacheck, VDcheck, Vacheck+VDcheck);
+#endif
 
   } //for each trait
 

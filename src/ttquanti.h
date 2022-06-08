@@ -257,7 +257,7 @@ typedef double ALLELE; //for the QUANTINEMO hack:
 
 class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
   
-  double *_meanP, *_meanG, *_Va, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
+  double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
   double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
 
   unsigned int _nb_locus, _nb_trait, _patchNbr;
@@ -274,7 +274,7 @@ public:
 
     TTQuantiSH(TProtoQuanti* TP) 
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
-    _meanP(0), _meanG(0), _Va(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
+    _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
     _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
     _nb_locus(0), _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
@@ -307,6 +307,7 @@ public:
   void   setStats                  (age_t AGE);
   double getMeanPhenot             (unsigned int i) {return _meanP[i];}
   double getVa                     (unsigned int i) {return _Va[i];}
+  double getVg                     (unsigned int i) {return _Vg[i];}
   double getVb                     (unsigned int i) {return _Vb[i];}
   double getVp                     (unsigned int i) {return _Vp[i];}
   double getQst                    (unsigned int i) {return _Vb[i]/(_Vb[i]+2*_Va[i]);}
