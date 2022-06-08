@@ -33,7 +33,7 @@
 #include "utils.h"
 #include "output.h"
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                          LCE_QuantiInit
 
@@ -205,13 +205,178 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   }
   
 }
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+
+//                          LCE_QuantiModifier
+
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+LCE_QuantiModifier::LCE_QuantiModifier ( ) : LifeCycleEvent("quanti_modifier","quant"),
+    _QuantiProto(0),
+    _next_occurrence(0),
+    _is_permanent(0),
+    _age_flag(0),
+    _get_VA_func_ptr(0)
+ {
+  ParamUpdater<LCE_QuantiModifier> *updater = new ParamUpdater<LCE_QuantiModifier>(&LCE_QuantiModifier::setParameters);
+
+  add_parameter("quanti_modifier_at_generation", INT, true, false, 0, 0, NULL);
+  add_parameter("quanti_modifier_at_age", STR, true, false, 0, 0, updater);
+  add_parameter("quanti_modifier_is_permanent", BOOL, false, false, 0, 0, updater);
+
+  add_parameter("quanti_modifier_target", STR, false, false, 0, 0, updater);  // what to affect
+  add_parameter("quanti_modifier_values", MAT, false, false, 0, 0, updater); // how to affect target
+
+ }
+// ----------------------------------------------------------------------------------------
+// LCE_QuantiModifier::setParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_QuantiModifier::setParameters ( )
+{
+  _QuantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
+
+  if(!get_parameter("quanti_modifier_at_generation")->isMatrix()) {
+
+    _occurrences.reset(1, 1, get_parameter_value("quanti_modifier_at_generation"));
+
+  } else {
+
+    get_parameter("quanti_modifier_at_generation")->getMatrix(&_occurrences);
+
+    if(_occurrences.nrows()>1)
+      return error("LCE quanti_modifier:: multiple generations must be provided in a 1D array, with a single row\n");
+
+  }
+
+  _next_occurrence = 0; //this is the index in the array
+
+  string flag =  get_parameter("quanti_modifier_at_age")->getArg();
+
+  std::for_each(flag.begin(), flag.end(), [](char& c){c = ::tolower(c);});
+
+  if (flag == "adults" || flag == "adult" || flag == "4") {
+
+    _age_flag = ADULTS;
+
+  } else if (flag == "offsprings" || flag == "offspring" || flag == "1" ) {
+
+    _age_flag = OFFSPRG;
+
+  } else if (flag == "all" || flag == "7") {
+
+    _age_flag = ALL;
+
+  } else {
+
+    fatal("LCE quanti_modifier:: targeted age class must be specified as \"adults\", \"offspring\", or \"all\" (%s)\n", flag.c_str());
+  }
+
+  if(get_parameter("quanti_modifier_is_permanent")->isSet())
+    _is_permanent = true;
+  else
+    _is_permanent = false;
+
+  //check for allele model
+  if(_QuantiProto->get_dominance_model() == 0)
+    _get_VA_func_ptr = &TTQuantiSH::getVaNoDominance;
+  else
+    _get_VA_func_ptr = &TTQuantiSH::getVaWithDominance;
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_QuantiModifier::execute
+// ----------------------------------------------------------------------------------------
+void LCE_QuantiModifier::execute()
+{
+  unsigned int gen = _popPtr->getCurrentGeneration();
+
+  if(!(
+       gen == _occurrences.get(0, _next_occurrence) ||
+      (gen >= _occurrences.get(0, _next_occurrence) && _is_permanent)
+     ))
+    return;
+
+  // update the next occurrence:
+  if(!_is_permanent && _next_occurrence < _occurrences.ncols()-1)
+    _next_occurrence++;
 
 
+  // for now only implementing the heritability setting
+  _h2 = _QuantiProto->get_heritability(); //may have been reset during a run
 
+  // we have to make sure that the phenotype will be calculated with Ve
+  // this is not guaranteed if Ve was not given in input
+  _QuantiProto->set_trait_value_func_ptr(true);
+
+  Patch *patch;
+
+  // compute Va in each patch to set Ve to match the h2 required
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); ++i)
+  {
+
+    patch = _popPtr->getPatch(i);
+
+    if(_age_flag & OFFSPRG) {
+      setVefromVa(patch, OFFSx);
+      setIndPhenotype(patch, FEM, OFFSx);
+      setIndPhenotype(patch, MAL, OFFSx);
+    }
+
+    if(_age_flag & ADULTS) {
+      setVefromVa(patch, ADLTx);
+      setIndPhenotype(patch, FEM, ADLTx);
+      setIndPhenotype(patch, MAL, ADLTx);
+    }
+  }
+
+}
+// ----------------------------------------------------------------------------------------
+// LCE_QuantiModifier::setVefromVa
+// ----------------------------------------------------------------------------------------
+void LCE_QuantiModifier::setVefromVa(Patch* patch, age_idx AGE)
+{
+  vector<double> Va;
+
+  Va = (_QuantiProto->get_stater()->*_get_VA_func_ptr)(patch, AGE);  // compute Va, and Vg
+
+//  cout << "LCE_QuantiModifier::setVefromVa("<<AGE<<"):: Va/Ve = ";
+
+
+  // set Ve to match h2 given computed value of Va
+  // Vg has been set during the process, its value is accessible via the stater's interface
+  for(unsigned int j = 0; j < _QuantiProto->get_nb_traits(); ++j) {
+
+//    cout << Va[j] <<"/"<< Va[j]/_h2[j] - _QuantiProto->get_stater()->getVg(j) <<" ";
+
+    _QuantiProto->set_eVarianceSD( j, sqrt( Va[j]/_h2[j] - _QuantiProto->get_stater()->getVg(j) ) );
+  }
+
+//  cout<<endl;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_QuantiModifier::setIndPhenotype
+// ----------------------------------------------------------------------------------------
+void LCE_QuantiModifier::setIndPhenotype (Patch* patch, sex_t SEX, age_idx AGE)
+{
+  for(unsigned int i = 0; i < patch->size(SEX, AGE); ++i)
+  {
+    patch->get(SEX, AGE, i)->setTraitValue(_LCELinkedTraitIndex);
+  }
+}
+
+
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 // ----------------------------------------------------------------------------------------
 
 //                             LCE_Breed_Quanti
 
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 // ----------------------------------------------------------------------------------------
 // LCE_Breed::setParameters
 // ----------------------------------------------------------------------------------------
@@ -413,101 +578,6 @@ void   LCE_Breed_Quanti::setIndPhenotype (Patch* patch, sex_t SEX, age_idx AGE)
     patch->get(SEX, AGE, i)->setTraitValue(_LCELinkedTraitIndex);
   }
 }
-// ------------------------------------------------------------------------------
 
-//                          LCE_NtrlInit
 
-// ----------------------------------------------------------------------------------------
-LCE_NtrlInit::LCE_NtrlInit ( ) : LifeCycleEvent("ntrl_init","ntrl"), _nLoci(0)
-{
-  add_parameter("ntrl_init_patch_freq",MAT,1,0,0,0);
-}
-// ----------------------------------------------------------------------------------------
-// LCE_NtrlInit::setParameters
-// ----------------------------------------------------------------------------------------
-bool LCE_NtrlInit::setParameters ( )
-{
-  TMatrix pat_mat;
-  unsigned int patchNbr = _popPtr->getPatchNbr();
-  TProtoNeutralGenes* proto = dynamic_cast<TProtoNeutralGenes*> ( _popPtr->getTraitPrototype("ntrl") );
-  
-  if(proto->get_allele_num() > 2) {
-    error("LCE ntrl_init only works for di-allelic neutral loci, sorry.\n\
-            Please consider using an FSTAT input file for more complex cases.\n");
-    return false;
-  }
-  
-  _nLoci   = proto->get_locus_num();
-  
-  _paramSet->getMatrix("ntrl_init_patch_freq", &pat_mat);
-
-  if( !setSpatialMatrix("ntrl_init_patch_freq", "num of neutral loci", &pat_mat, &_init_freq, _nLoci, patchNbr) )
-    return false;
-
-  return true;
-} 
-// ----------------------------------------------------------------------------------------
-// LCE_NtrlInit::execute
-// ----------------------------------------------------------------------------------------
-void LCE_NtrlInit::execute ( )
-{
-  if(!(_popPtr->getCurrentGeneration() == 1)) return;
-  
-  unsigned int patchNbr = _popPtr->getPatchNbr();
-  
-  double *values = new double[_nLoci];
-  
-  for (unsigned int i = 0; i < patchNbr ; i++) { 
-    
-    _init_freq.getRowView(i, _nLoci, values);  
-    
-    init_allele_freq(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values);
-    init_allele_freq(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values);
-    init_allele_freq(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values);
-    init_allele_freq(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, values);
-  }
-  
-  if(values) delete [] values;
-}
-
-// ----------------------------------------------------------------------------------------
-// LCE_NtrlInit::init_allele_freq
-// ----------------------------------------------------------------------------------------
-void LCE_NtrlInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values)
-{ 
-  if(!size) return;
-  
-  Individual* ind;
-  TTNeutralGenes* trait;
-  unsigned int num_A, num_a;
-  unsigned int *ind_A = 0, *ind_a = 0;
-  
-  for(unsigned a = 0; a < 2; a++) {
-    for(unsigned l = 0; l < _nLoci; l++) {
-      
-      num_A = (unsigned int)(size * values[l]);  //number of '0' allele
-      num_a = size - num_A;                      //number of '1' allele
-
-      ind_A = new unsigned int [num_A];
-      ind_a = new unsigned int [num_a];
-      
-      RAND::SampleSeqWithReciprocal(0, size, 1, num_A, (int*)ind_A, num_a, (int*)ind_a); //sample individuals within deme, without replacement
-      
-      for (unsigned int i = 0; i < num_A ; i++) {
-        ind = _popPtr->get(SEX, age, ind_A[i], deme);
-        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, 0);
-      }
-      
-      for (unsigned int i = 0; i < num_a ; i++) {
-        ind = _popPtr->get(SEX, age, ind_a[i], deme);
-        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, 1);
-      }
-      
-      delete [] ind_A;
-      delete [] ind_a;
-    }
-  }
-}
 

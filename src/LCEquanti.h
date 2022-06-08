@@ -68,6 +68,54 @@ public:
   
 };
 
+//LCE_QuantiModifier
+//
+/**Set patch-specifiec initial genotypes values.*/
+class LCE_QuantiModifier : public virtual LifeCycleEvent
+{
+
+  TProtoQuanti*        _QuantiProto;
+  /*A vector storing the target heritability of the trait(s).*/
+  vector<double>       _h2;
+  /*An array to hold the multiple occurrences of the modifier.*/
+  TMatrix              _occurrences;
+  /*The index of the next time the modifier must be called.*/
+  unsigned int         _next_occurrence;
+  /*A flag to indicate whether the modifier is called at each generation.*/
+  bool                 _is_permanent;
+  /*A flag to indicate on which age class the modifier is applied.*/
+  age_t                _age_flag;
+
+  vector<double> (TTQuantiSH::* _get_VA_func_ptr) (Patch*, const age_idx);
+
+
+public:
+
+  LCE_QuantiModifier ( );
+
+  virtual ~LCE_QuantiModifier ( ) { }
+
+  virtual void execute ();
+
+  void   setVefromVa (Patch* patch, age_idx AGE);
+
+  void   setIndPhenotype (Patch* patch, sex_t SEX, age_idx AGE);
+
+
+  virtual LifeCycleEvent* clone ( ) {return new LCE_QuantiModifier();}
+
+  virtual bool setParameters ();
+
+  //SimComponent implementation:
+  virtual void loadFileServices ( FileServices* loader ) {}
+  virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual age_t removeAgeClass ( ) {return 0;}
+  virtual age_t addAgeClass ( ) {return 0;}
+  virtual age_t requiredAgeClass () {return 0;}
+
+};
+
 // Class LCE_Breed_Quanti
 //
 /**Implementation of the basic breeding and mating procedures, does not link to any trait.
@@ -121,37 +169,5 @@ public:
   ///@}
 };
 
-//LCE_NtrlInit
-//
-/**Set patch-specifiec initial genotypes values.*/
-class LCE_NtrlInit : public virtual LifeCycleEvent
-{
-  
-  TMatrix _init_freq;
-  unsigned int _nLoci;
-  
-public:
-  
-  LCE_NtrlInit ( );
-  
-  virtual ~LCE_NtrlInit ( ) { }
-  
-  virtual void execute ();
-
-  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values);
-  
-  virtual LifeCycleEvent* clone ( ) {return new LCE_NtrlInit();}
-  
-  virtual bool setParameters ();
-  
-  //SimComponent implementation:
-  virtual void loadFileServices ( FileServices* loader ) {}
-  virtual void loadStatServices ( StatServices* loader ) {}
-  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
-  virtual age_t removeAgeClass ( ) {return 0;}
-  virtual age_t addAgeClass ( ) {return 0;}
-  virtual age_t requiredAgeClass () {return 0;}
-  
-};
 
 #endif
