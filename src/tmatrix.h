@@ -56,11 +56,13 @@ private:
 public:
 	
   TMatrix  () : _rows(0), _cols(0), _length(0), _val(0) { }
+
   /**copy constructor.**/
   TMatrix  (const TMatrix& mat) : _rows(0), _cols(0), _length(0), _val(0)
   {
     copy(mat);
   } 
+
   /**Creates an array of doubles of size = rows*cols**/
   TMatrix ( unsigned int rows, unsigned int cols ) : _rows(0), _cols(0), _length(0), _val(0)
   {
@@ -81,6 +83,21 @@ public:
     _val = new double [_length];
     memcpy(_val,mat._val,_length*sizeof(double));
   }
+
+  /**Copy elements of 'mat', recycling elements of 'mat' if its size is smaller than current matrix. Will
+   * only copy as many elements as necessary given _rows and _cols of current matrix. */
+  void copy_recycle (const TMatrix& mat)
+  {
+    if(_rows == mat._rows && _cols == mat._cols)
+      copy(mat);
+    else if(_val == NULL || _length == 0)
+      error("TMatrix::copy_recycle::matrix must be allocated before call\n");
+    else {
+      for(unsigned int i = 0; i < _rows; ++i)
+         for(unsigned int j = 0; j < _cols; ++j)
+           set(i, j, mat._val[ (i%mat._rows)*mat._cols + (j%mat._cols) ]); //mat.get( i%nrow, j%ncol )); _val[i*_cols + j]
+    }
+  }
   /**Sets element at row i and column j to value val**/
   void set (unsigned int i, unsigned int j, double val) {
     if( i*j < _length)
@@ -88,11 +105,13 @@ public:
     else
       error("TMatrix::set overflow!\n"); 
   }
+
   /**Assigns a value to all element of the matrix.*/
   void assign (double val)
   {
     for(unsigned int i = 0; i < _length; ++i) _val[i] = val;
   }
+
   /**Re-allocate the existing matrix with assigned rows and cols dimensions**/
   void reset (unsigned int rows, unsigned int cols) {
     if(_val != NULL) delete [] _val;
@@ -101,11 +120,19 @@ public:
     memset(_val, 0, _length*sizeof(double));
     _rows = rows; _cols = cols;
   }
+
+  /**Reset the existing matrix to the new dimensions and copies the value to all elements**/
+  void reset (unsigned int rows, unsigned int cols, double value) {
+    reset(rows, cols);
+    assign(value);
+  }
+
   /**Reset the existing matrix to the new dimensions and copies the array**/
   void reset (unsigned int rows, unsigned int cols, double* array) {
     reset(rows, cols);
     memcpy(_val, array, _length * sizeof(double));
   }  
+
   /**Reset members to zero state.*/
   void reset ( ) 
   {
@@ -185,7 +212,7 @@ public:
     if( i*j < _length)
       _val[i*_cols + j] += value;
     else
-      error("TMatrix::set overflow!\n"); 
+      error("TMatrix::plus overflow!\n");
   }
   /**Adds a value to all elements in a matrix.*/
   void matrix_increment (double value)
@@ -202,7 +229,7 @@ public:
     if( i*j < _length)
       _val[i*_cols + j] -= value;
     else
-      error("TMatrix::set overflow!\n"); 
+      error("TMatrix::minus overflow!\n");
   }
   /**Multiply an element of the matrix by a value.*/
   void multi (unsigned int i, unsigned int j, double value)
@@ -210,7 +237,7 @@ public:
     if( i*j < _length)
       _val[i*_cols + j] *= value;
     else
-      error("TMatrix::set overflow!\n"); 
+      error("TMatrix::multi overflow!\n");
   }
   /**Divide an element of the matrix by a value.*/
   void divide (unsigned int i, unsigned int j, double value)
@@ -218,7 +245,7 @@ public:
     if( i*j < _length)
       _val[i*_cols + j] /= value;
     else
-      error("TMatrix::set overflow!\n"); 
+      error("TMatrix::divide overflow!\n");
   }
   /**Transpose the matrix, swaps columns for rows*/
   void transpose ()

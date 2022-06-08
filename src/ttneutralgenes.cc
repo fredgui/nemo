@@ -38,6 +38,7 @@
 #include "tstring.h"
 #include <math.h>
 #include "bitstring.h"
+#include "utils.h"
 // ----------------------------------------------------------------------------------------
 
 //                     N E U T R A L   T R A I T   P R O T O T Y P E
@@ -208,9 +209,17 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
         get_parameter("ntrl_save_genotype")->getArg() == "TAB" ||
         get_parameter("ntrl_save_genotype")->getArg() == "tab"
     )
-
+    {
+      writer->setOutputOption("allele");
       writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
 
+    }
+    else if(get_parameter("ntrl_save_genotype")->getArg() == "snp_tab" ||
+            get_parameter("ntrl_save_genotype")->getArg() == "SNP_TAB")
+    {
+      writer->setOutputOption("snp");
+      writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
+    }
     else if(get_parameter("ntrl_save_genotype")->getArg() == "FSTAT" ||
         get_parameter("ntrl_save_genotype")->getArg() == "fstat")
     {
@@ -232,13 +241,14 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
       writer->set_write_fct( &TTNeutralGenesFH::write_PLINK );
     }
     else
-      fatal("parameter \"ntrl_save_genotype\" options are \"TAB\", \"FSTAT\", \"GENEPOP\" or \"PLINK\".\n");
+      fatal("parameter \"ntrl_save_genotype\" options are \"TAB\", \"SNP_TAB\", \"FSTAT\", \"GENEPOP\" or \"PLINK\".\n");
 
     loader->attach(writer);
 
     _writers.push_back( writer );
   }
 
+  // new writer
   if( get_parameter("ntrl_save_fsti")->isSet() ) {
 
     writer = new TTNeutralGenesFH(this);
@@ -256,6 +266,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     _writers.push_back( writer );
   }
 
+  // new writer
   if( get_parameter("ntrl_save_freq")->isSet() ) {
 
     writer = new TTNeutralGenesFH(this);
@@ -742,10 +753,17 @@ void TTNeutralGenesFH::write_TAB ()
 
   FILE<<"pop";
 
-  for (unsigned int i = 0; i < nb_locus; ++i)
-    for (unsigned int j = 0; j < ploidy; ++j)
-      FILE<<" l"<<i+1<<"a"<<j+1;
+  for (unsigned int i = 0; i < nb_locus; ++i) {
 
+    if( _output_option == "snp") {
+
+      FILE<<" l"<<i+1;
+
+    } else {
+      for (unsigned int j = 0; j < ploidy; ++j)
+        FILE<<" l"<<i+1<<"a"<<j+1;
+    }
+  }
   //add names for the three last fields:
   FILE<<" age sex home ped isMigrant father mother ID\n";
 
@@ -774,12 +792,20 @@ void TTNeutralGenesFH::write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofs
   for (unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
 
     FH<<patch->getID() + 1<<" ";
+
     ind = patch->get(SEX, AGE, j);
     seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
-    for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
-      for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
-        FH<<(unsigned int)(seq[l][k]+1)<<" ";
+    if(_output_option == "snp") {
+
+      for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k)
+        FH<<(unsigned int)(seq[0][k])+(unsigned int)(seq[1][k])<<" ";
+    }
+    else {
+      for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
+        for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
+          FH<<(unsigned int)(seq[l][k]+1)<<" ";
+        }
       }
     }
     FH << AGE <<" "
@@ -859,11 +885,11 @@ void TTNeutralGenesFH::write_PLINK ()
     }
   } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
 
-    warning("PLINK .map file: we assume QTL are unlinked, separated by 50M and on a single chromosome\n");
+    warning("PLINK .map file: we assume ntrl loci are unlinked, separated by 50M and on a single chromosome\n");
 
     // we're gonna set all loci on a single chrmsme, but 50M apart
     for(unsigned int k = 0; k < nb_locus; ++k) {
-      MAP<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<< k*5000.0 + 1.0<<" "<<k+1<<endl;
+      MAP<<"1 "<<"loc"<<k+1<<" "<< k*5000.0 + 1.0<<" "<<k+1<<endl;
     }
   }
 
@@ -902,9 +928,6 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 //
 //  If there are any numeric phenotype values other than {-9, 0, 1, 2}, the phenotype is interpreted as a quantitative trait instead of case/control status. In this case, -9 normally still designates a missing phenotype; use --missing-phenotype if this is problematic.
 
-
-  // here, we save the phenotypic value of the first trait by default
-  // the complete set of phenotypic values for all traits is saved in the .fam file
 
   for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
 
@@ -2238,3 +2261,105 @@ void TTNeutralGenesSH::setDxyRecorders (age_t AGE, bool patchwise)
   }
 }
 
+
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+
+//                                      LCE_NtrlInit
+
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
+LCE_NtrlInit::LCE_NtrlInit ( ) : LifeCycleEvent("ntrl_init","ntrl"), _nLoci(0)
+{
+  add_parameter("ntrl_init_patch_freq",MAT,1,0,0,0);
+}
+// ----------------------------------------------------------------------------------------
+// LCE_NtrlInit::setParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_NtrlInit::setParameters ( )
+{
+  TMatrix pat_mat;
+  unsigned int patchNbr = _popPtr->getPatchNbr();
+  TProtoNeutralGenes* proto = dynamic_cast<TProtoNeutralGenes*> ( _popPtr->getTraitPrototype("ntrl") );
+
+  if(proto->get_allele_num() > 2) {
+    error("LCE ntrl_init only works for di-allelic neutral loci, sorry.\n\
+            Please consider using an FSTAT input file for more complex cases.\n");
+    return false;
+  }
+
+  _nLoci   = proto->get_locus_num();
+
+  _paramSet->getMatrix("ntrl_init_patch_freq", &pat_mat);
+
+  if( !setSpatialMatrix("ntrl_init_patch_freq", "num of neutral loci", &pat_mat, &_init_freq, _nLoci, patchNbr) )
+    return false;
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_NtrlInit::execute
+// ----------------------------------------------------------------------------------------
+void LCE_NtrlInit::execute ( )
+{
+  if(!(_popPtr->getCurrentGeneration() == 1)) return;
+
+  unsigned int patchNbr = _popPtr->getPatchNbr();
+
+  double *values = new double[_nLoci];
+
+  for (unsigned int i = 0; i < patchNbr ; i++) {
+
+    _init_freq.getRowView(i, _nLoci, values);
+
+    init_allele_freq(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values);
+    init_allele_freq(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values);
+    init_allele_freq(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values);
+    init_allele_freq(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, values);
+  }
+
+  if(values) delete [] values;
+}
+
+// ----------------------------------------------------------------------------------------
+// LCE_NtrlInit::init_allele_freq
+// ----------------------------------------------------------------------------------------
+void LCE_NtrlInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values)
+{
+  if(!size) return;
+
+  Individual* ind;
+  TTNeutralGenes* trait;
+  unsigned int num_A, num_a;
+  unsigned int *ind_A = 0, *ind_a = 0;
+
+  for(unsigned a = 0; a < 2; a++) {
+    for(unsigned l = 0; l < _nLoci; l++) {
+
+      num_A = (unsigned int)(size * values[l]);  //number of '0' allele
+      num_a = size - num_A;                      //number of '1' allele
+
+      ind_A = new unsigned int [num_A];
+      ind_a = new unsigned int [num_a];
+
+      RAND::SampleSeqWithReciprocal(0, size, 1, num_A, (int*)ind_A, num_a, (int*)ind_a); //sample individuals within deme, without replacement
+
+      for (unsigned int i = 0; i < num_A ; i++) {
+        ind = _popPtr->get(SEX, age, ind_A[i], deme);
+        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
+        trait->set_allele(l, a, 0);
+      }
+
+      for (unsigned int i = 0; i < num_a ; i++) {
+        ind = _popPtr->get(SEX, age, ind_a[i], deme);
+        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
+        trait->set_allele(l, a, 1);
+      }
+
+      delete [] ind_A;
+      delete [] ind_a;
+    }
+  }
+}

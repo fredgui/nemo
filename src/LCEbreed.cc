@@ -43,7 +43,7 @@
 // ----------------------------------------------------------------------------------------
 LCE_Breed_base::LCE_Breed_base ()
 : LifeCycleEvent("", ""),
-_mating_system(0), _mating_proportion(1), _mean_fecundity(0), _sd_fecundity(0),
+_mating_system(0), _mating_proportion(1), _mean_fecundity(), _sd_fecundity(0),
 _do_inherit(0), _mating_males(0), _alpha_male(0),
 //_growthRates(0),
 MatingFuncPtr(0),
@@ -57,8 +57,6 @@ FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
   add_parameter("mating_proportion",DBL,false,true,0,1,updater);
   add_parameter("mating_males",INT,false,false,0,0, updater);
   add_parameter("mating_isWrightFisher", BOOL, false, false, 0, 0, updater);
-
-  add_parameter("patch_capacity",INT,false,false,0,0, updater); // this to check on patch settings at init
 
 //  add_parameter("growth_model", INT, false, true, 1, 7, updater);
 //  add_parameter("growth_rate", DBL, false, false, 0, 0, updater);
@@ -153,7 +151,7 @@ bool LCE_Breed_base::setMatingSystem ()
       
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 4\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -173,7 +171,7 @@ bool LCE_Breed_base::setMatingSystem ()
 
       DoBreedFuncPtr = &LCE_Breed_base::breed_cloning;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 5\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -187,7 +185,7 @@ bool LCE_Breed_base::setMatingSystem ()
       MatingFuncPtr = &LCE_Breed_base::random_hermaphrodite;
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 6\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -198,6 +196,7 @@ bool LCE_Breed_base::setMatingSystem ()
       
   }
   
+
   //Growth model
 //  unsigned int model;
 //  if(_paramSet->isSet("growth_model"))
@@ -320,42 +319,40 @@ bool LCE_Breed_base::setSexRatio ()
 bool LCE_Breed_base::setFecundity ()
 {
   // FECUNDITY
-  if (_mean_fecundity) delete _mean_fecundity;
-  
-  _mean_fecundity = new TMatrix();
+
+  _mean_fecundity.reset();
   
   if (get_parameter("mean_fecundity")->isMatrix()) {
     
-    get_parameter("mean_fecundity")->getMatrix(_mean_fecundity);
+    get_parameter("mean_fecundity")->getMatrix(&_mean_fecundity);
     
-    if(_mean_fecundity->getNbRows() != 1) {
-      error("\"mean_fecundity\" accepts a single number or a single array with patch-specific values.\n");
-      return false;
+    if(_mean_fecundity.nrows() != 1) {
+      return error("\"mean_fecundity\" accepts a single number or a single array with patch-specific values.\n");
     }
     
-    if(_mean_fecundity->getNbCols() > _popPtr->getPatchNbr()) {
-      error("\"mean_fecundity\" accepts an array of max num patches in length.\n");
-      return false;
+    if(_mean_fecundity.ncols() > _popPtr->getPatchNbr()) {
+      return error("\"mean_fecundity\" accepts an array of max num patches in length.\n");
     }
-    else if (_mean_fecundity->getNbCols() < _popPtr->getPatchNbr()) 
+    else if (_mean_fecundity.ncols() < _popPtr->getPatchNbr())
     {
-      unsigned int npat = _mean_fecundity->getNbCols();
+      // recycle values provided in input until PtachNbr values are reached
+      unsigned int npat = _mean_fecundity.ncols();
       
-      TMatrix tmp(*_mean_fecundity);
+      TMatrix tmp(_mean_fecundity);
       
-      _mean_fecundity->reset(1, _popPtr->getPatchNbr());
+      _mean_fecundity.reset(1, _popPtr->getPatchNbr());
       
       for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
-        _mean_fecundity->set(0, i, tmp.get(0 , i % npat));
+        _mean_fecundity.set(0, i, tmp.get(0 , i % npat));
       }
     }
   } else {
-    _mean_fecundity->reset(1, _popPtr->getPatchNbr()); //single array
-    _mean_fecundity->assign(get_parameter_value("mean_fecundity"));//will be set to -1 if param isn't set    
+    //input parameter is not a matrix, copy value into the patch array:
+
+    _mean_fecundity.reset(1, _popPtr->getPatchNbr(),get_parameter_value("mean_fecundity"));
   }
 
   
-
   if(get_parameter("fecundity_distribution")->isSet()) {
     
     string dist = get_parameter("fecundity_distribution")->getArg();
@@ -368,17 +365,22 @@ bool LCE_Breed_base::setFecundity ()
       
       FecundityFuncPtr = &LCE_Breed_base::getPoissonFecundity;
     
-    else if( dist == "normal" ) {
-      
-      FecundityFuncPtr = &LCE_Breed_base::getGaussianFecundity;
-      
+    else if( dist == "normal" || dist == "lognormal" ) {
+
       if(get_parameter("fecundity_dist_stdev")->isSet())
       {
         _sd_fecundity = get_parameter_value("fecundity_dist_stdev");
+
       } else {
 
     	  return error("parameter \"fecundity_dist_stdev\" is missing for \"normal\" fecundity distribution\n");
       }
+
+      if(dist == "normal")
+        FecundityFuncPtr = &LCE_Breed_base::getGaussianFecundity;
+
+      if(dist == "lognormal")
+        FecundityFuncPtr = &LCE_Breed_base::getLogNormalFecundity;
       
     } else {
     	return error("unknown fecundity distribution parameter's argument!\n");
@@ -457,13 +459,17 @@ void LCE_Breed_base::NonWrightFisherPopulation ()
   Individual* NewOffsprg;
   unsigned int nbBaby;
 
+#ifdef _DEBUG_
+  message("LCE_Breed::execute::NonWrightFisherPopulation::mating system: %i; mean fecundity[0]: %f",
+      _mating_system, _mean_fecundity.get(0,0));
+#endif
+
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
     patch = _popPtr->getPatch(i);
     
     if( !checkMatingCondition(patch) ) continue;
     
-    unsigned int cnt =0;
     for(unsigned int size = patch->size(FEM, ADLTx), indexOfMother = 0;
         indexOfMother < size;
         indexOfMother++)
@@ -471,7 +477,6 @@ void LCE_Breed_base::NonWrightFisherPopulation ()
       mother = patch->get(FEM, ADLTx, indexOfMother);
       
       nbBaby = (unsigned int)mother->setFecundity( getFecundity(i) ) ; //allows for patch-specific fec
-      cnt += nbBaby;
       //-----------------------------------------------------------------------
       while(nbBaby != 0) {
         
@@ -486,6 +491,10 @@ void LCE_Breed_base::NonWrightFisherPopulation ()
       
     }
   }
+
+#ifdef _DEBUG_
+  message("done, new offsprg nb: %i \n",_popPtr->size( OFFSPRG ));
+#endif
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_base::WrightFisherPopulation
@@ -498,6 +507,10 @@ void LCE_Breed_base::WrightFisherPopulation ()
   Individual* NewOffsprg = 0;
   unsigned int indexOfMother = 0;
   unsigned int size = 0;
+
+#ifdef _DEBUG_
+  message("LCE_Breed::execute::WrightFisherPopulation::");
+#endif
 
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
 
@@ -526,6 +539,9 @@ void LCE_Breed_base::WrightFisherPopulation ()
     } //END FOR sex
   } //END FOR patch
 
+#ifdef _DEBUG_
+  message("done, new offsprg nb: %i \n",_popPtr->size( OFFSPRG ));
+#endif
 }
 
 // ----------------------------------------------------------------------------------------
@@ -544,12 +560,6 @@ bool LCE_Breed::setParameters ( )
 // ----------------------------------------------------------------------------------------
 void LCE_Breed::execute()
 {
-  Patch* patch;
-  Individual* mother;
-  Individual* father;
-  Individual* NewOffsprg;
-  unsigned int nbBaby;
-
 #ifdef _DEBUG_
   message("LCE_Breed::execute (Patch nb: %i offsprg nb: %i adlt nb: %i)\n"
           ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ));
@@ -561,7 +571,7 @@ void LCE_Breed::execute()
   }
 
   //because mean fecundity can be patch-specific, we have to check whether the patch number changed
-  if (_mean_fecundity->getNbCols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
+  if (_mean_fecundity.ncols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
 
   (this->* PopModelFuncPtr)(); // calls either 'NonWrightFisherPopulation' or 'WrightFisherPopulation'
 

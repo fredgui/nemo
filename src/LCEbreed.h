@@ -58,14 +58,14 @@ class LCE_Breed_base : public virtual LifeCycleEvent
   
 protected:
 
-  void        (LCE_Breed_base::* PopModelFuncPtr) (void);
-  TMatrix *_mean_fecundity;
+  void    (LCE_Breed_base::* PopModelFuncPtr) (void);
+  TMatrix _mean_fecundity;
   
 public:
 
   LCE_Breed_base ();
   
-  virtual ~LCE_Breed_base ( ) {if(_mean_fecundity) delete _mean_fecundity;}
+  virtual ~LCE_Breed_base ( ) {}
   
   /**Calls the mating function according to the model chosen using the function pointer, used to get the father from the mother in a patch
     @param thePatch pointer to the focal patch where mating is taking place
@@ -92,7 +92,7 @@ public:
   ///@name Accessors
   ///@{
   double getMatingProportion ()                       {return _mating_proportion;}
-  double getMeanFecundity    (unsigned int patch)     {return _mean_fecundity->get(0, patch);}
+  double getMeanFecundity    (unsigned int patch)     {return _mean_fecundity.get(0, patch);}
   int    getMatingSystem     ()                       {return _mating_system;}
   bool   doInheritance       ()                       {return _do_inherit;}
   double getPoissonFecundity (double mean)            {return RAND::Poisson(mean);}
@@ -100,7 +100,10 @@ public:
   double getGaussianFecundity(double mean)            {
     double fec; do{fec = mean + RAND::Gaussian(_sd_fecundity);}while(fec < 0);
     return fec;}
-  double getFecundity        (unsigned int patch)     {return (this->* FecundityFuncPtr)(_mean_fecundity->get(0, patch));}
+  double getLogNormalFecundity(double mean)            {
+    double fec; do{fec = mean + RAND::LogNormal(mean, _sd_fecundity);}while(fec < 0);
+    return fec;}
+  double getFecundity        (unsigned int patch)     {return (this->* FecundityFuncPtr)(_mean_fecundity.get(0, patch));}
   double getFecundity        (double mean)            {return (this->* FecundityFuncPtr)(mean);}
   sex_t  getOffsprgSex       ()                       {return (this->* GetOffsprgSex) ();}
   sex_t  getOffsprgSexRandom ()                       {return (sex_t)RAND::RandBool();}

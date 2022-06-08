@@ -157,7 +157,8 @@ bool LCE_Patch_Extinction::setParameters ()
     if(!set_matrix_param(_Xtion_rate, "extinction_rate")) return false;
     
   } else {
-    if(_Xtion_rate) delete _Xtion_rate; _Xtion_rate = 0;
+    if(_Xtion_rate) delete _Xtion_rate;
+    _Xtion_rate = 0;
   }
   
   if(get_parameter("extinction_size")->isSet()) {
@@ -169,7 +170,8 @@ bool LCE_Patch_Extinction::setParameters ()
     _by_size = true;
     
   } else {
-    if(_harvest_size) delete _harvest_size; _harvest_size = 0;
+    if(_harvest_size) delete _harvest_size;
+    _harvest_size = 0;
     _by_size = false;
   }
   
@@ -181,7 +183,8 @@ bool LCE_Patch_Extinction::setParameters ()
     _by_proportion = true;
     
   } else {
-    if(_harvest_proportion) delete _harvest_proportion; _harvest_proportion = 0;
+    if(_harvest_proportion) delete _harvest_proportion;
+    _harvest_proportion = 0;
     _by_proportion = false;
   }
   
@@ -377,7 +380,7 @@ unsigned int LCE_Patch_Extinction::get_harvest_size (age_idx AGE, Patch *patch)
 // LCE_Cross::execute
 // ----------------------------------------------------------------------------------------
 LCE_Cross::LCE_Cross() : LifeCycleEvent("cross",""), _nSire(0), _nDam(0), _nOffspring(0), 
-_atGeneration(0), _reader(0)
+_atGeneration(0), _doAmongPop(0), _doWithinPop(0), _doReplace(0), _reader(0)
 {
   ParamUpdater< LCE_Cross > * updater = new ParamUpdater< LCE_Cross > (&LCE_Cross::setParameters);
   add_parameter("cross_num_sire", INT, 0, 0, 0, 0, updater);
@@ -406,19 +409,17 @@ bool LCE_Cross::setParameters ( )
   else
     _doAmongPop = 0;
   
-  string arg = get_parameter("cross_do_within_pop")->getArg();
-  if (tstring::str2int(arg) == 1) {
-    _doWithinPop = 1;
-  } else if (tstring::str2int(arg) == 0) {
-    _doWithinPop = 0;
-  } else {
-    _doWithinPop = 1;
-  }
-  
-  //  if(get_parameter("cross_do_within_pop")->isSet())
-  //    _doWithinPop = (unsigned int)get_parameter_value("cross_do_within_pop");
-  //  else
-  //    _doWithinPop = 1;
+  if(get_parameter("cross_do_within_pop")->isSet()) {
+    string arg = get_parameter("cross_do_within_pop")->getArg();
+    if (tstring::str2int(arg) == 1) {
+      _doWithinPop = 1;
+    } else if (tstring::str2int(arg) == 0) {
+      _doWithinPop = 0;
+    } else {
+      _doWithinPop = 1;
+    }
+  } else
+    _doWithinPop = true; //by default
   
   if(get_parameter("cross_with_replacement")->isSet())
     _doReplace = (unsigned int)get_parameter_value("cross_with_replacement");
@@ -454,12 +455,12 @@ void LCE_Cross::execute ()
   Patch* patch;
   unsigned int nsire;
   deque<Individual*> males, females;
+
+  if(_popPtr->getCurrentGeneration() != _atGeneration) return;
   
 #ifdef _DEBUG_
   message("LCE_Cross::execute\n");
 #endif
-  
-  if(_popPtr->getCurrentGeneration() != _atGeneration) return;
   
   if(get_parameter("cross_with_pedigree_file")->isSet())
 
@@ -687,7 +688,7 @@ void LCE_Cross::sampleWithinPop(Patch* patch, deque<Individual*>& males, deque<I
   } else
     ndam = _nDam;
   
-  if(nsire < 2 || ndam == 0) return;
+  if(nsire == 0 || ndam == 0) return;
   
   for(unsigned int s = 0; s < nsire; ++s) {
     
