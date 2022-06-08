@@ -33,6 +33,7 @@
 #include <vector>
 #include "ttrait_with_map.h"
 #include "types.h"
+#include "lifecycleevent.h"
 #include "filehandler.h"
 #include "stathandler.h"
 #include "datatable.h"
@@ -87,7 +88,7 @@ public:
     
   ///@name Accessors
   ///@{
-  unsigned int    get_ploidy           ( )					   {return _ploidy;}
+  unsigned int    get_ploidy           ( )					           {return _ploidy;}
   unsigned int    get_locus_num        ( )                     {return _locus_num;}
   unsigned int    get_allele_num       ( )                     {return _allele_num;}
   
@@ -514,6 +515,44 @@ public:
   ///@}
 };
 
+// ----------------------------------------------------------------------------------------
+
+//                     N E U T R A L   T R A I T   F R E Q  I N I T I A L I Z E R
+
+// ----------------------------------------------------------------------------------------
+
+//LCE_NtrlInit
+//
+/**Set patch-specifiec initial genotypes values.*/
+class LCE_NtrlInit : public virtual LifeCycleEvent
+{
+
+  TMatrix _init_freq;
+  unsigned int _nLoci;
+
+public:
+
+  LCE_NtrlInit ( );
+
+  virtual ~LCE_NtrlInit ( ) { }
+
+  virtual void execute ();
+
+  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values);
+
+  virtual LifeCycleEvent* clone ( ) {return new LCE_NtrlInit();}
+
+  virtual bool setParameters ();
+
+  //SimComponent implementation:
+  virtual void loadFileServices ( FileServices* loader ) {}
+  virtual void loadStatServices ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual age_t removeAgeClass ( ) {return 0;}
+  virtual age_t addAgeClass ( ) {return 0;}
+  virtual age_t requiredAgeClass () {return 0;}
+
+};
 
 #endif //TTNEUTRALGENES_H
 
