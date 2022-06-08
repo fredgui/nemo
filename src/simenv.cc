@@ -81,6 +81,7 @@ void SIMenv::loadDefaultComponents( SimBuilder* sim )
   sim->add_LCE(new LCE_Cross());
   sim->add_LCE(new LCE_Resize());
   sim->add_LCE(new LCE_QuantiInit());
+  sim->add_LCE(new LCE_QuantiModifier());
   sim->add_LCE(new LCE_NtrlInit());
   sim->add_LCE(new LCE_Init_BDMI());
   sim->build_allParams();

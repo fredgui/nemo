@@ -68,7 +68,7 @@ typedef std::string trait_t;
 #define FDISP "fdisp"
 #define MDISP "mdisp"
 #define NTRL "ntrl"
-#define DQUANT "qdisc"
+//#define DQUANT "qdisc"
 #define QUANT "quant"
 #define WOLB "wolb"
 #define PHENO "pheno"
