@@ -409,14 +409,17 @@ bool LCE_Cross::setParameters ( )
   else
     _doAmongPop = 0;
   
-  string arg = get_parameter("cross_do_within_pop")->getArg();
-  if (tstring::str2int(arg) == 1) {
-    _doWithinPop = 1;
-  } else if (tstring::str2int(arg) == 0) {
-    _doWithinPop = 0;
-  } else {
-    _doWithinPop = 1;
-  }
+  if(get_parameter("cross_do_within_pop")->isSet()) {
+    string arg = get_parameter("cross_do_within_pop")->getArg();
+    if (tstring::str2int(arg) == 1) {
+      _doWithinPop = 1;
+    } else if (tstring::str2int(arg) == 0) {
+      _doWithinPop = 0;
+    } else {
+      _doWithinPop = 1;
+    }
+  } else
+    _doWithinPop = true; //by default
   
   if(get_parameter("cross_with_replacement")->isSet())
     _doReplace = (unsigned int)get_parameter_value("cross_with_replacement");

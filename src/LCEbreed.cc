@@ -58,8 +58,6 @@ FecundityFuncPtr(0), CheckMatingConditionFuncPtr(0), GetOffsprgSex(0)
   add_parameter("mating_males",INT,false,false,0,0, updater);
   add_parameter("mating_isWrightFisher", BOOL, false, false, 0, 0, updater);
 
-  add_parameter("patch_capacity",INT,false,false,0,0, updater); // this to check on patch settings at init
-
 //  add_parameter("growth_model", INT, false, true, 1, 7, updater);
 //  add_parameter("growth_rate", DBL, false, false, 0, 0, updater);
   
@@ -153,7 +151,7 @@ bool LCE_Breed_base::setMatingSystem ()
       
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 4\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -173,7 +171,7 @@ bool LCE_Breed_base::setMatingSystem ()
 
       DoBreedFuncPtr = &LCE_Breed_base::breed_cloning;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 5\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -187,7 +185,7 @@ bool LCE_Breed_base::setMatingSystem ()
       MatingFuncPtr = &LCE_Breed_base::random_hermaphrodite;
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
-      if(get_parameter("patch_capacity")->isSet()){
+      if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
         fatal("\"mating_system 6\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
 
@@ -198,6 +196,7 @@ bool LCE_Breed_base::setMatingSystem ()
       
   }
   
+
   //Growth model
 //  unsigned int model;
 //  if(_paramSet->isSet("growth_model"))
