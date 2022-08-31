@@ -548,12 +548,10 @@ class Patch
     */
   void         add        (sex_t SEX, age_idx AGE, Individual* ind)
   {
-    
     if( _sizes[SEX][AGE] + 1 > _capacities[SEX][AGE] ) {
       _containers[SEX][AGE].resize( _capacities[SEX][AGE] + (_K + 1) );
       _capacities[SEX][AGE] += (_K + 1); //the +1 is here to avoid seg faults when K=0
     }
-    
     _containers[SEX][AGE][ _sizes[SEX][AGE]++ ] = ind;
   }
   

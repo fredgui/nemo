@@ -26,9 +26,9 @@
 */ 
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
-#define REVISION 56
-#define RELEASE " Dominance+MigrByNumber"
-#define VERSION_DATE "[31 Aug 2022]"
+#define REVISION 57
+#define RELEASE " quanti merge"
+#define VERSION_DATE "[20 June 2022]"
 
 inline void START_MESSAGE ()
 {

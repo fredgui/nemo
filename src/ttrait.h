@@ -75,7 +75,7 @@ public:
    * @param loc locus position in the sequence
    * @param all which allele we want to read the value from
    **/
-  virtual   double          get_allele_value (int loc, int all) = 0;
+  virtual   double          get_allele_value (int loc, int all) const = 0;
   /** Called to change the allelic value at a particular locus
     * @param locus the targeted locus
     * @param alele the targeted allele

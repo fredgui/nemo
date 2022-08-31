@@ -211,13 +211,16 @@ bool Param::parseArgument (string& arg)
   for(unsigned int i = 0; i < args.size(); ++i) {
     
 //    cout << args[i] << endl;
-  // check for specifiers:
+
+    // check for specifiers:
     if(args[i][0] == '@') {
+
       // temporal argument
       if(args[i][1] == 'g')
       {
         if(!parseTemporalArgument(args[i])) return false;
       }
+
       // age-specific argument
       else if(args[i][1] == 'a')
       {
@@ -227,7 +230,7 @@ bool Param::parseArgument (string& arg)
       // error
       else
       {
-        return("parameter \"%s\" has unrecognized specifier in its argument string \"%s\".\n", _name.c_str(), args[i].c_str());
+        return error("parameter \"%s\" has unrecognized specifier in its argument string \"%s\".\n", _name.c_str(), args[i].c_str());
       }
 
   // multiple arguments?
@@ -289,7 +292,7 @@ bool Param::parseTemporalArgument (const string& arg)
   
   args[1] = checkArgumentForExpansion(args[1]);
   
-  _temporalArgs[gen] = args[1]; //still need to process the argument string for replacements!!
+  _temporalArgs[gen] = args[1];
   
   return true;
 }

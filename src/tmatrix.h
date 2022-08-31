@@ -106,13 +106,30 @@ public:
       error("TMatrix::set overflow!\n"); 
   }
 
+  /**Sets all elements at row i to value val**/
+  void set_row (unsigned int i, double val) {
+    if( i < _rows)
+      for(unsigned int j = 0; j < _cols; ++j)
+        _val[i*_cols + j] = val;
+    else
+      error("TMatrix::set overflow!\n");
+  }
+
+  /**Sets element at column i to value val**/
+  void set_col (unsigned int i, double val) {
+    if( i < _cols)
+      for(unsigned int j = 0; j < _rows; ++j)
+        _val[j*_cols + i] = val;
+    else
+      error("TMatrix::set overflow!\n");
+  }
   /**Assigns a value to all element of the matrix.*/
   void assign (double val)
   {
     for(unsigned int i = 0; i < _length; ++i) _val[i] = val;
   }
 
-  /**Re-allocate the existing matrix with assigned rows and cols dimensions**/
+  /**Re-allocate the existing matrix with assigned rows and cols dimensions and all elements to 0.**/
   void reset (unsigned int rows, unsigned int cols) {
     if(_val != NULL) delete [] _val;
     _length = rows * cols;
@@ -121,13 +138,13 @@ public:
     _rows = rows; _cols = cols;
   }
 
-  /**Reset the existing matrix to the new dimensions and copies the value to all elements**/
+  /**Reset the existing matrix to the new dimensions and copies the value to all elements.**/
   void reset (unsigned int rows, unsigned int cols, double value) {
     reset(rows, cols);
     assign(value);
   }
 
-  /**Reset the existing matrix to the new dimensions and copies the array**/
+  /**Reset the existing matrix to the new dimensions and copies the array, which has to be of the same total length.**/
   void reset (unsigned int rows, unsigned int cols, double* array) {
     reset(rows, cols);
     memcpy(_val, array, _length * sizeof(double));

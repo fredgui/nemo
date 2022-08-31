@@ -241,6 +241,8 @@ public:
   void do_breed_selection_WrightFisher_1sex (Patch* patch, unsigned int patchID, unsigned int *cntr);
 
   void setReproScaledFitness_sum (sex_t SEX, valarray< double > &survival, unsigned int numReproFem, Patch* patch);
+  gsl_ran_discrete_t* setReproScaledFitness_gsl (sex_t SEX, unsigned int numReproInd, Patch* patch);
+
   ///@name Implementations
   ///@{
 //  virtual void init (Metapop* popPtr);
@@ -279,7 +281,7 @@ public:
   void breed_selection_disperse(int* counter);
   void breed_selection_disperse_propagule(int* counter);
   
-  void do_breed (sex_t SEX, unsigned int size, int* counter, Patch* patch, unsigned int patchNbr);
+  void do_breed (sex_t SEX, unsigned int size, int* counter, Patch* patch, unsigned int patchID);
     
   ///@name Implementations
   ///@{

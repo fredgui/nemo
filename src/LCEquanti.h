@@ -52,7 +52,7 @@ public:
   
   virtual void execute ();
   void init_trait_value(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values);
-  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values, double **all_val);
+  void init_allele_freq(sex_t SEX, age_idx AGE, unsigned int size, unsigned int deme, double *values, TMatrix& all_val);
   
   virtual LifeCycleEvent* clone ( ) {return new LCE_QuantiInit();}
   
