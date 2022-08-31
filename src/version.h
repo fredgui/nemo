@@ -27,8 +27,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
 #define REVISION 56
-#define RELEASE "dominance"
-#define VERSION_DATE "[04 May 2022]"
+#define RELEASE " Dominance+MigrByNumber"
+#define VERSION_DATE "[31 Aug 2022]"
 
 inline void START_MESSAGE ()
 {
