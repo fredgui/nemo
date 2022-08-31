@@ -44,7 +44,7 @@ using namespace std;
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_base::LCE_Disperse_base ()
 : LifeCycleEvent("", ""), _disp_model(-1), _disp_propagule_prob(-1.0), _PropaguleTargets()
-, _fem_rate (-1), _mal_rate(-1), _isForward(1), _npatch(0)
+, _fem_rate (-1), _mal_rate(-1), _isForward(1), _isByNumber(0), _npatch(0)
 {
   _DispMatrix[0] = NULL;
   _DispMatrix[1] = NULL;
@@ -75,7 +75,12 @@ void LCE_Disperse_base::addParameters (string prefix, ParamUpdaterBase* updater)
   add_parameter(prefix + "_rate_mal",DBL,false,true,0,1,updater);
   add_parameter(prefix + "_connectivity_matrix",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_reduced_matrix",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_connectivity_matrix_fem",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_reduced_matrix_fem",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_connectivity_matrix_mal",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_reduced_matrix_mal",MAT,false,false,0,0,updater);
 
+  add_parameter(prefix + "_by_number", BOOL,false,false,0,0,0);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::setParameters
@@ -90,6 +95,10 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
   _disp_propagule_prob = _paramSet->getValue(prefix + "_propagule_prob");
 
+  if(get_parameter(prefix + "_by_number")->isSet())
+    _isByNumber = true;
+  else
+    _isByNumber = false;
 
   // SET MATRICES FROM INPUT MODELS --------------------------------------------------------
 
@@ -107,54 +116,37 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
   // connectivity matrix is specified in input --------------------------------------------
 
-  if(_paramSet->isSet(prefix + "_connectivity_matrix") &&
-      _paramSet->isSet(prefix + "_reduced_matrix"))
+  if( (_paramSet->isSet(prefix + "_connectivity_matrix")     && _paramSet->isSet(prefix + "_reduced_matrix") ) ||
+      (_paramSet->isSet(prefix + "_connectivity_matrix_mal") && _paramSet->isSet(prefix + "_reduced_matrix_mal") ) ||
+      (_paramSet->isSet(prefix + "_connectivity_matrix_fem") && _paramSet->isSet(prefix + "_reduced_matrix_fem")) )
   {
 
     _disp_model=0;
 
-    get_parameter(prefix + "_connectivity_matrix")->getVariableMatrix(&_reducedDispMat[0]);
-
-    get_parameter(prefix + "_reduced_matrix")->getVariableMatrix(&_reducedDispMatProba[0]);
-
-    if(_reducedDispMat[0].size() != _npatch)
-      return error("The connectivity dispersal matrix must have as many rows as the number of patches in the population\n");
-
-    if(_reducedDispMatProba[0].size() != _npatch)
-      return error("The reduced dispersal rate matrix must have as many rows as the number of patches in the population\n");
-
-    if (_reducedDispMat[0].size() != _reducedDispMatProba[0].size())
-      return error("The connectivity and reduced dispersal matrices don't have same number of rows\n");
-
-
-    //need to copy matrices for the other sex (a single matrix is given in input)
-
-    _reducedDispMat[1].clear();
-    _reducedDispMatProba[1].clear();
-    for (unsigned int i = 0; i < _reducedDispMat[0].size(); ++i) {
-
-      if (_reducedDispMat[0][i].size() != _reducedDispMatProba[0][i].size())
-        return error("Row %i of the connectivity and reduced dispersal matrices are not of same size\n", i+1);
-
-      _reducedDispMat[1].push_back(vector<double>());
-
-      _reducedDispMatProba[1].push_back(vector<double>());
-
-      double row_sum = 0;
-
-      // we here deduce 1 from the patch ID in the connectivity matrix
-      // this is because IDs are given in range [1 - num patch] in input
-      for (unsigned int j = 0; j < _reducedDispMat[0][i].size(); ++j) {
-        _reducedDispMat[0][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
-        _reducedDispMat[1][i].push_back( _reducedDispMat[0][i][j] );
-        _reducedDispMatProba[1][i].push_back( _reducedDispMatProba[0][i][j] );
-        row_sum += _reducedDispMatProba[0][i][j];
-      }
-
-      if(row_sum < 0.999999 || row_sum > 1.000001)
-        return error("the elements of row %i of the reduced dispersal matrix do not sum to 1!\n",i+1);
-
+    // both sex identical matrices
+    if(_paramSet->isSet(prefix + "_connectivity_matrix")     && _paramSet->isSet(prefix + "_reduced_matrix")){
+      if( ! setReducedMatricesBySex(FEM, (*get_parameter(prefix + "_connectivity_matrix")), (*get_parameter(prefix + "_reduced_matrix"))) )
+        return false;
+      if( ! setReducedMatricesBySex(MAL, (*get_parameter(prefix + "_connectivity_matrix")), (*get_parameter(prefix + "_reduced_matrix"))) )
+         return false;
     }
+
+    // female specific matrices
+    if(_paramSet->isSet(prefix + "_connectivity_matrix_fem")     && _paramSet->isSet(prefix + "_reduced_matrix_fem")){
+      if( ! setReducedMatricesBySex(FEM, (*get_parameter(prefix + "_connectivity_matrix_fem")), (*get_parameter(prefix + "_reduced_matrix_fem"))) )
+        return false;
+    }
+
+    // male specific matrices
+    if(_paramSet->isSet(prefix + "_connectivity_matrix_mal")     && _paramSet->isSet(prefix + "_reduced_matrix_mal")){
+      if( ! setReducedMatricesBySex(MAL, (*get_parameter(prefix + "_connectivity_matrix_mal")), (*get_parameter(prefix + "_reduced_matrix_mal"))) )
+        return false;
+    }
+
+    if( (_paramSet->isSet(prefix + "_connectivity_matrix_fem") && !_paramSet->isSet(prefix + "_connectivity_matrix_mal")  ) ||
+        (_paramSet->isSet(prefix + "_connectivity_matrix_mal") && !_paramSet->isSet(prefix + "_connectivity_matrix_fem")  ))
+      return error("both \"%s_connectivity_matrix\" and \"%s_reduced_matrix\" must be set for each sex together\n", prefix.c_str(), prefix.c_str());
+
 
 #ifdef _DEBUG_
     cout << "=== female reduced dispersal matrix ===\n";
@@ -245,12 +237,13 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
               _DispMatrix[FEM]->length(),_DispMatrix[FEM]->getNbRows(),_DispMatrix[FEM]->getNbCols(),_npatch*_npatch);
 
         //check that migration rates sum to 1 per row or column
-        if(_isForward) {
-          if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
-        } else {
-          if(!checkBackwardDispersalMatrix(_DispMatrix[FEM])) return false;
+        if(!_isByNumber) {
+          if(_isForward) {
+            if(!checkForwardDispersalMatrix(_DispMatrix[FEM])) return false;
+          } else {
+            if(!checkBackwardDispersalMatrix(_DispMatrix[FEM])) return false;
+          }
         }
-
       }
 
       if(_DispMatrix[MAL]) {
@@ -266,10 +259,12 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
 
 
         //check that migration rates sum to 1 per row or column
-        if(_isForward) {
-          if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
-        } else {
-          if(!checkBackwardDispersalMatrix(_DispMatrix[MAL])) return false;
+        if(!_isByNumber) {
+          if(_isForward) {
+            if(!checkForwardDispersalMatrix(_DispMatrix[MAL])) return false;
+          } else {
+            if(!checkBackwardDispersalMatrix(_DispMatrix[MAL])) return false;
+          }
         }
       }
 
@@ -279,7 +274,6 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
     } else {
 
       if(!_paramSet->isSet(prefix + "_model")) return error("Dispersal model is not set!\n");
-
 
       if(_paramSet->isSet(prefix + "_rate"))
 
@@ -301,13 +295,54 @@ bool LCE_Disperse_base::setBaseParameters(string prefix)
         if(!setDispMatrix()) return false;
       }
 
-      else
-
-      {
+      else {
         return error("Dispersal rate parameters not set!\n");
       }
 
     }
+
+  }
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::setReducedMatricesBySex
+// ----------------------------------------------------------------------------------------
+bool LCE_Disperse_base::setReducedMatricesBySex (sex_t SEX, Param& connectivity, Param& rate)
+{
+  string sex = (SEX == FEM ? "female" : "male");
+
+  connectivity.getVariableMatrix(&_reducedDispMat[SEX]);
+
+  rate.getVariableMatrix(&_reducedDispMatProba[SEX]);
+
+  if(_reducedDispMat[SEX].size() != _npatch)
+    return error("The %s connectivity dispersal matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+
+  if(_reducedDispMatProba[SEX].size() != _npatch)
+    return error("The %s reduced dispersal rate matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+
+  if (_reducedDispMat[SEX].size() != _reducedDispMatProba[SEX].size())
+    return error("The %s connectivity and reduced dispersal matrices don't have same number of rows\n", sex.c_str());
+
+  // check match between the two matrices
+  for (unsigned int i = 0; i < _reducedDispMat[SEX].size(); ++i) {
+
+    if (_reducedDispMat[SEX][i].size() != _reducedDispMatProba[SEX][i].size())
+      return error("Row %i of the %s connectivity and reduced dispersal matrices are not of same size\n", i+1, sex.c_str());
+
+    double row_sum = 0;
+
+    // we here deduce 1 from the patch ID in the connectivity matrix
+    // this is because IDs are given in range [1 - num patch] in input (in principle)
+    for (unsigned int j = 0; j < _reducedDispMat[SEX][i].size(); ++j) {
+
+      _reducedDispMat[SEX][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
+
+      row_sum += _reducedDispMatProba[SEX][i][j];
+    }
+
+    if(!_isByNumber && (row_sum < 0.999999 || row_sum > 1.000001))
+      return error("the elements of row %i of the %s reduced dispersal matrix do not sum to 1!\n",i+1, sex.c_str());
 
   }
   return true;
@@ -1270,6 +1305,10 @@ bool LCE_Disperse_ConstDisp::setParameters(string prefix)
     return error("\nDispersal border model '%i' not yet implemented\n",
         (int)get_parameter_value(prefix + "_border_model"));
   }
+
+  if(isByNumber())
+    doPatchMigration = &LCE_Disperse_ConstDisp::MigratePatchByNumber;
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -1356,6 +1395,43 @@ void LCE_Disperse_ConstDisp::MigratePatch (sex_t SEX, unsigned int LocalPatch)
       patch->nbPhilopat++;
 
   }//end while
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_ConstDisp::MigratePatchByNumber
+// ----------------------------------------------------------------------------------------
+void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int LocalPatch, age_idx age)
+{
+  Patch* patch = _popPtr->getPatch(LocalPatch);
+  unsigned int AimedPatch, at;
+  unsigned int Limit = _npatch -1;
+
+  // cycle through the connected patches
+  for(unsigned int i = 0; i < _reducedDispMat[SEX][LocalPatch].size(); ++i) {
+
+    AimedPatch = _reducedDispMat[SEX][LocalPatch][i];
+
+    // move as many individual as we can until either the specified number is reached or the patch is empty
+    for(unsigned int m = _reducedDispMatProba[SEX][LocalPatch][i]; m > 0 && patch->size(SEX, age) > 0; --m) {
+
+      // take an individual at random:
+      at = RAND::Uniform(patch->size(SEX, age));
+
+      _popPtr->move(SEX, OFFSx, LocalPatch, PDISPx, AimedPatch, at);
+
+      if(LocalPatch != AimedPatch) {
+
+        patch->nbEmigrant++;
+
+        _popPtr->getPatch(AimedPatch)->nbImigrant++;
+
+      } else
+
+        patch->nbPhilopat++;
+    }//end for num migrants
+
+  }//end for num connected patches
+
+  // there might be individuals still in the patch, we keep them there for now
 }
 // ----------------------------------------------------------------------------------------
 // MigratePatch_AbsorbingBorder

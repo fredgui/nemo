@@ -44,20 +44,25 @@ class LCE_Disperse_base: public virtual LifeCycleEvent
   vector<unsigned int> _PropaguleTargets;
   double _fem_rate, _mal_rate;
   bool _isForward;
+  bool _isByNumber;
   
   /**The sex-specific dispersal matrices, [0] for males, [1] for females, might be used as connectivity matrix as well*/
   TMatrix* _DispMatrix[2]; 
-  
-  vector< vector<double> > _reducedDispMat[2];
-  vector< vector<double> > _reducedDispMatProba[2];
-  
+
+  /**Parameter name prefix (dispersal, seed_disp, breed_disp, etc.)*/
   string _prefix;
   
   friend class LCE_Disperse_ConstDisp;
   friend class LCE_Disperse_EvolDisp;
   
 protected:
+  /**Number of patches in the population.*/
   unsigned int _npatch;
+
+  /**Matrix containing the indexes of the patches connected to each patch. Has npatch rows, varying number of columns per row.*/
+  vector< vector<double> >  _reducedDispMat[2];
+  /**Matrix containing the probability to migrate to/from the connected patches. Mirror the _reducedDispMat.*/
+  vector< vector<double> >  _reducedDispMatProba[2];
 
 public:
   
@@ -69,25 +74,26 @@ public:
   bool setBaseParameters(string prefix);
   void setParamPrefix (string pref) {_prefix = pref;}
   void addParameters  (string prefix, ParamUpdaterBase* updater);
+  void setIndentityDispMatrix          (TMatrix* mat);
 
   ///@name Dispersal Matrix
   ///@{
-  void set_isForward(bool val) {_isForward = val;}
-  bool checkForwardDispersalMatrix    (TMatrix* mat);
-  bool checkBackwardDispersalMatrix   (TMatrix* mat);
-  void allocateDispMatrix  (sex_t sex, unsigned int dim);
-  void setIndentityDispMatrix (TMatrix* mat);
-  bool setDispMatrix();
-  bool setReducedDispMatrix();
-  bool updateDispMatrix();
-  bool setIsland_MigrantPool_Matrix();
-  bool setIsland_PropagulePool_Matrix();
-  bool setSteppingStone1DMatrix();
-  bool setLatticeMatrix();
-  bool setBasicLatticeMatrix(int rows, int cols, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
-  bool setLatticeTorrusMatrix(int rows, int cols, double disp_mal, double disp_fem, TMatrix* grid);
-  bool setLatticeAbsorbingMatrix( );
-  bool setLatticeReflectingMatrix(int rows, int cols, TMatrix* grid);
+  void set_isForward                   (bool val) {_isForward = val;}
+  bool checkForwardDispersalMatrix     (TMatrix* mat);
+  bool checkBackwardDispersalMatrix    (TMatrix* mat);
+  void allocateDispMatrix              (sex_t sex, unsigned int dim);
+  bool updateDispMatrix                ();
+  bool setDispMatrix                   ();
+  bool setReducedMatricesBySex         (sex_t SEX, Param& connectivity, Param& rate); //new
+  bool setReducedDispMatrix            ();
+  bool setIsland_MigrantPool_Matrix    ();
+  bool setIsland_PropagulePool_Matrix  ();
+  bool setSteppingStone1DMatrix        ();
+  bool setLatticeMatrix                ();
+  bool setBasicLatticeMatrix           (int rows, int cols, double phi_mal, double phi_fem, double disp_mal, double disp_fem);
+  bool setLatticeTorrusMatrix          (int rows, int cols, double disp_mal, double disp_fem, TMatrix* grid);
+  bool setLatticeAbsorbingMatrix       ( );
+  bool setLatticeReflectingMatrix      (int rows, int cols, TMatrix* grid);
   ///@}  
   unsigned int getMigrationPatchForward  (sex_t SEX, unsigned int LocalPatch);
   unsigned int getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch);
@@ -96,6 +102,8 @@ public:
   void reset_counters ( );
   ///@name Accessors
   ///@{
+  bool isForward                  ( ) {return _isForward;}
+  bool isByNumber                 ( ) {return _isByNumber;}
   unsigned int getDispersalModel  ( ) {return _disp_model;}
   double       getPropaguleProb   ( ) {return _disp_propagule_prob;}
   unsigned int getPropaguleTarget (unsigned int home) {return _PropaguleTargets[home];}
@@ -139,6 +147,8 @@ public:
   void Migrate_propagule ( );
   void MigratePatch (sex_t SEX, unsigned int LocalPatch);
   void MigratePatch_AbsorbingBorder (sex_t SEX, unsigned int LocalPatch);
+  void MigratePatchByNumber         (sex_t SEX, unsigned int LocalPatch, age_idx age);
+
   ///@name Implementations
   ///@{
 //  virtual void init(Metapop* popPtr);
