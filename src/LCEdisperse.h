@@ -147,7 +147,7 @@ public:
   void Migrate_propagule ( );
   void MigratePatch (sex_t SEX, unsigned int LocalPatch);
   void MigratePatch_AbsorbingBorder (sex_t SEX, unsigned int LocalPatch);
-  void MigratePatchByNumber         (sex_t SEX, unsigned int LocalPatch, age_idx age);
+  void MigratePatchByNumber         (sex_t SEX, unsigned int LocalPatch);
 
   ///@name Implementations
   ///@{
