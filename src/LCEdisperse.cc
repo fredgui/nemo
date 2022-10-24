@@ -1399,7 +1399,7 @@ void LCE_Disperse_ConstDisp::MigratePatch (sex_t SEX, unsigned int LocalPatch)
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_ConstDisp::MigratePatchByNumber
 // ----------------------------------------------------------------------------------------
-void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int LocalPatch, age_idx age)
+void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int LocalPatch)
 {
   Patch* patch = _popPtr->getPatch(LocalPatch);
   unsigned int AimedPatch, at;
@@ -1411,10 +1411,10 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
     AimedPatch = _reducedDispMat[SEX][LocalPatch][i];
 
     // move as many individual as we can until either the specified number is reached or the patch is empty
-    for(unsigned int m = _reducedDispMatProba[SEX][LocalPatch][i]; m > 0 && patch->size(SEX, age) > 0; --m) {
+    for(unsigned int m = _reducedDispMatProba[SEX][LocalPatch][i]; m > 0 && patch->size(SEX, OFFSx) > 0; --m) {
 
       // take an individual at random:
-      at = RAND::Uniform(patch->size(SEX, age));
+      at = RAND::Uniform(patch->size(SEX, OFFSx));
 
       _popPtr->move(SEX, OFFSx, LocalPatch, PDISPx, AimedPatch, at);
 
