@@ -27,8 +27,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 3
 #define REVISION 56
-#define RELEASE " Dominance+MigrByNumber"
-#define VERSION_DATE "[31 Aug 2022]"
+#define RELEASE ""
+#define VERSION_DATE "[24 Oct 2022]"
 
 inline void START_MESSAGE ()
 {
@@ -37,6 +37,6 @@ inline void START_MESSAGE ()
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
-    message("\n  http://nemo2.sourceforge.net; nemo-simul@googlegroups.com");
+    message("\n  https://nemo2.sourceforge.io; nemo-simul@googlegroups.com");
     message("\n------------------------------------------------\n");
 }
