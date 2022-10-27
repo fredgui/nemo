@@ -330,7 +330,7 @@ void TProtoDeletMutations_bitstring::write_effects_to_parameter()
 // ----------------------------------------------------------------------------------------
 void TProtoDeletMutations_bitstring::loadStatServices ( StatServices* loader ) 
 {
-  if(_stats != NULL) 
+  if(_stats != NULL)
     delete _stats;
   
   _stats = new TTDeletMutBitstrSH(this);

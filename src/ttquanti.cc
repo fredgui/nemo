@@ -1376,12 +1376,12 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 void TProtoQuanti::loadStatServices  (StatServices* loader)
 {
   //allocate the stat handler
-  if(_stats == NULL)
-    _stats = new TTQuantiSH(this);
+  if(_stats)
+    delete _stats; // this will reset internal state for the new simulation, safest solution
 
-  if(_stats != NULL) {
-    loader->attach(_stats);
-  }
+  _stats = new TTQuantiSH(this);
+
+  loader->attach(_stats);
 }
 
 // ----------------------------------------------------------------------------------------
@@ -1794,6 +1794,8 @@ void TTQuantiSH::resetPtrs ( )
 void TTQuantiSH::init()
 {  
   StatHandlerBase::init();
+
+  _SHLinkedTraitIndex = _pop->getTraitIndex(_SHLinkedTrait->get_type());
 
   _eVar = (!_SHLinkedTrait->get_env_var().empty() || !_SHLinkedTrait->get_heritability().empty());
 
