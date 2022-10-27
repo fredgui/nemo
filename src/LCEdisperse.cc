@@ -76,8 +76,8 @@ void LCE_Disperse_base::addParameters (string prefix, ParamUpdaterBase* updater)
   add_parameter(prefix + "_connectivity_matrix",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_reduced_matrix",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_connectivity_matrix_fem",MAT,false,false,0,0,updater);
-  add_parameter(prefix + "_reduced_matrix_fem",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_connectivity_matrix_mal",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_reduced_matrix_fem",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_reduced_matrix_mal",MAT,false,false,0,0,updater);
 
   add_parameter(prefix + "_by_number", BOOL,false,false,0,0,0);
@@ -1399,7 +1399,7 @@ void LCE_Disperse_ConstDisp::MigratePatch (sex_t SEX, unsigned int LocalPatch)
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_ConstDisp::MigratePatchByNumber
 // ----------------------------------------------------------------------------------------
-void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int LocalPatch, age_idx age)
+void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int LocalPatch)
 {
   Patch* patch = _popPtr->getPatch(LocalPatch);
   unsigned int AimedPatch, at;
@@ -1411,10 +1411,10 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
     AimedPatch = _reducedDispMat[SEX][LocalPatch][i];
 
     // move as many individual as we can until either the specified number is reached or the patch is empty
-    for(unsigned int m = _reducedDispMatProba[SEX][LocalPatch][i]; m > 0 && patch->size(SEX, age) > 0; --m) {
+    for(unsigned int m = _reducedDispMatProba[SEX][LocalPatch][i]; m > 0 && patch->size(SEX, OFFSx) > 0; --m) {
 
       // take an individual at random:
-      at = RAND::Uniform(patch->size(SEX, age));
+      at = RAND::Uniform(patch->size(SEX, OFFSx));
 
       _popPtr->move(SEX, OFFSx, LocalPatch, PDISPx, AimedPatch, at);
 
@@ -1486,8 +1486,8 @@ LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disp","")
 
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_EvolDisp::LCE_Disperse_EvolDisp ()
-: LifeCycleEvent("disperse_evoldisp",""), _fem_cost(-1.0), _mal_cost(-1.0),
-  _fdisp_trait_link(0), _mdisp_trait_link(0)
+: LifeCycleEvent("disperse_evoldisp",""), _fem_cost(-1.0), _mal_cost(-1.0), _fixed_disp_rate(0),
+  getAimedPatch(0), exec(0), _fdisp_trait_link(0), _mdisp_trait_link(0)
 {
   ParamUpdater<LCE_Disperse_EvolDisp> * updater =
       new ParamUpdater<LCE_Disperse_EvolDisp> (&LCE_Disperse_EvolDisp::setParameters);

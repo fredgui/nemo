@@ -457,16 +457,18 @@ bool TProtoQuanti::setGeneticMapParams () {
 
     TTProtoWithMap::_recombRate = 0.5;
 
-    if( _pleio_type ==  0)
+    _inherit_fun_ptr = &TProtoQuanti::inherit_free;
 
-      _inherit_fun_ptr = &TProtoQuanti::inherit_free_no_pleio;
-
-    else if(_pleio_type == 1)
-
-      _inherit_fun_ptr = &TProtoQuanti::inherit_free_full_pleio;
-
-    else
-      _inherit_fun_ptr = &TProtoQuanti::inherit_free_var_pleio;
+//    if( _pleio_type ==  0)
+//
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_no_pleio;
+//
+//    else if(_pleio_type == 1)
+//
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_full_pleio;
+//
+//    else
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_var_pleio;
 
     //necessary for the inherit_free function:
     if(_all_chooser) delete [] _all_chooser;
@@ -478,16 +480,18 @@ bool TProtoQuanti::setGeneticMapParams () {
     // the loci positions will be registered in the genetic map
     if( !setGeneticMapParameters("quanti") ) return false;
 
-    if( _pleio_type ==  0)
+    _inherit_fun_ptr = &TProtoQuanti::inherit_low;
 
-      _inherit_fun_ptr = &TProtoQuanti::inherit_low_no_pleio;
-
-    else if(_pleio_type == 1)
-
-      _inherit_fun_ptr = &TProtoQuanti::inherit_low_full_pleio;
-
-    else
-      _inherit_fun_ptr = &TProtoQuanti::inherit_low_var_pleio;
+//    if( _pleio_type ==  0)
+//
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_no_pleio;
+//
+//    else if(_pleio_type == 1)
+//
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_full_pleio;
+//
+//    else
+//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_var_pleio;
 
   }
 
@@ -1860,167 +1864,133 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
 
 }// ----------------------------------------------------------------------------------------
 // setMutationParameters
-// ----------------------------------------------------------------------------------------
+// -----------------------------------------------------------------------------------------
 bool TProtoQuanti::setDominanceParameters ()
 {
+  TMatrix tmp_mat;
+
   if(get_parameter("quanti_dominance_model")->isSet())
   {
 
     _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
     // note that the bounds for the model values are set and checked by construction of the parameters
 
-    // dominance effect of the QTLs
+    // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
     if( !get_parameter("quanti_dominance_mean")->isSet() )
     {
 
-      return error("the mean dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
+      return error("the dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
 
     } else {
+      //// set dominance effects at random -----------------------------------------------
 
       // one row per trait, one column per locus; trait x locus matrix
-      _dominance_mean.reset(_nb_traits, _nb_locus);
+      _dominance_effects.reset(_nb_traits, _nb_locus);
 
       if(get_parameter("quanti_dominance_mean")->isMatrix())
       {
-        TMatrix tmp_mat;
 
         get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
 
-        _dominance_mean.copy_recycle(tmp_mat);
+        _dominance_effects.copy_recycle(tmp_mat);
 
       }
       else {
-        _dominance_mean.assign( get_parameter_value("quanti_dominance_mean") );
+        _dominance_effects.assign( get_parameter_value("quanti_dominance_mean") );
       }
-    }
 
-    // variance of the dominance effect across QTLs
-    if( !get_parameter("quanti_dominance_sd")->isSet() )
-    {
-      _dominance_sd.reset(1, 1, 0.0); //set to 0 by default.
-
-      _dominance_is_constant = true;
-
-    } else {
-
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_sd.reset(_nb_traits, _nb_locus);
-
-      _dominance_is_constant = false;
-
-      if(get_parameter("quanti_dominance_sd")->isMatrix())
+      // variance of the dominance effect across QTLs
+      if( !get_parameter("quanti_dominance_sd")->isSet() )
       {
-        TMatrix tmp_mat;
-        get_parameter("quanti_dominance_sd")->getMatrix(&tmp_mat);
 
-        _dominance_sd.copy_recycle(tmp_mat);
+        _dominance_sd.reset(1, 1, 0.0); //set to 0 by default.
 
+        _dominance_is_constant = true;
+
+      } else { // sd parameter is set
+
+        // one row per trait, one column per locus; trait x locus matrix
+        _dominance_sd.reset(_nb_traits, _nb_locus);
+
+        _dominance_is_constant = false;
+
+        if(get_parameter("quanti_dominance_sd")->isMatrix())
+        {
+          get_parameter("quanti_dominance_sd")->getMatrix(&tmp_mat);
+
+          _dominance_sd.copy_recycle(tmp_mat);
+
+        }
+        else {
+
+          double sd = get_parameter_value("quanti_dominance_sd");
+
+          if(sd == 0.0) _dominance_is_constant = true;
+
+          _dominance_sd.assign( sd );
+        }
       }
-      else {
 
-        double sd = get_parameter_value("quanti_dominance_sd");
-
-        if(sd == 0.0) _dominance_is_constant = true;
-
-        _dominance_sd.assign( sd );
+      if( !_dominance_is_constant) { // add a gaussian deviate
+        for(unsigned int i = 0; i < _nb_traits; ++i)
+          for(unsigned int j = 0; j < _nb_locus; ++j)
+            _dominance_effects.plus(i, j, RAND::Gaussian(_dominance_sd.get(i, j)));
       }
-    }
 
-
-  } else { //no model specified in input
+    } // end random dominance setting
+  }
+  else { //no model specified in input
 
     _dominance_model = 0;
-    _dominance_mean.reset();
     _dominance_sd.reset();
+    _dominance_effects.reset(); //empty it when no dominance required
 
     if(get_parameter("quanti_dominance_mean")->isSet())
-      warning("the mean dominance effect of QTL is set but the dominance model is missing (\"quanti_dominance_model\")\n");
+      return error("the mean dominance effect at QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
 
     if(get_parameter("quanti_dominance_sd")->isSet())
-      warning("the variance in dominance effect across QTL is set but the dominance model is missing (\"quanti_dominance_model\")\n");
+      return error("the stdev of dominance effects across QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
 
   }
 
 
-  // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
-  if( get_parameter("quanti_dominance_effects")->isSet() )
-  {
+  // set default pointers to dominance case
+  // will be reset below if no dominance is selected
 
-    if( _dominance_model != 0) {
-      warning("parameter \"quanti_dominance_effects\" has precedence over \"quanti_dominance_model\"\n");
-      _dominance_model = 0;
-    }
-
-
-    if(get_parameter("quanti_dominance_effects")->isMatrix()) {
-
-      TMatrix tmp_mat;
-      // get the dominance effect matrix from the input parameter
-      get_parameter("quanti_dominance_effects")->getMatrix(&tmp_mat);
-
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_effects.reset(_nb_traits, _nb_locus);
-
-      _dominance_effects.copy_recycle(tmp_mat);
-
-    }
-
-  } else {
-    // if not given explicitly in input, set the dominance effects at random from a Gaussian
-    if( _dominance_model > 0 )
-    {
-      _dominance_effects.reset(_nb_traits, _nb_locus);
-
-      if(_dominance_is_constant) {
-
-        for(unsigned int i = 0; i < _nb_traits; ++i)
-          for(unsigned int j = 0; j < _nb_locus; ++j)
-            _dominance_effects.set(i, j, _dominance_mean.get(i, j));
-
-      } else {
-        for(unsigned int i = 0; i < _nb_traits; ++i)
-          for(unsigned int j = 0; j < _nb_locus; ++j)
-            _dominance_effects.set(i, j, _dominance_mean.get(i, j) + RAND::Gaussian(_dominance_sd.get(i, j)));
-      }
-    }
-    else
-      _dominance_effects.reset(); //empty it when no dominance required
-  }
-
-  // set default pointers to setters of trait values, reset below when no dominance
-
-  if(_pleio_type == 0) {
-
-    if(_nb_traits == 1)
-      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_single;
-    else
-      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_no_pleio;
-
-  } else if (_pleio_type == 1){
-
-    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_full_pleio;
-
-  } else {
-
-    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_var_pleio;
-
-  }
+  _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
+//  if(_pleio_type == 0) {
+//
+//    if(_nb_traits == 1)
+//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_single;
+//    else
+//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_no_pleio;
+//
+//  } else if (_pleio_type == 1){
+//
+//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_full_pleio;
+//
+//  } else {
+//
+//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_var_pleio;
+//
+//  }
 
   switch( _dominance_model) {
 
   case 0: // no dominance, reset pointers to additive case
-    if(_pleio_type == 0) {
-
-      if(_nb_traits == 1)
-        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_single;
-      else
-        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_no_pleio;
-
-    }else if(_pleio_type == 1) {
-      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_full_pleio;
-    } else {
-      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_var_pleio;
-    }
+//    if(_pleio_type == 0) {
+//
+//      if(_nb_traits == 1)
+//        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_single;
+//      else
+//        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_no_pleio;
+//
+//    }else if(_pleio_type == 1) {
+//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_full_pleio;
+//    } else {
+//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_var_pleio;
+//    }
+    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
     _getGenotypeWithDominance = 0;
     break;
 
@@ -2237,6 +2207,13 @@ double TProtoQuanti::set_genotype_value_additive_single (const double** sequ, co
   }
 
   return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// set_genotype_value_additive
+// ----------------------------------------------------------------------------------------
+double TProtoQuanti::set_genotype_value_additive (const TTQuanti* ind, const unsigned int trait)
+{
+  return ind->get_additive_genotype(trait);
 }
 // ----------------------------------------------------------------------------------------
 // set_genotype_value_additive
@@ -3199,14 +3176,18 @@ inline void TTQuanti_continuous::reset ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous::inherit (TTrait* mother, TTrait* father)
+inline void TTQuanti_continuous::inherit (const TTrait* mother, const TTrait* father)
 {
-  const double** mother_seq = (const double**)mother->get_sequence();
-  const double** father_seq = (const double**)father->get_sequence();
+//  const double** mother_seq = (const double**)mother->get_sequence();
+//  const double** father_seq = (const double**)father->get_sequence();
 
-  _myProto->inherit(FEM, _sequence[FEM], mother_seq);
+  _myProto->inherit(FEM, this, (const TTQuanti*)mother);
 
-  _myProto->inherit(MAL, _sequence[MAL], father_seq);
+  _myProto->inherit(MAL, this, (const TTQuanti*)father);
+
+//  _myProto->inherit(FEM, _sequence[FEM], mother_seq);
+//
+//  _myProto->inherit(MAL, _sequence[MAL], father_seq);
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype
@@ -3250,7 +3231,18 @@ void TTQuanti_continuous::set_sequence(void** seq)
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_continuous_full_pleio::get_additive_genotype (unsigned int trait)
 {
-  return _myProto->set_genotype_value_additive_full_pleio((const double**)get_sequence(), trait);
+  unsigned int loc;
+  double genotype = 0;
+
+
+  for(unsigned int j = 0; j < _myProto->_nb_locus; ++j) {
+    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
+    loc = j * _myProto->_nb_traits + trait;
+    genotype +=  _sequence[0][loc] + _sequence[1][loc];
+  }
+
+  return genotype;
+//  return _myProto->set_genotype_value_additive_full_pleio((const double**)get_sequence(), trait);
 }
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::copy_sequence_block
