@@ -1119,7 +1119,7 @@ inline void TProtoQuanti::inherit (sex_t SEX, double* seq, const double** parent
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_free (sex_t SEX, double* seq, const double** parent)
 {
-  register unsigned int bloc;
+  unsigned int bloc;
 
   assert(_all_chooser);
 
@@ -1139,8 +1139,8 @@ inline void TProtoQuanti::inherit_free (sex_t SEX, double* seq, const double** p
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, const double** parent)
 {
-  register unsigned int prevLoc = 0, chrm_bloc = 0, prev_bloc, cpy_bloc;
-  register bool flipper;
+  unsigned int prevLoc = 0, chrm_bloc = 0, prev_bloc, cpy_bloc;
+  bool flipper;
 
   //the table containing the loci at which x-overs happen
   vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
