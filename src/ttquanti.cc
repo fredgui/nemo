@@ -78,7 +78,6 @@ TProtoQuanti::TProtoQuanti() :
         _h2_isBroad(0),
         _pleio_type(0),
         _dominance_model(0),
-        _dominance_mean(),
         _dominance_sd(),
         _dominance_is_constant(0),
         _all_chooser(0),
@@ -162,7 +161,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _mutationIsLocusSpecific(0),
         _mutationEffectIsFixedDiAllele(0),
         _dominance_model(0),
-        _dominance_mean(),
         _dominance_sd(),
         _dominance_is_constant(0),
         _all_chooser(0),
@@ -459,17 +457,6 @@ bool TProtoQuanti::setGeneticMapParams () {
 
     _inherit_fun_ptr = &TProtoQuanti::inherit_free;
 
-//    if( _pleio_type ==  0)
-//
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_no_pleio;
-//
-//    else if(_pleio_type == 1)
-//
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_full_pleio;
-//
-//    else
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_free_var_pleio;
-
     //necessary for the inherit_free function:
     if(_all_chooser) delete [] _all_chooser;
     _all_chooser = new bool[_nb_locus];
@@ -481,17 +468,6 @@ bool TProtoQuanti::setGeneticMapParams () {
     if( !setGeneticMapParameters("quanti") ) return false;
 
     _inherit_fun_ptr = &TProtoQuanti::inherit_low;
-
-//    if( _pleio_type ==  0)
-//
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_no_pleio;
-//
-//    else if(_pleio_type == 1)
-//
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_full_pleio;
-//
-//    else
-//      _inherit_fun_ptr = &TProtoQuanti::inherit_low_var_pleio;
 
   }
 
@@ -1958,38 +1934,10 @@ bool TProtoQuanti::setDominanceParameters ()
   // will be reset below if no dominance is selected
 
   _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
-//  if(_pleio_type == 0) {
-//
-//    if(_nb_traits == 1)
-//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_single;
-//    else
-//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_no_pleio;
-//
-//  } else if (_pleio_type == 1){
-//
-//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_full_pleio;
-//
-//  } else {
-//
-//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance_var_pleio;
-//
-//  }
 
   switch( _dominance_model) {
 
   case 0: // no dominance, reset pointers to additive case
-//    if(_pleio_type == 0) {
-//
-//      if(_nb_traits == 1)
-//        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_single;
-//      else
-//        _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_no_pleio;
-//
-//    }else if(_pleio_type == 1) {
-//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_full_pleio;
-//    } else {
-//      _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive_var_pleio;
-//    }
     _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
     _getGenotypeWithDominance = 0;
     break;
@@ -2147,66 +2095,7 @@ inline double TProtoQuanti::set_trait_value_VE (const TTQuanti* ind, const unsig
 // ----------------------------------------------------------------------------------------
 inline double TProtoQuanti::set_trait_value_noVE (const TTQuanti* ind, const unsigned int trait)
 {
-  return (this->*_set_genotype_func_ptr)((const double**)ind->get_sequence(), trait);
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-inline double TProtoQuanti::set_genotype_value_additive_full_pleio (const double** sequ, const unsigned int trait)
-{
-  unsigned int loc;
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _nb_locus; ++j) {
-    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
-    loc = j * _nb_traits + trait;
-    genotype +=  sequ[0][loc] + sequ[1][loc];
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive_var_pleio
-// ----------------------------------------------------------------------------------------
-inline double TProtoQuanti::set_genotype_value_additive_var_pleio (const double** sequ, const unsigned int trait)
-{
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _trait_table[trait].size(); ++j) { // each trait can be affected by a different number of loci
-    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
-    genotype +=  sequ[0][_trait_table[trait][j]] + sequ[1][_trait_table[trait][j]];
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-inline double TProtoQuanti::set_genotype_value_additive_no_pleio (const double** sequ, const unsigned int trait)
-{
-  unsigned int pos = _trait_table[trait][0]; //starting position
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _trait_table[trait][1]; ++j, ++pos) {
-    // loci are contiguous for each trait: seq[0]:l0t0,l1t0,l2t0, ..., l0t2,l1t2,l2t2, ...
-    genotype +=  sequ[0][pos] + sequ[1][pos];
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_additive_single (const double** sequ, const unsigned int trait)
-{
-  double genotype = 0;
-
-  // this assumes same number of loci per trait
-  for(unsigned int loc = 0; loc < _nb_locus; ++loc) {
-    genotype +=  sequ[0][loc] + sequ[1][loc];
-  }
-
-  return genotype;
+  return (this->*_set_genotype_func_ptr)(ind, trait);
 }
 // ----------------------------------------------------------------------------------------
 // set_genotype_value_additive
@@ -2216,120 +2105,19 @@ double TProtoQuanti::set_genotype_value_additive (const TTQuanti* ind, const uns
   return ind->get_additive_genotype(trait);
 }
 // ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_additive_full_pleio (const TTQuanti* ind, const unsigned int trait)
-{
-  int loc;
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _nb_locus; ++j) {
-    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
-    loc = j * _nb_traits + trait;
-    genotype += ind->get_allele_value(loc, 0) + ind->get_allele_value(loc, 1);  //sequ[0][loc] + sequ[1][loc];
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive_var_pleio
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_additive_var_pleio (const TTQuanti* ind, const unsigned int trait)
-{
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _trait_table[trait].size(); ++j) { // each trait can be affected by a different number of loci
-    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
-    genotype += ind->get_allele_value(_trait_table[trait][j], 0) + ind->get_allele_value(_trait_table[trait][j], 1);
-    //sequ[0][_trait_table[trait][j]] + sequ[1][_trait_table[trait][j]]; // @suppress("Invalid arguments")
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_additive_no_pleio (const TTQuanti* ind, const unsigned int trait)
-{
-  unsigned int pos = _trait_table[trait][0]; //starting position
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _trait_table[trait][1]; ++j, ++pos) {
-    // loci are contiguous for each trait: seq[0]:l0t0,l1t0,l2t0, ..., l0t2,l1t2,l2t2, ...
-    genotype += ind->get_allele_value(pos, 0) + ind->get_allele_value(pos, 1);//  sequ[0][pos] + sequ[1][pos];
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_additive
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_additive_single (const TTQuanti* ind, const unsigned int trait)
-{
-  double genotype = 0;
-
-  // this assumes same number of loci per trait
-  for(unsigned int loc = 0; loc < _nb_locus; ++loc) {
-    genotype += ind->get_allele_value(loc, 0) + ind->get_allele_value(loc, 1);
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
 // set_genotype_value_dominance
 // ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_dominance_full_pleio (const double** sequ, const unsigned int trait)
+double TProtoQuanti::set_genotype_value_dominance (const TTQuanti* ind, const unsigned int trait)
 {
-  unsigned int loc;
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _nb_locus; ++j) {
-    loc = j * _nb_traits + trait;
-    genotype += (this->*_getGenotypeWithDominance)( sequ[0][loc] , sequ[1][loc], get_dominance(j, trait));
-  }
-
-  return genotype;
+  return ind->get_dominant_genotype(trait);
 }
 // ----------------------------------------------------------------------------------------
-// set_genotype_value_dominance
+// get_genotype
 // ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_dominance_var_pleio (const double** sequ, const unsigned int trait)
+double TProtoQuanti::get_genotype_with_dominance (const double a1, const double a2,
+    const unsigned int locus, const unsigned int trait)
 {
-  double genotype = 0;
-
-  for(unsigned int j = 0; j < _trait_table[trait].size(); ++j) {
-    genotype += (this->*_getGenotypeWithDominance)( sequ[0][_trait_table[trait][j]] , sequ[1][_trait_table[trait][j]], get_dominance(_trait_locus_table[trait][j], trait));
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_dominance
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_dominance_no_pleio (const double** sequ, const unsigned int trait)
-{
-  double genotype = 0;
-  unsigned int pos = _trait_table[trait][0]; //starting position
-
-  for(unsigned int j = 0; j < _trait_table[trait][1]; ++j, ++pos) {
-    genotype += (this->*_getGenotypeWithDominance)( sequ[0][pos] , sequ[1][pos], get_dominance(pos, trait));
-  }
-
-  return genotype;
-}
-// ----------------------------------------------------------------------------------------
-// set_genotype_value_dominance
-// ----------------------------------------------------------------------------------------
-double TProtoQuanti::set_genotype_value_dominance_single (const double** sequ, const unsigned int trait)
-{
-  double genotype = 0;
-
-  // here, dominance effects are assumed same for all traits
-  for(unsigned int j = 0; j < _nb_locus; ++j) {
-    genotype += (this->*_getGenotypeWithDominance)( sequ[0][ j ] , sequ[1][ j ], get_dominance(j, trait));
-  }
-
-  return genotype;
+  return (this->*_getGenotypeWithDominance)( a1 , a2, get_dominance(locus, trait));
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype_dominance_h
@@ -2362,11 +2150,6 @@ inline double TProtoQuanti::get_genotype_dominance_h(double a1, double a2, doubl
 inline double TProtoQuanti::get_genotype_dominance_k(double a1, double a2, double k)
 {
   return a1 + a2 + k*abs(a2-a1);
-}
-
-double TProtoQuanti::get_genotype (const double a1, const double a2, const unsigned int locus, const unsigned int trait)
-{
-  return (this->*_getGenotypeWithDominance)( a1 , a2, get_dominance(locus, trait));
 }
 // ----------------------------------------------------------------------------------------
 // inherit
@@ -2451,282 +2234,291 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
   //  cout<<" done"<<endl;
 }
 // ----------------------------------------------------------------------------------------
-// inherit
+// inherit_low
 // ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit (sex_t SEX, double* seq, const double** parent)
+inline void TProtoQuanti::inherit_free (sex_t SEX, TTQuanti* ind, const TTQuanti* parent)
 {
-  (this->*_inherit_fun_ptr)(SEX, seq, parent);
-}
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_free_full_pleio (sex_t SEX, double* seq, const double** parent)
-{
-  unsigned int bloc;
-
   assert(_all_chooser);
 
   for(unsigned int i = 0; i < _nb_locus; ++i)
     _all_chooser[i] = RAND::RandBool();
 
-  for(unsigned int i = 0; i < _nb_locus; ++i) {
-
-    bloc = i*_nb_traits;
-
-    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locusByteSize);
-
-  }
-}
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_free_var_pleio (sex_t SEX, double* seq, const double** parent)
-{
-  unsigned int bloc;
-
-  assert(_all_chooser);
-
+  // copy the information for one locus at a time
   for(unsigned int i = 0; i < _nb_locus; ++i)
-    _all_chooser[i] = RAND::RandBool();
+    ind->copy_sequence_block(_all_chooser[i], i, i+1, parent);
 
-  for(unsigned int i = 0; i < _nb_locus; ++i) {
-
-    bloc = _locus_table[i][0];
-
-    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locus_table[i][1]*_sizeofLocusType);
-  }
+  // note that more than one value may be copied at a time because of pleiotropy
 }
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_free_no_pleio (sex_t SEX, double* seq, const double** parent)
-{
-  for(unsigned int i = 0; i < _nb_locus; ++i) {
-    seq[i] = parent[ RAND::RandBool() ][i];
-  }
-}
+//inline void TProtoQuanti::inherit_free_full_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+//  unsigned int bloc;
+//
+//  assert(_all_chooser);
+//
+//  for(unsigned int i = 0; i < _nb_locus; ++i)
+//    _all_chooser[i] = RAND::RandBool();
+//
+//  for(unsigned int i = 0; i < _nb_locus; ++i) {
+//
+//    bloc = i*_nb_traits;
+//
+//    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locusByteSize);
+//
+//  }
+//}
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_low_full_pleio (sex_t SEX, double* seq, const double** parent)
-{
-  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-  bool flipper;
-
-  //the table containing the loci at which x-overs happen
-  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-
-  //the table containing which homologous chromosome copy we start with, for each chromosome
-  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-
-  //number of x-overs
-  unsigned int nbRec = recTable.size();
-
-  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-
-  // c is the chromosome number
-  // stride is the number of loci considered so-far, sum of chromosome loci
-  // rec is the number of x-over done so-far
-  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-
-    //the copy of the chromosome with which with start
-    flipper = firstRecPos[c];
-
-    //number of loci to consider, including previous chromosomes
-    cEnd = cStart + _numLociPerChrmsm[c];
-
-    //last locus at which a x-over happened, will be first position on current chromosome
-    prevLoc = cStart;
-
-    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-
-    // copy blocs of loci between x-over points on current chromosome
-    // skip it if locus is not on this chromosome but a latter one
-    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
-
-      // start position of the bloc of values to copy (_nb_traits values per locus)
-      prev_bloc = prevLoc * _nb_traits;
-
-      // size of the bloc to copy in number of values in the sequence array
-      cpy_bloc = (recTable[rec] - prevLoc) * _nb_traits;
-
-      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-      // copy the bloc of values
-      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-      //update the starting locus to the next recombination point
-      prevLoc = recTable[rec];
-
-      //switch side for next bloc to copy on this chromosome
-      flipper = !flipper;
-    }
-
-    prev_bloc = prevLoc * _nb_traits;
-
-    cpy_bloc = (cEnd - prevLoc) * _nb_traits;
-
-    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-
-    //copy what's left between the last x-over point and the end of the chrmsme
-    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-    cStart += _numLociPerChrmsm[c];
-  }
-  //  cout<<" done"<<endl;
-}
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_low_var_pleio (sex_t SEX, double* seq, const double** parent)
-{
-//    cout << " TProtoQuanti::inherit_low_var_pleio\n";
-  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-  bool flipper;
-
-  //the table containing the loci at which x-overs happen
-  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-
-  //the table containing which homologous chromosome copy we start with, for each chromosome
-  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-
-  //number of x-overs
-  unsigned int nbRec = recTable.size();
-
-  //  cout << "TProtoQuanti::inherit_var_pleio; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-
-  // c is the chromosome number
-  // stride is the number of loci considered so-far, sum of chromosome loci
-  // rec is the number of x-over done so-far
-  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-
-    //the copy of the chromosome with which with start
-    flipper = firstRecPos[c];
-
-    //number of loci copied so-far, including previous chromosomes
-    cEnd = cStart + _numLociPerChrmsm[c];
-
-    //last locus at which a x-over happened, will be first position on current chromosome
-    prevLoc = cStart;
-
-    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-
-    // copy blocs of loci until x-over point (to the left of it) on current chromosome
-    // skip it if locus is not on this chromosome but a latter one
-    for(; recTable[rec] < cEnd && rec < nbRec; ++rec) {
-
-      // start position of the bloc of values to copy (_nb_traits values per locus)
-      prev_bloc = _locus_table[prevLoc][0];
-
-      // size of the bloc to copy in number of allelic values
-      cpy_bloc = 0;
-      for (unsigned int i = prevLoc; i < recTable[rec]; ++i){
-        cpy_bloc += _locus_table[i][1];
-      }
-
-      // for each locus between current x-over and previous x-over sum their pleiotropic degrees
-      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-
-      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-      //update the starting locus to the next recombination point
-      prevLoc = recTable[rec];
-
-      //switch side for next bloc to copy on this chromosome
-      flipper = !flipper;
-    }
-
-    prev_bloc = _locus_table[prevLoc][0]; // for non-universal pleiotropy
-
-    cpy_bloc = 0;
-    for (unsigned int i = prevLoc; i < cEnd; ++i){ // for non-universal pleiotropy
-      cpy_bloc += _locus_table[i][1];
-    }
-
-    // for each locus between prevLoc and end of chrmsm sum their pleiotropic degrees
-    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-
-    //copy what's left between the last x-over point and the end of the chrmsme
-    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-    cStart += _numLociPerChrmsm[c];
-  }
-//  cout << " TProtoQuanti::inherit_low_var_pleio::end\n";
-}
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-inline void TProtoQuanti::inherit_low_no_pleio (sex_t SEX, double* seq, const double** parent)
-{
-  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-  bool flipper;
-
-  //the table containing the loci at which x-overs happen
-  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-
-  //the table containing which homologous chromosome copy we start with, for each chromosome
-  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-
-  //number of x-overs
-  unsigned int nbRec = recTable.size();
-
-  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-
-  // c is the chromosome number
-  // stride is the number of loci considered so-far, sum of chromosome loci
-  // rec is the number of x-over done so-far
-  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-
-    //the copy of the chromosome with which with start
-    flipper = firstRecPos[c];
-
-    //number of loci to consider, including previous chromosomes
-    cEnd = cStart + _numLociPerChrmsm[c];
-
-    //last locus at which a x-over happened, will be first position on current chromosome
-    prevLoc = cStart;
-
-    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-
-    // copy blocs of loci between x-over points on current chromosome
-    // skip it if locus is not on this chromosome but a latter one
-    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
-
-      // start position of the bloc of values to copy
-      prev_bloc = prevLoc;
-
-      // size of the bloc to copy in number of values in the sequence array
-      cpy_bloc = (recTable[rec] - prevLoc);
-
-      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-      // copy the bloc of values
-      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-      //update the starting locus to the next recombination point
-      prevLoc = recTable[rec];
-
-      //switch side for next bloc to copy on this chromosome
-      flipper = !flipper;
-    }
-
-    prev_bloc = prevLoc;
-
-    cpy_bloc = (cEnd - prevLoc);
-
-    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-
-    //copy what's left between the last x-over point and the end of the chrmsme
-    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-
-    cStart += _numLociPerChrmsm[c];
-  }
-  //  cout<<" done"<<endl;
-}
+//inline void TProtoQuanti::inherit_free_var_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+//  unsigned int bloc;
+//
+//  assert(_all_chooser);
+//
+//  for(unsigned int i = 0; i < _nb_locus; ++i)
+//    _all_chooser[i] = RAND::RandBool();
+//
+//  for(unsigned int i = 0; i < _nb_locus; ++i) {
+//
+//    bloc = _locus_table[i][0];
+//
+//    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locus_table[i][1]*_sizeofLocusType);
+//  }
+//}
+//// ----------------------------------------------------------------------------------------
+//// inherit
+//// ----------------------------------------------------------------------------------------
+//inline void TProtoQuanti::inherit_free_no_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+//  for(unsigned int i = 0; i < _nb_locus; ++i) {
+//    seq[i] = parent[ RAND::RandBool() ][i];
+//  }
+//}
+//// ----------------------------------------------------------------------------------------
+//// inherit
+//// ----------------------------------------------------------------------------------------
+//inline void TProtoQuanti::inherit_low_full_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
+//  bool flipper;
+//
+//  //the table containing the loci at which x-overs happen
+//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
+//
+//  //the table containing which homologous chromosome copy we start with, for each chromosome
+//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
+//
+//  //number of x-overs
+//  unsigned int nbRec = recTable.size();
+//
+//  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+//
+//  // c is the chromosome number
+//  // stride is the number of loci considered so-far, sum of chromosome loci
+//  // rec is the number of x-over done so-far
+//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
+//
+//    //the copy of the chromosome with which with start
+//    flipper = firstRecPos[c];
+//
+//    //number of loci to consider, including previous chromosomes
+//    cEnd = cStart + _numLociPerChrmsm[c];
+//
+//    //last locus at which a x-over happened, will be first position on current chromosome
+//    prevLoc = cStart;
+//
+//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//
+//    // copy blocs of loci between x-over points on current chromosome
+//    // skip it if locus is not on this chromosome but a latter one
+//    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
+//
+//      // start position of the bloc of values to copy (_nb_traits values per locus)
+//      prev_bloc = prevLoc * _nb_traits;
+//
+//      // size of the bloc to copy in number of values in the sequence array
+//      cpy_bloc = (recTable[rec] - prevLoc) * _nb_traits;
+//
+//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
+//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
+//      // copy the bloc of values
+//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//      //update the starting locus to the next recombination point
+//      prevLoc = recTable[rec];
+//
+//      //switch side for next bloc to copy on this chromosome
+//      flipper = !flipper;
+//    }
+//
+//    prev_bloc = prevLoc * _nb_traits;
+//
+//    cpy_bloc = (cEnd - prevLoc) * _nb_traits;
+//
+//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+//
+//    //copy what's left between the last x-over point and the end of the chrmsme
+//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//    cStart += _numLociPerChrmsm[c];
+//  }
+//  //  cout<<" done"<<endl;
+//}
+//// ----------------------------------------------------------------------------------------
+//// inherit
+//// ----------------------------------------------------------------------------------------
+//inline void TProtoQuanti::inherit_low_var_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+////    cout << " TProtoQuanti::inherit_low_var_pleio\n";
+//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
+//  bool flipper;
+//
+//  //the table containing the loci at which x-overs happen
+//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
+//
+//  //the table containing which homologous chromosome copy we start with, for each chromosome
+//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
+//
+//  //number of x-overs
+//  unsigned int nbRec = recTable.size();
+//
+//  //  cout << "TProtoQuanti::inherit_var_pleio; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+//
+//  // c is the chromosome number
+//  // stride is the number of loci considered so-far, sum of chromosome loci
+//  // rec is the number of x-over done so-far
+//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
+//
+//    //the copy of the chromosome with which with start
+//    flipper = firstRecPos[c];
+//
+//    //number of loci copied so-far, including previous chromosomes
+//    cEnd = cStart + _numLociPerChrmsm[c];
+//
+//    //last locus at which a x-over happened, will be first position on current chromosome
+//    prevLoc = cStart;
+//
+//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//
+//    // copy blocs of loci until x-over point (to the left of it) on current chromosome
+//    // skip it if locus is not on this chromosome but a latter one
+//    for(; recTable[rec] < cEnd && rec < nbRec; ++rec) {
+//
+//      // start position of the bloc of values to copy (_nb_traits values per locus)
+//      prev_bloc = _locus_table[prevLoc][0];
+//
+//      // size of the bloc to copy in number of allelic values
+//      cpy_bloc = 0;
+//      for (unsigned int i = prevLoc; i < recTable[rec]; ++i){
+//        cpy_bloc += _locus_table[i][1];
+//      }
+//
+//      // for each locus between current x-over and previous x-over sum their pleiotropic degrees
+//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
+//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
+//
+//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//      //update the starting locus to the next recombination point
+//      prevLoc = recTable[rec];
+//
+//      //switch side for next bloc to copy on this chromosome
+//      flipper = !flipper;
+//    }
+//
+//    prev_bloc = _locus_table[prevLoc][0]; // for non-universal pleiotropy
+//
+//    cpy_bloc = 0;
+//    for (unsigned int i = prevLoc; i < cEnd; ++i){ // for non-universal pleiotropy
+//      cpy_bloc += _locus_table[i][1];
+//    }
+//
+//    // for each locus between prevLoc and end of chrmsm sum their pleiotropic degrees
+//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+//
+//    //copy what's left between the last x-over point and the end of the chrmsme
+//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//    cStart += _numLociPerChrmsm[c];
+//  }
+////  cout << " TProtoQuanti::inherit_low_var_pleio::end\n";
+//}
+//// ----------------------------------------------------------------------------------------
+//// inherit
+//// ----------------------------------------------------------------------------------------
+//inline void TProtoQuanti::inherit_low_no_pleio (sex_t SEX, double* seq, const double** parent)
+//{
+//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
+//  bool flipper;
+//
+//  //the table containing the loci at which x-overs happen
+//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
+//
+//  //the table containing which homologous chromosome copy we start with, for each chromosome
+//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
+//
+//  //number of x-overs
+//  unsigned int nbRec = recTable.size();
+//
+//  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+//
+//  // c is the chromosome number
+//  // stride is the number of loci considered so-far, sum of chromosome loci
+//  // rec is the number of x-over done so-far
+//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
+//
+//    //the copy of the chromosome with which with start
+//    flipper = firstRecPos[c];
+//
+//    //number of loci to consider, including previous chromosomes
+//    cEnd = cStart + _numLociPerChrmsm[c];
+//
+//    //last locus at which a x-over happened, will be first position on current chromosome
+//    prevLoc = cStart;
+//
+//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+//
+//    // copy blocs of loci between x-over points on current chromosome
+//    // skip it if locus is not on this chromosome but a latter one
+//    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
+//
+//      // start position of the bloc of values to copy
+//      prev_bloc = prevLoc;
+//
+//      // size of the bloc to copy in number of values in the sequence array
+//      cpy_bloc = (recTable[rec] - prevLoc);
+//
+//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
+//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
+//      // copy the bloc of values
+//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//      //update the starting locus to the next recombination point
+//      prevLoc = recTable[rec];
+//
+//      //switch side for next bloc to copy on this chromosome
+//      flipper = !flipper;
+//    }
+//
+//    prev_bloc = prevLoc;
+//
+//    cpy_bloc = (cEnd - prevLoc);
+//
+//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
+//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+//
+//    //copy what's left between the last x-over point and the end of the chrmsme
+//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
+//
+//    cStart += _numLociPerChrmsm[c];
+//  }
+//  //  cout<<" done"<<endl;
+//}
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
@@ -3229,7 +3021,7 @@ void TTQuanti_continuous::set_sequence(void** seq)
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_full_pleio::get_additive_genotype (unsigned int trait)
+inline double TTQuanti_continuous_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int loc;
   double genotype = 0;
@@ -3245,9 +3037,25 @@ inline double TTQuanti_continuous_full_pleio::get_additive_genotype (unsigned in
 //  return _myProto->set_genotype_value_additive_full_pleio((const double**)get_sequence(), trait);
 }
 // ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+double TTQuanti_continuous_full_pleio::get_dominant_genotype (const unsigned int trait) const
+{
+  unsigned int loc;
+  double genotype = 0;
+
+  for(unsigned int j = 0; j < _myProto->_nb_locus; ++j) {
+    loc = j * _myProto->_nb_traits + trait;
+    genotype += _myProto->get_genotype_with_dominance( _sequence[0][loc] , _sequence[1][loc], j, trait);
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
+inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (unsigned int chromosome,
+    unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   double *orig = parent->get_sequence()[chromosome];
   double *seq = _sequence[chromosome];
@@ -3437,10 +3245,38 @@ void TTQuanti_continuous_full_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_var_pleio::get_additive_genotype (unsigned int trait)
+inline double TTQuanti_continuous_var_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  return _myProto->set_genotype_value_additive_var_pleio((const double**)get_sequence(), trait);
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus(trait), pos;
+
+  for(unsigned int j = 0; j < L; ++j) { // each trait can be affected by a different number of loci
+    // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
+    pos = _myProto->get_locus_seq_pos(j, trait);
+    genotype += _sequence[0][pos] + _sequence[1][pos];
+  }
+
+  return genotype;
 }
+
+// ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_continuous_var_pleio::get_dominant_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus(trait), pos, locID;
+
+  for(unsigned int j = 0; j < L; ++j) {
+    pos = _myProto->get_locus_seq_pos(j, trait);
+    locID = _myProto->get_locus_ID(j, trait);
+    genotype += _myProto->get_genotype_with_dominance(_sequence[0][pos] ,
+        _sequence[1][pos], locID, trait);
+  }
+
+  return genotype;
+}
+
 // ----------------------------------------------------------------------------------------
 // get_locus_seq_pos
 // ----------------------------------------------------------------------------------------
@@ -3494,7 +3330,7 @@ inline void TTQuanti_continuous_var_pleio::init_sequence ()
   vector< vector<unsigned int> > ltable = _myProto->get_locus_table();
   TMatrix& allele_value = _myProto->get_allele_values();
 
-  //@TODO clean this up!! remove unused models
+  //@TODO clean up init_sequence!! remove unused models
 
   //options:
   //0: no variation, init value = (trait value)/(2*_nb_locus)
@@ -3644,9 +3480,35 @@ void TTQuanti_continuous_var_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_no_pleio::get_additive_genotype (unsigned int trait)
+inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  return _myProto->set_genotype_value_additive_no_pleio((const double**)get_sequence(), trait);
+  double genotype = 0;
+  unsigned int L = _myProto->get_locus_seq_pos(1, trait);   //number of loci, this is different from var pleio table
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+
+  for(unsigned int j = 0; j < L; ++j, ++pos) {
+    genotype += _sequence[0][pos] + _sequence[1][pos];
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_locus_seq_pos(1, trait);   //number of loci, this is different from var pleio table
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  unsigned int locID;
+
+  for(unsigned int j = 0; j < L; ++j, ++pos) {
+    locID = _myProto->get_locus_ID(j, trait);
+    genotype += _myProto->get_genotype_with_dominance(_sequence[0][pos] , _sequence[1][pos],
+        locID, trait);
+  }
+
+  return genotype;
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -3803,7 +3665,36 @@ void TTQuanti_continuous_no_pleio::show_up  ()
   message("\n");
 
 }
+// ----------------------------------------------------------------------------------------
 
+//                              TTQuanti_continuous_single
+
+// ----------------------------------------------------------------------------------------
+// get_additive_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_continuous_single::get_additive_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+
+  for(unsigned int j = 0; j < _myProto->_nb_locus; ++j) {
+    genotype += _sequence[0][j] + _sequence[1][j];
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+double TTQuanti_continuous_single::get_dominant_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+
+  for(unsigned int j = 0; j < _myProto->_nb_locus; ++j) {
+    genotype += _myProto->get_genotype_with_dominance( _sequence[0][j],  _sequence[1][j], j, trait);
+  }
+
+  return genotype;
+}
 // ----------------------------------------------------------------------------------------
 
 //                             TTQuanti_diallelic
@@ -4976,9 +4867,9 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
     for(unsigned int l = 0, locID; l < numLocus; ++l)
     {
       locID = tloctable[TRAIT][l];
-      genotypeValues[0][l] = _SHLinkedTrait->get_genotype( allele_value.get(locID,0), allele_value.get(locID,0), locID, TRAIT);
-      genotypeValues[1][l] = _SHLinkedTrait->get_genotype( allele_value.get(locID,0), allele_value.get(locID,1), locID, TRAIT);
-      genotypeValues[2][l] = _SHLinkedTrait->get_genotype( allele_value.get(locID,1), allele_value.get(locID,1), locID, TRAIT);
+      genotypeValues[0][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,0), allele_value.get(locID,0), locID, TRAIT);
+      genotypeValues[1][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,0), allele_value.get(locID,1), locID, TRAIT);
+      genotypeValues[2][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,1), allele_value.get(locID,1), locID, TRAIT);
     }
 
     // females
@@ -5013,10 +4904,10 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
         genotypeFreq[fpos][l]++;
 
-        if( genotypeValues[fpos][l] != _SHLinkedTrait->get_genotype( genes[0][pos], genes[1][pos], locID, TRAIT))
+        if( genotypeValues[fpos][l] != _SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT))
         {
           cout << "assert failure: genot table value: "<<genotypeValues[fpos][l]<<" at "<<fpos
-              <<"; genot value: "<<_SHLinkedTrait->get_genotype( genes[0][pos], genes[1][pos], locID, TRAIT)
+              <<"; genot value: "<<_SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT)
               <<" ("<< genes[0][pos]<<", "<< genes[1][pos] <<", "<<_SHLinkedTrait->get_dominance(locID, TRAIT)<<")\n";
         }
       }

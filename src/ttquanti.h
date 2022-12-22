@@ -76,6 +76,7 @@ public:
   // TTQuanti interface:
   virtual void              set_allele   (int locus, int allele, double value) = 0;
   virtual double            get_additive_genotype (const unsigned int trait) const = 0;
+  virtual double            get_dominant_genotype (const unsigned int trait) const = 0;
   virtual double            get_full_genotype     (unsigned int trait) = 0;
   virtual void              copy_sequence_block   (unsigned int chromosome, unsigned int from_pos, unsigned int to_pos, const TTQuanti *parent) = 0;
 
@@ -159,6 +160,7 @@ public:
 
   //TTQuanti implementation:
   virtual double            get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
   virtual void              copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
@@ -189,7 +191,8 @@ public:
   virtual void show_up();
 
   //TTQuanti implementation:
-  virtual double get_additive_genotype (unsigned int trait);
+  virtual double get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
   virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 
 };
@@ -216,7 +219,8 @@ public:
   virtual void show_up();
 
   //TTQuanti implementation:
-  virtual double get_additive_genotype (unsigned int trait);
+  virtual double get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
   virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
@@ -232,7 +236,17 @@ public:
   TTQuanti_continuous_single (const TTQuanti_continuous_single& TT) : TTQuanti_continuous(TT) {}
 
   virtual ~TTQuanti_continuous_single () {reset();}
-  
+
+  //TTtrait implementation:
+  virtual void init_sequence ();
+  virtual TTQuanti_continuous_no_pleio*      clone ()     {return new TTQuanti_continuous_single(*this);}
+  virtual void show_up();
+
+  //TTQuanti implementation:
+  virtual double get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
+  virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+
 };
 
 // ------------------------------------------------------------------------------
@@ -257,7 +271,7 @@ public:
   //implements TTrait:
   virtual   void            reset ();
   virtual   void            init  ();
-  virtual   void            inherit (TTrait* mother, TTrait* father);
+  virtual   void            inherit (const TTrait* mother, const TTrait* father);
   virtual   void            set_sequence (void** seq);
   virtual   void**          get_sequence () const                   {return (void**)_sequence;}
   virtual   double          get_allele_value (int loc, int all) const;
@@ -302,7 +316,8 @@ public:
   virtual void show_up();
 
   //TTQuanti implementation:
-  virtual double get_additive_genotype (unsigned int trait);
+  virtual double get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
   virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
@@ -325,7 +340,8 @@ public:
   virtual void show_up();
 
   //TTQuanti implementation:
-  virtual double get_additive_genotype (unsigned int trait);
+  virtual double get_additive_genotype (const unsigned int trait) const;
+  virtual double            get_dominant_genotype (const unsigned int trait) const;
   virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 
 };
@@ -364,39 +380,26 @@ public:
   vector< vector<unsigned int> >& get_locus_table ()            {return _locus_table;}
   vector< vector<unsigned int> >& get_trait_locus_table ()      {return _trait_locus_table;}
   TMatrix*                  get_pleio_matrix ()                 {return &_pleio_matx;}
+  unsigned int              get_locus_seq_pos (unsigned int loc, unsigned int trait)
+                                                                {return _trait_table[trait][loc];}
+  unsigned int              get_num_locus (unsigned int trait)  {return _trait_table[trait].size();}
+  unsigned int              get_locus_ID  (unsigned int locus, unsigned int trait)
+                                                                {return _trait_locus_table[trait][locus];}
 
   void                      set_eVarianceSD                     (unsigned int trait, double SD);
   void                      set_init_values                     (const double *values, unsigned int nval);
   void                      set_trait_value_func_ptr            (bool withVe);
   double                    set_trait_value_VE                  (const TTQuanti* ind, const unsigned int trait);
   double                    set_trait_value_noVE                (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_additive_full_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_additive_var_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_additive_no_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_additive_single  (const double** sequ, const unsigned int trait);
-  // dominance
-//  double                    set_genotype_value_dominance_full_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_dominance_var_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_dominance_no_pleio (const double** sequ, const unsigned int trait);
-//  double                    set_genotype_value_dominance_single (const double** sequ, const unsigned int trait);
 
   double                    set_genotype_value_additive         (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_additive_full_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_additive_var_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_additive_no_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_additive_single  (const TTQuanti* ind, const unsigned int trait);
-  // dominance
   double                    set_genotype_value_dominance        (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_dominance_full_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_dominance_var_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_dominance_no_pleio (const TTQuanti* ind, const unsigned int trait);
-//  double                    set_genotype_value_dominance_single (const TTQuanti* ind, const unsigned int trait);
 
   unsigned int              get_pleiotropic_degree              (unsigned int loc);
   int                       get_allele_position                 (const unsigned int locus, const unsigned int trait);
   double                    get_allele_value                    (const double** sequ, const unsigned int allele, const unsigned int locus, const unsigned int trait);
   double                    get_allele_value                    (const TTQuanti* ind, const unsigned int allele, const unsigned int locus, const unsigned int trait);
-  double                    get_genotype                        (const double a1, const double a2, const unsigned int locus, const unsigned int trait);
+  double                    get_genotype_with_dominance         (const double a1, const double a2, const unsigned int locus, const unsigned int trait);
   double                    get_genotype_dominance_h            (double a1, double a2, double h);
   double                    get_genotype_dominance_k            (double a1, double a2, double k);
   unsigned int              get_dominance_model                 () {return _dominance_model;}
@@ -450,22 +453,9 @@ public:
   double*                   getMutationEffectsVarPleio            (unsigned int loc) {
     return (this->* _getMutationValuesVarPleio[loc]) (loc);
   }
-//  void                      inherit                               (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_free_full_pleio               (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_free_var_pleio                (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_free_no_pleio                 (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_low_full_pleio                (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_low_var_pleio                 (sex_t SEX, double* seq, const double** parent);
-//  void                      inherit_low_no_pleio                  (sex_t SEX, double* seq, const double** parent);
   void                      inherit                               (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
   void                      inherit_free                          (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
   void                      inherit_low                           (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_free_full_pleio               (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_free_var_pleio                (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_free_no_pleio                 (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_low_full_pleio                (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_low_var_pleio                 (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
-//  void                      inherit_low_no_pleio                  (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
 
   void                      mutate                                (TTQuanti* ind);
   void                      mutate_nill                           (TTQuanti* ind);
@@ -564,12 +554,28 @@ private:
   vector< vector<unsigned int> > _locus_table;
 
   // function pointers
+  /**Pointer to inheritance functions: either inherit_free() (r=0.5), or inherit_low() (r<0.5).*/
   void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, TTQuanti*, const TTQuanti*);
+
+  /**Pointer to mutation function, which depends on allele on model (HC, noHC, diallelic)*/
   void    (TProtoQuanti::* _mutation_func_ptr) (TTQuanti*);
+
+  /**Pointer to mutation allele value function, which depends on allele model and number of traits affected.*/
   double* (TProtoQuanti::* _getMutationValues) (unsigned int);
-  vector< double* (TProtoQuanti::* ) (unsigned int) > _getMutationValuesVarPleio;  //function depends on pleio deg of locus
+
+  /**Collection of pointers to mutation functions, which generate allele values in dependence of pleiotropic degree.*/
+  vector< double* (TProtoQuanti::* ) (unsigned int) > _getMutationValuesVarPleio;
+
+  /**Pointer to either dominance_h() or dominance_k() function computing the genotypic value with dominance.*/
   double  (TProtoQuanti::* _getGenotypeWithDominance) (double, double, double);
+  /**Pointer to either set_trait_value_VE() or set_trait_value_noVE() to compute phenotypic values.
+   * Will call function to compute genotype values stored in _set_genotype_func_ptr.
+   */
+
   double  (TProtoQuanti::* _set_trait_value_func_ptr) (const TTQuanti*, const unsigned int);
+  /**Pointer to functions get_genotype_value_additive() or get_genotype_value_dominance() computing
+   * the genotypic value of a trait as function of allele effect.
+   */
   double  (TProtoQuanti::* _set_genotype_func_ptr)    (const TTQuanti*, const unsigned int);
   
   friend class TTQuanti;
@@ -577,6 +583,7 @@ private:
   friend class TTQuanti_continuous_full_pleio;
   friend class TTQuanti_continuous_var_pleio;
   friend class TTQuanti_continuous_no_pleio;
+  friend class TTQuanti_continuous_single;
   
   TTQuantiSH* _stats;
   TTQuantiFH* _writer;
