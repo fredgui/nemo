@@ -50,12 +50,16 @@ LCE_QuantiInit::LCE_QuantiInit ( ) : LifeCycleEvent("quanti_init","quant"), _doB
 bool LCE_QuantiInit::setParameters ( )
 {
   TMatrix pat_mat;
+
+  // setting default values
   unsigned int patchNbr = _popPtr->getPatchNbr();
   _QuantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
-  
   _nTraits = _QuantiProto -> get_nb_traits();
   _nLoci   = _QuantiProto->get_nb_locus();
+  _doByAlleleFreq = false;
+  _doByTraitValue = false;
   
+  // checking user's options
   if(_paramSet->isSet("quanti_init_trait_values")) {
   
     if(!get_parameter("quanti_init_trait_values")->isMatrix()) {

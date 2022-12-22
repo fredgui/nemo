@@ -182,6 +182,7 @@ template<class TP, class SH> TraitStatHandler<TP,SH>::TraitStatHandler(TP* trait
   _SHLinkedTraitIndex = trait_proto->get_index();
 }
 
+
 // EventStatHandler
 //
 /**Template class for the LCEs StatHandler classes. Constructor links to a give LCE.

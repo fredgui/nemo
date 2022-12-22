@@ -53,7 +53,7 @@ class TProtoQuanti;
 *  TTQuanti
  */
 // ------------------------------------------------------------------------------
-class TTQuanti: public TTraitWithMap {
+class TTQuanti: public TTrait {
   
 public:
   
@@ -218,7 +218,6 @@ private:
   double          _effects_bivar[2];
   unsigned int    _doInitMutation;
   unsigned int    _dominance_model;
-  TMatrix         _dominance_mean;
   TMatrix         _dominance_sd;
   TMatrix         _dominance_effects;
   bool            _dominance_is_constant;

@@ -143,15 +143,14 @@ public:
 
   bool setParameters (string prefix);
   
-  void Migrate ( );
-  void Migrate_propagule ( );
-  void MigratePatch (sex_t SEX, unsigned int LocalPatch);
+  void Migrate                      ( );
+  void Migrate_propagule            ( );
+  void MigratePatch                 (sex_t SEX, unsigned int LocalPatch);
   void MigratePatch_AbsorbingBorder (sex_t SEX, unsigned int LocalPatch);
   void MigratePatchByNumber         (sex_t SEX, unsigned int LocalPatch);
 
   ///@name Implementations
   ///@{
-//  virtual void init(Metapop* popPtr);
   virtual bool setParameters () {return setParameters("dispersal");}
   virtual void execute ();
   virtual LifeCycleEvent* clone () {return new LCE_Disperse_ConstDisp();}

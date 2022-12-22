@@ -78,7 +78,6 @@ TProtoQuanti::TProtoQuanti() :
         _h2_setTime(0),
         _h2_isBroad(0),
         _dominance_model(0),
-        _dominance_mean(),
         _dominance_sd(),
         _dominance_is_constant(0),
         _all_chooser(0),
@@ -153,7 +152,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _h2_isBroad(0),
         _doInitMutation(0),
         _dominance_model(0),
-        _dominance_mean(),
         _dominance_sd(),
         _dominance_is_constant(0),
         _allele_value(0),
@@ -825,129 +823,91 @@ void TProtoQuanti::set_mutation_matrix_decomposition()
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setDominanceParameters ()
 {
-  if(get_parameter("quanti_dominance_model")->isSet())
-  {
+  TMatrix tmp_mat;
 
-    _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
-    // note that the bounds for the model values are set and checked by construction of the parameters
+   if(get_parameter("quanti_dominance_model")->isSet())
+   {
 
-    // dominance effect of the QTLs
-    if( !get_parameter("quanti_dominance_mean")->isSet() )
-    {
+     _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
+     // note that the bounds for the model values are set and checked by construction of the parameters
 
-      return error("the mean dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
+     // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
+     if( !get_parameter("quanti_dominance_mean")->isSet() )
+     {
 
-    } else {
+       return error("the dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
 
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_mean.reset(_nb_traits, _nb_locus);
+     } else {
+       //// set dominance effects at random -----------------------------------------------
 
-      if(get_parameter("quanti_dominance_mean")->isMatrix())
-      {
-        TMatrix tmp_mat;
+       // one row per trait, one column per locus; trait x locus matrix
+       _dominance_effects.reset(_nb_traits, _nb_locus);
 
-        get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
+       if(get_parameter("quanti_dominance_mean")->isMatrix())
+       {
 
-        _dominance_mean.copy_recycle(tmp_mat);
+         get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
 
-      }
-      else {
-        _dominance_mean.assign( get_parameter_value("quanti_dominance_mean") );
-      }
-    }
+         _dominance_effects.copy_recycle(tmp_mat);
 
-    // variance of the dominance effect across QTLs
-    if( !get_parameter("quanti_dominance_sd")->isSet() )
-    {
-      _dominance_sd.reset(1, 1, 0.0); //set to 0 by default.
+       }
+       else {
+         _dominance_effects.assign( get_parameter_value("quanti_dominance_mean") );
+       }
 
-      _dominance_is_constant = true;
+       // variance of the dominance effect across QTLs
+       if( !get_parameter("quanti_dominance_sd")->isSet() )
+       {
 
-    } else {
+         _dominance_sd.reset(1, 1, 0.0); //set to 0 by default.
 
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_sd.reset(_nb_traits, _nb_locus);
+         _dominance_is_constant = true;
 
-      _dominance_is_constant = false;
+       } else { // sd parameter is set
 
-      if(get_parameter("quanti_dominance_sd")->isMatrix())
-      {
-        TMatrix tmp_mat;
-        get_parameter("quanti_dominance_sd")->getMatrix(&tmp_mat);
+         // one row per trait, one column per locus; trait x locus matrix
+         _dominance_sd.reset(_nb_traits, _nb_locus);
 
-        _dominance_sd.copy_recycle(tmp_mat);
+         _dominance_is_constant = false;
 
-      }
-      else {
+         if(get_parameter("quanti_dominance_sd")->isMatrix())
+         {
+           get_parameter("quanti_dominance_sd")->getMatrix(&tmp_mat);
 
-        double sd = get_parameter_value("quanti_dominance_sd");
+           _dominance_sd.copy_recycle(tmp_mat);
 
-        if(sd == 0.0) _dominance_is_constant = true;
+         }
+         else {
 
-        _dominance_sd.assign( sd );
-      }
-    }
+           double sd = get_parameter_value("quanti_dominance_sd");
 
+           if(sd == 0.0) _dominance_is_constant = true;
 
-  } else { //no model specified in input
+           _dominance_sd.assign( sd );
+         }
+       }
 
-    _dominance_model = 0;
-    _dominance_mean.reset();
-    _dominance_sd.reset();
+       if( !_dominance_is_constant) { // add a gaussian deviate
+         for(unsigned int i = 0; i < _nb_traits; ++i)
+           for(unsigned int j = 0; j < _nb_locus; ++j)
+             _dominance_effects.plus(i, j, RAND::Gaussian(_dominance_sd.get(i, j)));
+       }
 
-    if(get_parameter("quanti_dominance_mean")->isSet())
-      warning("the mean dominance effect of QTL is set but the dominance model is missing (\"quanti_dominance_model\")\n");
+     } // end random dominance setting
+   }
+   else { //no model specified in input
 
-    if(get_parameter("quanti_dominance_sd")->isSet())
-      warning("the variance in dominance effect across QTL is set but the dominance model is missing (\"quanti_dominance_model\")\n");
+     _dominance_model = 0;
+     _dominance_sd.reset();
+     _dominance_effects.reset(); //empty it when no dominance required
 
-  }
+     if(get_parameter("quanti_dominance_mean")->isSet())
+       return error("the mean dominance effect at QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
 
+     if(get_parameter("quanti_dominance_sd")->isSet())
+       return error("the stdev of dominance effects across QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
 
-  // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
-  if( get_parameter("quanti_dominance_effects")->isSet() )
-  {
-
-    if( _dominance_model != 0) {
-      warning("parameter \"quanti_dominance_effects\" has precedence over \"quanti_dominance_model\"\n");
-      _dominance_model = 0;
-    }
-
-
-    if(get_parameter("quanti_dominance_effects")->isMatrix()) {
-
-      TMatrix tmp_mat;
-      // get the dominance effect matrix from the input parameter
-      get_parameter("quanti_dominance_effects")->getMatrix(&tmp_mat);
-
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_effects.reset(_nb_traits, _nb_locus);
-
-      _dominance_effects.copy_recycle(tmp_mat);
-
-    }
-
-  } else {
-    // if not given explicitly in input, set the dominance effects at random from a Gaussian
-    if( _dominance_model > 0 )
-    {
-      _dominance_effects.reset(_nb_traits, _nb_locus);
-
-      if(_dominance_is_constant) {
-
-        for(unsigned int i = 0; i < _nb_traits; ++i)
-          for(unsigned int j = 0; j < _nb_locus; ++j)
-            _dominance_effects.set(i, j, _dominance_mean.get(i, j));
-
-      } else {
-        for(unsigned int i = 0; i < _nb_traits; ++i)
-          for(unsigned int j = 0; j < _nb_locus; ++j)
-            _dominance_effects.set(i, j, _dominance_mean.get(i, j) + RAND::Gaussian(_dominance_sd.get(i, j)));
-      }
-    }
-    else
-      _dominance_effects.reset(); //empty it when no dominance required
-  }
+   }
 
   return true;
 }
@@ -1159,7 +1119,7 @@ inline void TProtoQuanti::inherit (sex_t SEX, double* seq, const double** parent
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_free (sex_t SEX, double* seq, const double** parent)
 {
-  register unsigned int bloc;
+  unsigned int bloc;
 
   assert(_all_chooser);
 
@@ -1179,8 +1139,8 @@ inline void TProtoQuanti::inherit_free (sex_t SEX, double* seq, const double** p
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_low (sex_t SEX, double* seq, const double** parent)
 {
-  register unsigned int prevLoc = 0, chrm_bloc = 0, prev_bloc, cpy_bloc;
-  register bool flipper;
+  unsigned int prevLoc = 0, chrm_bloc = 0, prev_bloc, cpy_bloc;
+  bool flipper;
 
   //the table containing the loci at which x-overs happen
   vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
@@ -1416,12 +1376,12 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 void TProtoQuanti::loadStatServices  (StatServices* loader)
 {
   //allocate the stat handler
-  if(_stats == NULL)
-    _stats = new TTQuantiSH(this);
+  if(_stats)
+    delete _stats; // this will reset internal state for the new simulation, safest solution
 
-  if(_stats != NULL) {
-    loader->attach(_stats);
-  }
+  _stats = new TTQuantiSH(this);
+
+  loader->attach(_stats);
 }
 
 // ----------------------------------------------------------------------------------------
@@ -1834,6 +1794,8 @@ void TTQuantiSH::resetPtrs ( )
 void TTQuantiSH::init()
 {  
   StatHandlerBase::init();
+
+  _SHLinkedTraitIndex = _pop->getTraitIndex(_SHLinkedTrait->get_type());
 
   _eVar = (!_SHLinkedTrait->get_env_var().empty() || !_SHLinkedTrait->get_heritability().empty());
 
