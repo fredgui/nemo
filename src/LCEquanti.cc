@@ -70,7 +70,7 @@ bool LCE_QuantiInit::setParameters ( )
   
   if(_paramSet->isSet("quanti_init_freq")) {
     
-    if (_QuantiProto->get_allele_model() > 2) {
+    if (_QuantiProto->get_allele_model() > 1) {
       error("quanti_init::allelic model of quanti trait incompatible with initialization by allele frequency.\n");
       error("quanti_init::allelic model must be di-allelic instead of continuous.\n");
       return false;
@@ -127,7 +127,7 @@ void LCE_QuantiInit::execute ( )
 
     values = new double[_nLoci];
 
-    TMatrix& allele_val = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") )->get_allele_values();
+    const TMatrix allele_val = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") )->get_diallele_values();
 
     for (unsigned int i = 0; i < patchNbr ; i++) { 
 
@@ -147,13 +147,11 @@ void LCE_QuantiInit::execute ( )
 // ----------------------------------------------------------------------------------------
 void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values)
 { 
-  Individual* ind;
-  TTQuanti* trait;
+//  Individual* ind;
+  TTrait* trait;
 
   for (unsigned int i = 0; i < size ; i++) {
-    ind = _popPtr->get(SEX, age, i, deme);
-    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-//    trait->set_init_value(values);
+    trait = _popPtr->get(SEX, age, i, deme)->getTrait(_LCELinkedTraitIndex);
     trait->init_sequence(); // this function reads the init values from the trait prototype
     trait->set_value();
   }
@@ -162,7 +160,8 @@ void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size,
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_allele_freq
 // ----------------------------------------------------------------------------------------
-void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values, TMatrix& all_val)
+void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme,
+    double *values, const TMatrix& all_val)
 { 
   if(!size) return;
   
@@ -185,12 +184,12 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
       for (unsigned int i = 0; i < num_A ; i++) {
         ind = _popPtr->get(SEX, age, ind_A[i], deme);
         trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, all_val.get(l,0));
+        trait->set_allele_value(l, a, all_val.get(l,0));
       }
       for (unsigned int i = 0; i < num_a ; i++) {
         ind = _popPtr->get(SEX, age, ind_a[i], deme);
         trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, all_val.get(l,1));
+        trait->set_allele_value(l, a, all_val.get(l,1));
       }
       
       delete [] ind_A;
@@ -199,9 +198,9 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   }
   
   for (unsigned int i = 0; i < size; ++i) {
-    ind = _popPtr->get(SEX, age, i, deme);
-    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-    trait->set_value();
+    _popPtr->get(SEX, age, i, deme)->setTraitValue(_LCELinkedTraitIndex);
+//    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
+//    trait->set_value();
   }
   
 }

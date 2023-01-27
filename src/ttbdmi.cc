@@ -350,7 +350,7 @@ bool TT_BDMI::operator!=(const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-double TT_BDMI::get_allele_value (int loc, int all)
+double TT_BDMI::get_allele_value (int loc, int all) const
 {
   if(_isHaploid)
 	  return _myProto->getGenoFitnessHaplo(loc, all);
@@ -427,7 +427,7 @@ void TT_BDMI::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // inherit_diplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
+void TT_BDMI::inherit_diplo (const TTrait* mother, const TTrait* father)
 {
   bitstring** mother_seq = (bitstring**)mother->get_sequence();
   bitstring** father_seq = (bitstring**)father->get_sequence();
@@ -438,7 +438,7 @@ void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
 // ----------------------------------------------------------------------------------------
 // inherit_haplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_haplo (TTrait* mother, TTrait* father)
+void TT_BDMI::inherit_haplo (const TTrait* mother, const TTrait* father)
 {
   bitstring* gamete[2];
   gamete[0] = (bitstring*)(mother->get_sequence()[0]);

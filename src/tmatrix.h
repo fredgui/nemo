@@ -161,7 +161,7 @@ public:
   }
   
   /**@brief Accessor to element at row i and column j**/
-  double get (unsigned int i, unsigned int j) {
+  double get (unsigned int i, unsigned int j) const {
     if( !((i+1)*(j+1) > _length) )
       return _val[i*_cols + j];
     else

@@ -117,6 +117,8 @@ public:
   
   friend class reference;
   
+  bitstring () : _size(0), _words(0), _data(0) {}
+
   bitstring (size_t length) 
   : _size(length), _words( BITSET_WORDS(length) ), _data(0)
   {
@@ -133,6 +135,19 @@ public:
   
   ~bitstring () {if(_data != NULL) delete [] _data;}
   
+
+  void reset(size_t length)
+  {
+    _size = length;
+
+    _words = BITSET_WORDS(length);
+
+    if(_data) delete [] _data;
+
+    _data = new _ul [_words];
+    memset(_data, 0, _words * sizeof(_ul));
+  }
+
   _ul* getword_atPos (size_t pos)
   { return &_data[ pos / BITS_PER_WORD ]; }
   
@@ -145,14 +160,14 @@ public:
   
   bool at (size_t word, unsigned long bitmask)
   {
-    return static_cast<bool>( _data[ word ] & bitmask );
+    return bool( _data[ word ] & bitmask );
   }
 
   reference operator[] (size_t pos)
   { return reference(*this, pos); }
   
   bool operator[] (size_t n) const
-  { return static_cast<bool>( _data[ n / BITS_PER_WORD ] & ( 1UL << ( n % BITS_PER_WORD ) ) ); }
+  { return bool( _data[ n / BITS_PER_WORD ] & ( 1UL << ( n % BITS_PER_WORD ) ) ); }
   
   bitstring& operator= (const bitstring& b) 
   {
@@ -239,6 +254,14 @@ public:
   /**Set a bit to 1.*/
   void set (size_t n) {_data[n / BITS_PER_WORD] |= (1UL << (n % BITS_PER_WORD));}
   
+ /**Set a bit to 0 or 1*/
+  void set (size_t n, bool x) {
+    if (x)
+      _data[n / BITS_PER_WORD] |= ( 1UL << ( n % BITS_PER_WORD ) );
+    else
+      _data[n / BITS_PER_WORD]  &= ~( 1UL << ( n % BITS_PER_WORD ) );
+  }
+
   /**Flip the bit at n.*/
   void flip (size_t n) {_data[n / BITS_PER_WORD] ^= (1UL << (n % BITS_PER_WORD));}
   

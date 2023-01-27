@@ -355,7 +355,7 @@ TTNeutralGenes* TProtoNeutralGenes::hatch ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, unsigned char** parent)
+inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, const unsigned char** parent)
 {
   //  cout << "TProtoNeutralGenes::inherit_free\n";
 
@@ -365,7 +365,7 @@ inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, uns
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, unsigned char** parent)
+inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, const unsigned char** parent)
 {
   register unsigned int prevLoc = 0, chrm_bloc;
   register bool flipper;
@@ -627,10 +627,10 @@ void TTNeutralGenes::show_up ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::inherit (TTrait* mother, TTrait* father)
+void TTNeutralGenes::inherit (const TTrait* mother, const TTrait* father)
 {
-  unsigned char** mother_seq = (unsigned char**)mother->get_sequence();
-  unsigned char** father_seq = (unsigned char**)father->get_sequence();
+  const unsigned char** mother_seq = (const unsigned char**)mother->get_sequence();
+  const unsigned char** father_seq = (const unsigned char**)father->get_sequence();
 
   (_myProto->* _inherit_func_ptr) (FEM, _sequence[FEM], mother_seq);
 

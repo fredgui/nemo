@@ -677,7 +677,7 @@ void TTDeletMutations_bitstring::set_sequence(bitstring** seq)
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-double TTDeletMutations_bitstring::get_allele_value (int loc, int all)      
+double TTDeletMutations_bitstring::get_allele_value (int loc, int all)  const
 {
   if((*sequence[all])[loc]) {
     if(get_hmz_atLocus(loc)) return _myProto->get_effect(1, loc);
@@ -746,7 +746,7 @@ void TTDeletMutations_bitstring::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-void TTDeletMutations_bitstring::inherit (TTrait* mother, TTrait* father)
+void TTDeletMutations_bitstring::inherit (const TTrait* mother, const TTrait* father)
 {
   bitstring** mother_seq = (bitstring**)mother->get_sequence();
   bitstring** father_seq = (bitstring**)father->get_sequence();

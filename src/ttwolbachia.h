@@ -72,7 +72,7 @@ public:
   virtual void    init				    ()  {_is_infected = 0;}
   virtual void    init_sequence		()  {_is_infected = 0;}
   virtual void    reset				    ()  {_is_infected = 0;}
-  virtual void    inherit         (TTrait* mother, TTrait* father)
+  virtual void    inherit         (const TTrait* mother, const TTrait* father)
   {  _is_infected = *(bool*)mother->getValue();  }
   virtual void    mutate          ()
   {  _is_infected &= (RAND::Uniform() < _transmit_rate);  }  
@@ -83,7 +83,7 @@ public:
   virtual void*   getValue			  () const {return (void*)&_is_infected;}
   virtual trait_t get_type			  () const {return WOLB;}
   virtual void**  get_sequence    () const {return NULL;}  
-  virtual double  get_allele_value(int loc, int all) {return _is_infected;}  
+  virtual double  get_allele_value(int loc, int all) const {return _is_infected;}
   virtual void    set_allele_value(unsigned int locus, unsigned int allele, double value)  {_is_infected=(bool)value;}  
   virtual void    show_up			    ()       {}
   virtual TTWolbachia*  clone		  ()       {return new TTWolbachia(*this);}

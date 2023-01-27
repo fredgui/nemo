@@ -25,15 +25,15 @@
 *
 */ 
 #define MAIN_VERSION 2
-#define MINOR_VERSION 3
-#define REVISION 57
-#define RELEASE " quanti merge"
-#define VERSION_DATE "[20 June 2022]"
+#define MINOR_VERSION 4
+#define REVISION 0
+#define RELEASE "a \"quanti mult\""
+#define VERSION_DATE "[26 Jan 2023]"
 
 inline void START_MESSAGE ()
 {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2022 The Authors");
+    message("\n  Copyright (C) 2006-2023 The Authors");
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");

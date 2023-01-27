@@ -101,12 +101,12 @@ public:
   
   ///@name Getters:
   ///@{
-  unsigned int    get_nb_mutations              ( )                     {return _nb_mutations;}
-  unsigned int    get_nb_mut_atLocus            (unsigned int loc)      {return (*sequence[0])[loc] + (*sequence[1])[loc];}
-  unsigned int    get_nb_htz_mutations          ( )                     {return _nb_htz_mutations;}
-  unsigned int    get_nb_hmz_mutations          ( )                     {return _nb_hmz_mutations;}
-  bool            get_hmz_atLocus               (unsigned int loc)      {return (*sequence[0])[loc] & (*sequence[1])[loc];}
-  bool            get_htz_atLocus               (unsigned int loc)      {return (*sequence[0])[loc] ^ (*sequence[1])[loc];}
+  unsigned int    get_nb_mutations              ( )                 const    {return _nb_mutations;}
+  unsigned int    get_nb_mut_atLocus            (unsigned int loc)  const    {return (*sequence[0])[loc] + (*sequence[1])[loc];}
+  unsigned int    get_nb_htz_mutations          ( )                 const    {return _nb_htz_mutations;}
+  unsigned int    get_nb_hmz_mutations          ( )                 const    {return _nb_hmz_mutations;}
+  bool            get_hmz_atLocus               (unsigned int loc)  const    {return (*sequence[0])[loc] & (*sequence[1])[loc];}
+  bool            get_htz_atLocus               (unsigned int loc)  const    {return (*sequence[0])[loc] ^ (*sequence[1])[loc];}
 //  float**         get_effects                   ( )  const              {return _effects;}
   ///@}
   
@@ -141,12 +141,12 @@ public:
   virtual void	  reset                         ( );
   virtual void*   set_trait                     (void* value)           {return NULL;}
   virtual void**  get_sequence                  ( )        const        {return (void**)&sequence[0];}
-  virtual double  get_allele_value              (int loc, int all);
+  virtual double  get_allele_value              (int loc, int all) const;
   /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
   virtual void    set_allele_value              (unsigned int locus, unsigned int allele, double value);
   virtual void    set_sequence                  (void** seq)            {}
   virtual trait_t get_type                      ( )        const        {return _type;}
-  virtual void    inherit                       (TTrait* mother, TTrait* father);
+  virtual void    inherit                       (const TTrait* mother, const TTrait* father);
   virtual void    mutate                        ( )                     {(this->*_mutation_func_ptr)();}
   virtual void    set_value                     ( );
   virtual void*   getValue                      ( )        const        {return (void*)&_phenotype;}
