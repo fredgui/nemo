@@ -74,7 +74,7 @@ TProtoQuanti::TProtoQuanti() :
         _init_value(0),
         _phenotypes(0),
         _doInitMutation(0),
-        _mutationIsLocusSpecific(0),
+        _mutationVarianceIsLocusSpecific(0),
          _mutationEffectIsFixedDiAllele(0),
         _h2_setTime(0),
         _h2_isBroad(0),
@@ -102,7 +102,7 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_traits",INT,true,false,0,0);  // MANDATORY
   add_parameter("quanti_loci",INT,true,false,0,0);     // MANDATORY
   add_parameter("quanti_loci_per_trait", MAT, false, false,0,0);
-  add_parameter("quanti_allele_model",STR,false,false,0,0);
+  add_parameter("quanti_allele_model",STR,true,false,0,0); // MANDATORY
   add_parameter("quanti_allele_value",DBL,false,false,0,0);
   add_parameter("quanti_init_value",MAT,false,false,0,0);
   add_parameter("quanti_init_model",INT,false,true,0,4);
@@ -162,7 +162,7 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _h2_isBroad(0),
         _pleio_type(0),
         _doInitMutation(0),
-        _mutationIsLocusSpecific(0),
+        _mutationVarianceIsLocusSpecific(0),
         _mutationEffectIsFixedDiAllele(0),
         _dominance_model(0),
         _dominance_sd(),
@@ -206,6 +206,10 @@ TProtoQuanti::~TProtoQuanti ()
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setParameters()
 {  
+#ifdef _DEBUG_
+  message("Trait quant::setting parameters\n");
+#endif
+
   // reset all pointers to GSL matrices and vectors etc.
   // do it here, before changing num trait and num loci for a new simulation
   deallocate_gsl_mutation_matrix_space();
@@ -235,29 +239,62 @@ bool TProtoQuanti::setParameters()
 
     _pleio_type = 0;
 
+#ifdef _DEBUG_
+  message("quant::%s pleiotropy, %i trait(s), %i loci\n",  "no", _nb_traits, _nb_locus);
+#endif
+
     if(!setMutationModel_no_pleio()) return false;
 
   } else if (pleio == "full" || pleio == "f") {
 
     if(get_parameter("quanti_pleio_matrix")->isSet())
-      warning("\"quanti_pleio_matrix\" is ignored when pleiotropy type is \"full\"");
+      warning("\"quanti_pleio_matrix\" is ignored when pleiotropy type is \"full\".\n");
 
     _pleio_type = 1;
+
+#ifdef _DEBUG_
+  message("quant::%s pleiotropy, %i trait(s), %i loci\n",  "full", _nb_traits, _nb_locus);
+#endif
 
     if (!setMutationModel_full_pleio()) return false;
 
   } else if (pleio == "var" || pleio == "variable" || pleio == "v") {
 
     if(!get_parameter("quanti_pleio_matrix")->isSet())
-      return error("\"quanti_pleio_matrix\" must be provided when pleiotropy type is \"variable\"");
+      return error("\"quanti_pleio_matrix\" must be provided when pleiotropy type is \"variable\".\n");
 
     _pleio_type = 2;
+
+#ifdef _DEBUG_
+  message("quant::%s pleiotropy, %i trait(s), %i loci\n",  "variable", _nb_traits, _nb_locus);
+#endif
 
     if(!setMutationModel_var_pleio()) return false;
 
   } else {
     return error("\"quanti_pleiotropy\" takes options: full (f), var(iable) (v), or no (n)\n");
   }
+
+#ifdef _DEBUG_
+  // print _trait_table (for debugging purposes only
+  message("quant::pleiotropic locus sequence position per trait (_trait_table) (ID:pos of first 10 loci/trait): \n");
+  for(unsigned int i=0; i<_trait_table.size(); ++i){
+    message("trait %i:\n", i);
+    for(unsigned int j=0; j <_trait_table[i].size() && j < 10; ++j){
+      message("%i:%i | ", _trait_locus_table[i][j], _trait_table[i][j]);
+    }
+    message("\n");
+  }
+  message("\n_trait_size: %i\n", _trait_table.size());
+
+  // print _locus_table (for debugging purposes only)
+  message("quant::pleiotropic degree per locus (_locus_table): \n");
+  for(unsigned int i = 0; i <_locus_table.size() && i < 25; ++i){
+    message("  %i: %i \n", _locus_table[i][0], _locus_table[i][1]);
+  }
+
+  message("quant::total sequence length: %i\n", _seq_length);
+#endif
 
   //---------------------------------------------------------------------------------------
   // trait-dpt parameters:
@@ -276,6 +313,19 @@ bool TProtoQuanti::setParameters()
 
   if( !setGeneticMapParams()) return false;
 
+#ifdef _DEBUG_
+  message("quant::parameters are set; display individual trait info:\n");
+
+  TTQuanti* trait = hatch();
+
+  trait->init();
+  trait->init_sequence();
+  trait->show_up();
+
+  delete trait;
+
+#endif
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -286,6 +336,9 @@ bool TProtoQuanti::setHeritabilityParams() {
   //  temporary TMatrix for parameters read-in
   TMatrix tmp_mat;
 
+#ifdef _DEBUG_
+  message("quant::setting heritability parameters\n");
+#endif
   //---------------------------------------------------------------------------------------------
   // ENVIRONMENTAL VARIANCE and HERITABILITY
 
@@ -343,6 +396,23 @@ The values will be recycled among traits.", tmp_mat.ncols(), _nb_traits);
 
   }
 
+#ifdef _DEBUG_
+  if(_eVariance.size() > 0) {
+
+    message("quant::environmental variance is set to: ");
+
+    for(unsigned int i = 0; i < _eVariance.size(); ++i)
+      message("%.3f, ", _eVariance[i]);
+
+    message("\n");
+
+  } else {
+
+    message("quant::no environmental variance is set\n");
+  }
+
+#endif
+
   _h2.clear();
 
   if(get_parameter("quanti_heritability")->isSet()){
@@ -398,6 +468,25 @@ The values will be recycled among traits.", tmp_mat.ncols(), _nb_traits);
   _h2_isBroad = false;
   if(get_parameter("quanti_heritability_isBroad")->isSet())
     _h2_isBroad = (bool)get_parameter_value("quanti_heritability_isBroad");
+
+#ifdef _DEBUG_
+  if(_h2.size() > 0) {
+
+    message("quant::heritability is set to: ");
+
+    for(unsigned int i = 0; i < _eVariance.size(); ++i)
+      message("%.3f, ", _h2[i]);
+
+    message("\n");
+
+  } else {
+
+    message("quant::no heritability is set, it will bepend on Ve (see above)\n");
+  }
+
+  if(_h2_isBroad)
+    message("quant::heritability is set to \"broad sense\"\n");
+#endif
 
   return true;
 }
@@ -493,10 +582,12 @@ void TProtoQuanti::set_trait_value_func_ptr (bool withVe)
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setAlleleModel()
 {
+  string model("continuous");
+
   //checking allelic model
   if (get_parameter("quanti_allele_model")->isSet()) {
 
-    string model = get_parameter("quanti_allele_model")->getArg();
+    model = get_parameter("quanti_allele_model")->getArg();
 
     //---------------------------------------------------------------------------------------
     // DIALLELIC MODELS
@@ -542,6 +633,10 @@ bool TProtoQuanti::setAlleleModel()
     _allele_model = 3;
   }
 
+
+#ifdef _DEBUG_
+  message("quant::allele model is \"%s\"\n",model.c_str());
+#endif
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -571,7 +666,7 @@ bool TProtoQuanti::setMutationModel_full_pleio ()
 
     if (_nb_traits > 2) { // multivariate models, only for non-diallelic loci
 
-      return error("quant::the di-allelic model with pleiotropy is only allowed for max. 2 quantitative traits.");
+      return error("quant::the di-allelic model with pleiotropy is only allowed for max. 2 quantitative traits.\n");
 
     } else { // there are 2 traits, otherwise the "no_pleio" version of the function is called
 
@@ -589,7 +684,7 @@ bool TProtoQuanti::setMutationModel_full_pleio ()
 
     if (_nb_traits == 2) { // bivariate models, only for non-diallelic loci
 
-      if(_mutationIsLocusSpecific)
+      if(_mutationVarianceIsLocusSpecific)
         _getMutationValues = &TProtoQuanti::getMutationEffectBivariateGaussianLocSpec;
       else
         _getMutationValues = &TProtoQuanti::getMutationEffectBivariateGaussian;
@@ -597,7 +692,7 @@ bool TProtoQuanti::setMutationModel_full_pleio ()
 
     } else if (_nb_traits > 2) { // multivariate models, only for non-diallelic loci
 
-      if(_mutationIsLocusSpecific)
+      if(_mutationVarianceIsLocusSpecific)
         _getMutationValues = &TProtoQuanti::getMutationEffectMultivariateGaussianLocSpec;
       else
         _getMutationValues = &TProtoQuanti::getMutationEffectMultivariateGaussian;
@@ -647,7 +742,7 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
   get_parameter("quanti_pleio_matrix")->getMatrix(&_pleio_matx); //this resets/builds the TMatrix
 
   if(_pleio_matx.nrows() != _nb_locus || _pleio_matx.ncols() != _nb_traits) {
-    return error("\"quanti_pleio-matrix\" must be an m by n matrix of length m equal to the number of loci and n equal to the number of traits!\n");
+    return error("quant::\"quanti_pleio-matrix\" must be an m by n matrix of length m equal to the number of loci and n equal to the number of traits!\n");
   }
 
  // end reading pleiot matrix
@@ -655,13 +750,13 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
 
 #ifdef _DEBUG_
   // print _pleio_matrix
-  printf("\n_pleio_matx dimensions: rows(loci) = %i, columns(traits) = %i\n",_pleio_matx.getNbRows(),_pleio_matx.getNbCols());
-  for(unsigned int i = 0; i < _pleio_matx.getNbRows(); i++) {
+  message("\nquant::pleiotropy matrix dimensions: rows(loci) = %i, columns(traits) = %i, (first 25 loci)\n",_pleio_matx.getNbRows(),_pleio_matx.getNbCols());
+  for(unsigned int i = 0; i < _pleio_matx.getNbRows() && i < 25; i++) {
     for(unsigned int j = 0; j < _pleio_matx.getNbCols(); j++){
-      printf("%.0f ",_pleio_matx.get(i,j));
-      printf(" | ");
+      message("%.0f ",_pleio_matx.get(i,j));
+      message(" | ");
     }
-    printf("\n");
+    message("\n");
   }
 #endif
 
@@ -687,18 +782,18 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
       else if(_pleio_matx.get(i,j) == 0){
         temp_table[j][i] = 0;
       }
-      else return error("\"quanti_pleio_matrix\" must only contain 0s and 1s \n");
+      else return error("quant::\"quanti_pleio_matrix\" must only contain 0s and 1s \n");
     }
   }
 
 #ifdef _DEBUG_
   // print temp_table (for debugging purposes only)
-  cout << "pleiotropic count temp_table: \n";
+  message("quant::pleiotropic locus sequence position per trait (temp_table) (first 25 loci/trait): \n");
   for(unsigned int i=0; i<temp_table.size(); ++i){
-    for(unsigned int j=0; j<temp_table[i].size(); ++j){
+    for(unsigned int j=0; j<temp_table[i].size()  && j < 25; ++j){
       cout << temp_table[i][j] << " | ";
     }
-    cout << endl;
+    message("\n");
   }
 #endif
 
@@ -707,29 +802,17 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
   // the sequence is organized as locus-trait: alleles affecting a given trait are NOT contiguous in the sequence
   if(_trait_table.size() != 0)  _trait_table.clear();
 
-  for(auto i = 0; i < temp_table.size(); ++i){ //trait-wise
+  for(size_t i = 0; i < temp_table.size(); ++i){ //trait-wise
 
     _trait_table.push_back(vector<unsigned int>());
 
-    for(auto j = 0; j < temp_table[i].size(); ++j){ //locus-wise, size is the number of loci affecting trait i
+    for(size_t j = 0; j < temp_table[i].size(); ++j){ //locus-wise, size is the number of loci affecting trait i
 
       if(temp_table[i][j] != 0){
         _trait_table[i].push_back(temp_table[i][j]-1); //position in sequence where causative alleles are located
       }
     }
   }
-
-#ifdef _DEBUG_
-  // print _trait_table (for debugging purposes only
-  cout << "pleiotropy trait_table: \n";
-  for(unsigned int i=0; i<_trait_table.size(); ++i){
-    for(unsigned int j=0; j<_trait_table[i].size(); ++j){
-      cout << _trait_table[i][j] << " | ";
-    }
-    cout << endl;
-  }
-  cout << "\n_trait_size: " << _trait_table.size() << endl;
-#endif
 
   // build _locus_table from _pleio_matx
   // table holding { start locus index in sequence , pleiotropic degree } on each row
@@ -757,29 +840,11 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
     tsize = 0;
   }
 
-#ifdef _DEBUG_
-  // print _locus_table (for debugging purposes only)
-  cout << "pleiotropy locus_table: \n";
-  for(unsigned int i = 0; i<_locus_table.size(); ++i){
-    for(unsigned int j = 0; j<_locus_table[i].size(); ++j){
-      cout << _locus_table[i][j] << " | ";
-    }
-    cout << endl;
-  }
-  cout << "_locus_size: " << _locus_table.size() << endl;
-#endif
-
   // calculate _seq_length from _trait_table
   _seq_length = 0;
   for(unsigned int i=0; i<_trait_table.size(); ++i){
     _seq_length += _trait_table[i].size();
   }
-
-#ifdef _DEBUG_
-  cout << "_seq_length: " << _seq_length << endl;
-  //return error("\" pleiotropic matrix debug check \" LEGIT");
-  //_seq_length = _nb_traits * _nb_locus; // changing back to full pleiotropy for debug check
-#endif
 
   //-----------------------------------------------------------------------------------------
   // SET MUTATION MODEL
@@ -797,28 +862,27 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
 
     if (_locus_table[i][1] == 1) { // PD = 1, no pleiotropy at this locus
 
-//      if (_allele_model < 3) { // di-allelic model is not handled here anymore
-//        _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectUnivariateDiallelic);
-//      } else {
-
-      if(_mutationIsLocusSpecific)
+      if(_mutationVarianceIsLocusSpecific)
         _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectUnivariateGaussianLocSpec);
       else
         _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectUnivariateGaussian);
-//      }
 
     } else if (_locus_table[i][1] == 2) { // PD = 2
 
-//      if (_allele_model < 3) { // di-allelic
-//        _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectBivariateDiallelic);
-//      } else {
+      if(_mutationVarianceIsLocusSpecific)
         _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectBivariateGaussianLocSpec);
-//      }
+      else
+        _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectBivariateGaussian);
 
     } else if (_locus_table[i][1] > 2) { // PD > 2
 
       if (_allele_model > 2) {
-        _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectMultivariateGaussianLocSpec);
+
+//        if(_mutationVarianceIsLocusSpecific)
+          _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectMultivariateGaussianLocSpec);
+//        else
+//          _getMutationValuesVarPleio.push_back(&TProtoQuanti::getMutationEffectMultivariateGaussian);
+
       } else {
         return error("quant::the di-allelic model with pleiotropy is only allowed for max. 2 quantitative traits (locus %i has PD = %i)\n.", i+1, _locus_table[i][1]);
       }
@@ -841,7 +905,7 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
 
     _mutation_func_ptr = &TProtoQuanti::mutate_var_pleio;
 
-  } else                         // in-place continuous model
+  } else                         //model 4,  in-place continuous model
     _mutation_func_ptr = &TProtoQuanti::mutate_inplace_var_pleio;
 
   return true;
@@ -865,9 +929,13 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
   // _seq_length is equal to _nb_locus
   _seq_length = _nb_locus;
 
-  if(_nb_traits > 1) {
-
     TMatrix tmp;
+
+  if(_nb_traits > 1) {
+#ifdef _DEBUG_
+    message("quant::setting num loci per trait without pleiotropy.\n");
+#endif
+
 
     if(get_parameter("quanti_loci_per_trait")->isSet()) {
 
@@ -878,6 +946,9 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
 
       if( !(tmp.ncols() == _nb_traits) )
         return error("\"quanti_loci_per_trait\" must hold a number of loci for each trait. Use \"quanti_loci\" if loci are equally distributed among traits.\n");
+#ifdef _DEBUG_
+    message("quant::found trait-specific number of loci.\n");
+#endif
 
     } else {
       // divide the tot num of loci into num of traits
@@ -887,7 +958,22 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
         warning("quant::number of loci is not a multiple of the number of trait, setting the number of loci per trait to %i.", _nb_locus / _nb_traits);
 
       tmp.assign(_nb_locus / _nb_traits);
+
+#ifdef _DEBUG_
+    message("quant::found equal number of loci per trait (%i).\n", (unsigned int)tmp.get(0,0));
+#endif
+
     }
+
+#ifdef _DEBUG_
+    message("quant::setting trait and locus table for no-pleiotropy case.\n");
+#endif
+
+    setTraitAndLocusTables_no_pleio(tmp);
+  }
+  else {
+
+    tmp.reset(1, 1, _nb_locus);
 
     setTraitAndLocusTables_no_pleio(tmp);
   }
@@ -908,10 +994,13 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
   } else {
     //---------------------------------------------------------------------------------------
     // CONTIUUM OF ALLELE MODEL
+#ifdef _DEBUG_
+    message("quant::setting continuous allele model for no-pleiotropy case.\n");
+#endif
 
     if(!setContinuousMutationModel_no_pleio()) return false;
 
-    if(_mutationIsLocusSpecific)
+    if(_mutationVarianceIsLocusSpecific)
       _getMutationValues = &TProtoQuanti::getMutationEffectUnivariateGaussianLocSpec;
     else
       _getMutationValues = &TProtoQuanti::getMutationEffectUnivariateGaussian;
@@ -972,7 +1061,7 @@ void TProtoQuanti::setTraitAndLocusTables_full_pleio ()
 //---------------------------------------------------------------------------------------------
 // setTraitAndLocusTables_no_pleio
 //---------------------------------------------------------------------------------------------
-void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& tmp)
+void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& numLoc)
 {
   // loci are contiguous, separated in chunks affecting different traits
 
@@ -980,22 +1069,27 @@ void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& tmp)
   // starting position in the sequence array of each locus set is the first value of each row
   _trait_table.clear();
 
-  for(unsigned int i = 0, loc = 0; i < _nb_traits; ++i) {
+  unsigned int loc = 0;
 
-    _trait_table.push_back(vector<unsigned int>(tmp.get(0,i)));
+  for(unsigned int i = 0; i < _nb_traits; ++i) {
 
-    for(unsigned int j = 0; j < tmp.get(0,i); ++j)
+    _trait_table.push_back(vector<unsigned int>(numLoc.get(0,i)));
+
+    for(unsigned int j = 0; j < numLoc.get(0,i); ++j)
 
       _trait_table[i][j] = loc++;
   }
+
+  assert(loc == _nb_locus);
 
   // set the ID of loci affecting each trait in the _trait_locus_table,
   _trait_locus_table.clear();
   _trait_locus_table.assign(_nb_traits, vector<unsigned int>());
 
   // here we just copy the _trait_table
-  for(unsigned int i = 0, loc = 0; i < _nb_traits; ++i)
+  for(unsigned int i = 0; i < _nb_traits; ++i) {
     _trait_locus_table[i].assign(_trait_table[i].begin(), _trait_table[i].end());
+  }
 
   // build _locus_table from _pleio_matx
   // table holding { start locus index in sequence , pleiotropic degree } on each row
@@ -1005,15 +1099,6 @@ void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& tmp)
   for(unsigned int i = 0; i < _nb_locus; ++i) {
     _locus_table[i][0] = i;
     _locus_table[i][1] = 1;
-  }
-
-  // initializes pleiotropic connectivity matrix
-  // stores the id of the trait affected by each locus, in a column vector
-  _pleio_matx.reset(_nb_locus, 1);
-
-  for(unsigned int i = 0; i < _nb_traits; ++i) {
-    for(unsigned int j = 0, pos = _trait_table[i][0]; j < _trait_table[i][1]; ++j, ++pos)
-      _pleio_matx.set(pos, 0, i);
   }
 }
 //---------------------------------------------------------------------------------------------
@@ -1113,252 +1198,17 @@ bool TProtoQuanti::setDiallelicMutationModel ()
   _sequence_diallele_values[0] = new double [_seq_length];
   _sequence_diallele_values[1] = new double [_seq_length];
 
+  cout<<"Setting seq pos to allele value mapping for DIALLELIC loci\n";
   unsigned int pos, locID;
   for(unsigned int i = 0; i < _nb_traits; ++i) {
-    for(unsigned int j = 0; j < get_num_locus(i); ++i) {
+    cout<<"  trait "<<i+1<<endl;
+    for(unsigned int j = 0; j < get_num_locus(i); ++j) {
       pos = get_locus_seq_pos(j, i);
       locID = get_locus_ID(j, i);
+      cout<<"  loc("<<j<<")->ID("<<locID<<")->seq pos("<<pos<<")->alleles{"<<_allele_value.get(locID, 0)<<","<<_allele_value.get(locID, 1)<<")\n";
       _sequence_diallele_values[0][pos] = _allele_value.get(locID, 0);
       _sequence_diallele_values[1][pos] = _allele_value.get(locID, 1);
     }
-  }
-
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// setMutationCorrelation
-// ----------------------------------------------------------------------------------------
-bool TProtoQuanti::setMutationCorrelation ()
-{
-  //---------------------------------------------------------------------------------------
-  // MUTATIONAL CORRELATION
-
-  //  temporary TMatrix for parameters read-in
-  TMatrix tmp_mat;
-
-  _mutation_correlation.reset(1, _nb_locus); // sets all elements to 0
-
-  if(get_parameter("quanti_mutation_correlation")->isSet()) {
-
-    if( get_parameter("quanti_mutation_matrix")->isSet() ){
-
-      warning("\"quanti_mutation_correlation\" and \"quanti_mutation_matrix\" are set, we only use the mutation matrix. \"quanti_mutation_correlation\" is ignored.");
-
-    } else if (_nb_traits == 1) {
-
-      warning("\"quanti_mutation_correlation\" is set but only one trait is modeled. Parameter is ignored.");
-
-    } else {
-
-      if(get_parameter("quanti_mutation_correlation")->isMatrix()) {
-
-        get_parameter("quanti_mutation_correlation")->getMatrix(&tmp_mat);
-
-        if(tmp_mat.nrows() > 1)
-          return error("\"quanti_mutation_correlation\" must be an array with one row. The matrix has %i rows.\n", tmp_mat.nrows());
-
-        if(tmp_mat.ncols() > _nb_locus)
-          return error("\"quanti_mutation_correlation\" accepts an array with as many values as the number of loci. \
-The array has %i columns.\n", tmp_mat.ncols());
-
-        if(tmp_mat.ncols() < _nb_locus)
-          warning("\"quanti_mutation_correlation\" received an array with less values (%i) than the number of loci (%i). \
-The values will be recycled among loci.", tmp_mat.ncols(), _nb_locus);
-
-        _mutation_correlation.copy_recycle(tmp_mat);
-
-      } else { // not a matrix but a single value
-
-        double val = get_parameter_value("quanti_mutation_correlation");
-
-        if(val < -1.0 || val > 1.0)
-          return error("quant::value assigned to \"quanti_mutation_correlation\" must be within [-1, 1].\n");
-
-        _mutation_correlation.assign( val );
-
-      }
-
-    }
-  } // _end_ if param->isSet()
-
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// setMutationSigmaFromQuantiMutationVariance
-// ----------------------------------------------------------------------------------------
-bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance ()
-{
-  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality: ");
-
-  if(get_parameter("quanti_mutation_variance")->isMatrix()) {
-
-    TMatrix tmp;
-
-    get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
-
-    message("%i x %i\n",tmp.nrows(), tmp.ncols());
-
-    if(tmp.nrows() > 1) {
-      error("\"quanti_mutation_variance\" must be an array with a single row and as many columns as the number of loci.\
-The matrix passed has %i rows.\n", tmp.nrows());
-
-      error("Note: use \"quanti_mutation_matrix\" to specify different variance-covariance parameters for different traits\n");
-      return false;
-    }
-
-    if(tmp.ncols() > _nb_locus)
-      return error("\"quanti_mutation_variance\" accepts an array with max. as many values as the number of loci. \
-The array has %i columns.\n", tmp.ncols());
-
-    if(tmp.ncols() < _nb_locus)
-      warning("\"quanti_mutation_variance\" received an array with less values (%i) than the number of loci (%i). \
-The values will be recycled among loci.", tmp.ncols(), _nb_locus);
-
-    // using an array means that the mutation effect size is different among loci
-    // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
-
-    _mutation_sigma.reset(_nb_locus, _nb_traits);
-
-    message("quant::setting locus-specific mutation variance\n");
-
-    // copy the values for each locus to all traits equally
-    for(unsigned int i = 0; i < _nb_locus; ++i) {
-
-      if(tmp.get(1, i%_nb_locus) < 0)
-        return error("quant::values assigned to \"quanti_mutation_variance\" must by > 0.\n");
-
-      _mutation_sigma.set_row(i, sqrt( tmp.get(1, i%_nb_locus) ) );
-    }
-
-  } else { // not a matrix but a single value, the matrix has a single row
-
-    message("1 x 1\nquant::setting equal mutation variance on all traits and for all loci\n");
-
-    if(get_parameter_value("quanti_mutation_variance") < 0)
-      return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
-
-    _mutation_sigma.reset(1, _nb_traits, sqrt( get_parameter_value("quanti_mutation_variance") ));
-
-  }
-
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// setMutationSigmaFromQuantiMutationVariance
-// ----------------------------------------------------------------------------------------
-bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
-{
-  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality for non-pleiotropic loci: ");
-
-  if(get_parameter("quanti_mutation_variance")->isMatrix()) {
-
-    TMatrix tmp;
-
-    get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
-
-    message("%i x %i\n",tmp.nrows(), tmp.ncols());
-
-    if(tmp.nrows() > _nb_traits)
-      return error("\"quanti_mutation_variance\" has more rows than the number of traits. The matrix has %i rows.\n", tmp.nrows());
-
-    if(tmp.ncols() > _nb_locus)
-      return error("\"quanti_mutation_variance\" has more columns than the number of loci. The matrix has %i columns.\n", tmp.ncols());
-
-    if(tmp.ncols() < _nb_locus || tmp.nrows() < _nb_traits)
-      warning("\"quanti_mutation_variance\" received less values than expected from the number of loci and traits. \
-The values will be copied among loci and traits.", tmp.ncols(), _nb_locus);
-
-    // using an array means the mutation effect size is different among loci
-    // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
-
-    message("quant::setting locus-specific mutation variance for non-pleiotropic loci\n");
-
-    _mutation_sigma.reset(_nb_locus, 1); //each locus is affecting one trait only
-
-    TMatrix expanded_mat(_nb_traits, _nb_locus);
-
-    // copy elements at the right place when provided as trait-specific variance per block of loci, for instance.
-    expanded_mat.copy_recycle(tmp);
-
-    // copy trait-specific variances into the mutation sigma matrix first column
-    for(unsigned int i = 0; i < _nb_traits; ++i) {
-      for(unsigned int j = 0, pos =  _trait_table[i][0]; j < _trait_table[i].size(); ++j, ++pos){
-
-        if(expanded_mat.get(i,pos) < 0)
-          return error("quant::values assigned to \"quanti_mutation_variance\" must by > 0.\n");
-
-        _mutation_sigma.set(pos, 0, sqrt(expanded_mat.get(i,pos)));
-      }
-    }
-
-  } else { // not a matrix but a single value, the matrix has a single row
-
-    message("1 x 1\nquant::setting equal mutation variance across all quantitative loci\n");
-
-    if(get_parameter_value("quanti_mutation_variance") < 0)
-      return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
-
-    _mutation_sigma.reset(1, 1, sqrt( get_parameter_value("quanti_mutation_variance") ));
-
-  }
-
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// readMatrixFromQuantiMutationMatrix
-// ----------------------------------------------------------------------------------------
-bool TProtoQuanti::readMatrixFromQuantiMutationMatrix  (vector<vector<double>>& varmat)
-{
-  message("quant::found \"quanti_mutation_matrix\" in input, analyzing the matrix for pleiotropic loci\n");
-
-  get_parameter("quanti_mutation_matrix")->getVariableMatrix(&varmat);
-
-  // check dimensionality of the matrix: ------------------------------------------------
-  size_t numRows = varmat.size();
-  size_t numEl;
-  size_t maxNumEl = varmat[0].size(); //number of elements in the first row, as a start
-  bool rowsAreDifferent = false;
-
-  int numCovariance = (_nb_traits - 1)*_nb_traits/2; // number of off-diagonal elements
-
-  for(size_t i = 0; i < numRows; ++i) {
-
-    numEl = varmat[i].size();
-
-    if(_pleio_type == 1) {
-      if( numEl != _nb_traits || numEl != numCovariance + _nb_traits) {
-        return error("number of values in \"quanti_mutation_matrix\" at row %i\
-does not match with the pleiotropic degree of %i. Rows must contain either %i or %i variance-covariance values.\n",
-i+1, _nb_traits, _nb_traits, _nb_traits + numCovariance);
-      }
-    }
-
-    if(maxNumEl != numEl) rowsAreDifferent = true;
-
-    maxNumEl = max(numEl, maxNumEl);
-
-  }
-
-  // assess if locus-specific matrices have been provided:
-  if(numRows == _nb_traits && maxNumEl == _nb_traits && !rowsAreDifferent) {
-
-    if(_pleio_type == 1)
-      message("quant::\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix. It will be used for all loci equally.\n");
-
-    if(_pleio_type == 2)
-      warning("\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix but loci have variable pleiotropy. \
-The matrix will be interpreted as a set of locus-specific mutation matrices.");
-
-    _mutationIsLocusSpecific = false;
-
-  } else {
-
-    message("quant::\"quanti_mutation_matrix\" is not a square, num. traits x num. traits matrix. Rows will be treated as locus-specific mutation matrices.");
-
-    if( numRows > _nb_locus )
-      return error("\"quanti_mutation_matrix\" has too many rows, it must be a matrix with max num. rows = \"quanti_loci\" or \"quanti_traits\" \n");
-
-    _mutationIsLocusSpecific = true;
   }
 
   return true;
@@ -1391,14 +1241,14 @@ bool TProtoQuanti::setContinuousMutationModel_full_pleio ()
       if(!setMutationSigmaFromQuantiMutationVariance()) return false;
 
       //check if variance are locus-specific
-      _mutationIsLocusSpecific = (_mutation_sigma.nrows() > 1);
+      _mutationVarianceIsLocusSpecific = (_mutation_sigma.nrows() > 1);
 
       // pleiotropic loci for more than 2 traits, we need the full mutation matrix:
       if(_nb_traits > 2) {
 
         //setting the mutation matrix
 
-        if(_mutationIsLocusSpecific) {
+        if(_mutationVarianceIsLocusSpecific) {
 
           // allocate memory for one m-matrix per locus
           allocate_gsl_mutation_matrix_space(_nb_locus);
@@ -1409,9 +1259,9 @@ bool TProtoQuanti::setContinuousMutationModel_full_pleio ()
             set_mutation_matrix_decomposition(l, _nb_traits);
           }
 
-        } else { // !_mutationIsLocusSpecific
+        } else { // !_mutationVarianceIsLocusSpecific
 
-          // allocate memory for a single mutation matrix
+          // allocate memory for a single mutation matrix used for all loci
           allocate_gsl_mutation_matrix_space(1);
 
           _gsl_mutation_matrix[0] = set_gsl_mutation_matrix_from_sigma(0, _nb_traits);
@@ -1431,10 +1281,10 @@ bool TProtoQuanti::setContinuousMutationModel_full_pleio ()
     if(!readMatrixFromQuantiMutationMatrix(_mut_matrix)) return false;
 
     // fill and create mutation matrices --------------------------------------------------
-    int loc_pos, cov_pos = 0;
+    int loc_pos;
     size_t numRows = _mut_matrix.size();
 
-    if(_mutationIsLocusSpecific) {
+    if(_mutationVarianceIsLocusSpecific) {
       // set a new mutation matrix for each locus separately
       //each row of the input matrix will be used as a locus-specific m-matrix
       allocate_gsl_mutation_matrix_space(_nb_locus);
@@ -1564,9 +1414,10 @@ bool TProtoQuanti::setContinuousMutationModel_var_pleio ()
       if(!setMutationSigmaFromQuantiMutationVariance()) return false;
 
       //check if variance are locus-specific
-      _mutationIsLocusSpecific = (_mutation_sigma.nrows() > 1);
+      _mutationVarianceIsLocusSpecific = (_mutation_sigma.nrows() > 1);
 
       // we need one m-matrix per locus if locus is pleiotropic
+      // even if all have same variance and _mutationVarianceIsLocusSpecific = false bcse PD varies among loci
       for(unsigned int loc = 0; loc < _nb_locus; loc++){
 
         pleio_deg = _locus_table[loc][1];
@@ -1574,7 +1425,7 @@ bool TProtoQuanti::setContinuousMutationModel_var_pleio ()
         if(pleio_deg > 1) {
           //set the M-matrix for all pleiotropic loci, even though it is not used when PD == 2
           //setting the mutation matrix
-          _gsl_mutation_matrix[loc] = set_gsl_mutation_matrix_from_sigma(loc, pleio_deg);
+          _gsl_mutation_matrix[loc] = set_gsl_mutation_matrix_from_sigma(loc , pleio_deg);
 
           set_mutation_matrix_decomposition(loc, pleio_deg);
 
@@ -1611,7 +1462,7 @@ bool TProtoQuanti::setContinuousMutationModel_var_pleio ()
     int numVarInRow;
     int numRows = _mut_matrix.size();
     int numCovariance;
-    int loc_pos, cov_pos = 0;
+    int loc_pos;
 
     // set the mutation matrix for each locus separately
     for(unsigned int loc = 0; loc < _nb_locus; loc++){
@@ -1623,25 +1474,30 @@ bool TProtoQuanti::setContinuousMutationModel_var_pleio ()
       numVarInRow = _mut_matrix[loc_pos].size();       // number of diagonal elements
       numCovariance = (pleio_deg - 1)*pleio_deg/2; // number of off-diagonal elements
 
-      if( numVarInRow != pleio_deg || numVarInRow != numCovariance + pleio_deg) {
-        return error("number of values for locus %i in \"quanti_mutation_matrix\" at row %i\
-does not match with its pleiotropic degree of %i \n", loc+1, loc_pos+1, pleio_deg);
+      // we accept 1 value (same var on all traits, no covar), pleio_deg values, or pleio_deg +numCovariance values:
+      if( numVarInRow > 1 && numVarInRow != (int)pleio_deg && numVarInRow != (numCovariance + (int)pleio_deg) ){
+        return error("number of values (%i) for locus %i in \"quanti_mutation_matrix\" at row %i \
+does not match with its pleiotropic degree of %i \n", numVarInRow, loc+1, loc_pos+1, pleio_deg);
       }
 
 #ifdef _DEBUG_
       //    Print out mut_matrix for debugging purposes
-      cout << "_mut_matrix for locus " << loc_pos+1 << "\n";
+      message("\nquant::input M-matrix for locus %i\n", loc_pos+1);
       for(unsigned int j=0; j<_mut_matrix[loc_pos].size(); ++j){
-        cout << _mut_matrix[loc_pos][j] << " | ";
+        message("%.3f | ",_mut_matrix[loc_pos][j]);
       }
-      cout << endl;
+      message("\n");
 #endif
 
-      for(unsigned int i = 0; i < pleio_deg; i++)  // first pleio_deg elements are the per-trait mut variance
-        _mutation_sigma.set(loc, i, sqrt(_mut_matrix[loc_pos][i]) );
+      // we build the varcov vector in case only a single variance was passed:
+      vector<double> varcov(pleio_deg);
 
-      //set the mutation matrix:
-      _gsl_mutation_matrix[loc] = set_gsl_mutation_matrix(pleio_deg, _mut_matrix[loc_pos]);
+      for(unsigned int i = 0; i < pleio_deg; i++) { // first pleio_deg elements are the per-trait mut variance
+        _mutation_sigma.set(loc, i, sqrt(_mut_matrix[loc_pos][ i%numVarInRow]) ); //recycle if single value passed
+        varcov[i] = _mut_matrix[loc_pos][ i%numVarInRow];
+      }
+      //set the mutation matrix: we either pass a pleio_deg copied set of a single variance or the original M-matrix
+      _gsl_mutation_matrix[loc] = set_gsl_mutation_matrix(pleio_deg, (numVarInRow == 1 ? varcov : _mut_matrix[loc_pos] ) );
 
       set_mutation_matrix_decomposition(loc, pleio_deg);
 
@@ -1650,12 +1506,12 @@ does not match with its pleiotropic degree of %i \n", loc+1, loc_pos+1, pleio_de
       }
 
 #ifdef _DEBUG_
-      cout << "\n_gsl_mutation_matrix for locus " << loc+1 << " \n";
+      message("quant::GSL M-matrix for locus %i\n", loc+1);
       for(unsigned int i=0; i<pleio_deg; ++i){
         for(unsigned int j=0; j<pleio_deg; ++j){
-          cout << gsl_matrix_get(_gsl_mutation_matrix[loc],i,j) << " | ";
+          message("%.3f | ",gsl_matrix_get(_gsl_mutation_matrix[loc],i,j));
         }
-        cout << endl;
+        message("\n");
       }
 #endif
 
@@ -1665,7 +1521,7 @@ does not match with its pleiotropic degree of %i \n", loc+1, loc_pos+1, pleio_de
       //  _mutation_matrix[loc].show_up();
       message("-- MMatrix decomposition:\n");
       for(unsigned int i = 0; i < pleio_deg; i++)
-        cout<<gsl_vector_get(_eval[loc],i)<<" ";
+        message("%.3f ", gsl_vector_get(_eval[loc],i));
       cout<<endl;
       if(_nb_traits == 2)
         message("-- mutation correlation: %f\n", _mutation_correlation.get(0,loc) ) ;
@@ -1697,11 +1553,14 @@ bool TProtoQuanti::setContinuousMutationModel_no_pleio ()
     }
       // the variance are passed as single values because they apply to all traits equally
       // the sqrt-variance(s) are stored in _mutation_sigma, can be locus-specific
+#ifdef _DEBUG_
+    message("quant::setting mutation variance (param is set).\n");
+#endif
 
       if(!setMutationSigmaFromQuantiMutationVariance_no_pleio()) return false;
 
       //check if variance are locus-specific
-      _mutationIsLocusSpecific = (_mutation_sigma.nrows() > 1);
+      _mutationVarianceIsLocusSpecific = (_mutation_sigma.nrows() > 1);
 
   } //_end_ if quanti_mutation_variance is set
 
@@ -1712,6 +1571,259 @@ bool TProtoQuanti::setContinuousMutationModel_no_pleio ()
   } // END if(get_parameter("quanti_mutation_matrix")->isSet())
   else if(!get_parameter("quanti_mutation_variance")->isSet()) {
     return error("\"quanti_mutation_variance\" must be specified for the non-pleiotropic model of quantitative loci!\n");
+  }
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setMutationCorrelation
+// ----------------------------------------------------------------------------------------
+bool TProtoQuanti::setMutationCorrelation ()
+{
+  //---------------------------------------------------------------------------------------
+  // MUTATIONAL CORRELATION
+
+  //  temporary TMatrix for parameters read-in
+  TMatrix tmp_mat;
+
+  _mutation_correlation.reset(1, _nb_locus); // sets all elements to 0
+
+  if(get_parameter("quanti_mutation_correlation")->isSet()) {
+
+    if( get_parameter("quanti_mutation_matrix")->isSet() ){
+
+      warning("\"quanti_mutation_correlation\" and \"quanti_mutation_matrix\" are set, we only use the mutation matrix. \"quanti_mutation_correlation\" is ignored.");
+
+    } else if (_nb_traits == 1) {
+
+      warning("\"quanti_mutation_correlation\" is set but only one trait is modeled. Parameter is ignored.");
+
+    } else {
+
+      if(get_parameter("quanti_mutation_correlation")->isMatrix()) {
+
+        get_parameter("quanti_mutation_correlation")->getMatrix(&tmp_mat);
+
+        if(tmp_mat.nrows() > 1)
+          return error("\"quanti_mutation_correlation\" must be an array with one row. The matrix has %i rows.\n", tmp_mat.nrows());
+
+        if(tmp_mat.ncols() > _nb_locus)
+          return error("\"quanti_mutation_correlation\" accepts an array with as many values as the number of loci. \
+The array has %i values.\n", tmp_mat.ncols());
+
+        if(tmp_mat.ncols() < _nb_locus)
+          warning("\"quanti_mutation_correlation\" received an array with less values (%i) than the number of loci (%i). \
+The values will be recycled among loci.", tmp_mat.ncols(), _nb_locus);
+
+        _mutation_correlation.copy_recycle(tmp_mat);
+
+      } else { // not a matrix but a single value
+
+        double val = get_parameter_value("quanti_mutation_correlation");
+
+        if(val < -1.0 || val > 1.0)
+          return error("quant::value assigned to \"quanti_mutation_correlation\" must be within [-1, 1].\n");
+
+        _mutation_correlation.assign( val );
+
+      }
+
+    }
+  } // _end_ if param->isSet()
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setMutationSigmaFromQuantiMutationVariance
+// ----------------------------------------------------------------------------------------
+bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance ()
+{
+
+  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality: ");
+
+  if(get_parameter("quanti_mutation_variance")->isMatrix()) {
+
+#ifdef _DEBUG_
+    message("\nquant::found locus-specific mutation variance (param is matrix).\n");
+#endif
+
+    TMatrix tmp;
+
+    get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
+
+    message("%i x %i\n",tmp.nrows(), tmp.ncols());
+
+    if(tmp.nrows() > 1) {
+      error("\"quanti_mutation_variance\" must be an array with a single row and as many columns as the number of loci.\
+The matrix passed has %i rows.\n", tmp.nrows());
+
+      error("Note: use \"quanti_mutation_matrix\" to specify different variance-covariance parameters for different traits\n");
+      return false;
+    }
+
+    if(tmp.ncols() > _nb_locus)
+      return error("\"quanti_mutation_variance\" accepts an array with max. as many values as the number of loci. \
+The array has %i columns.\n", tmp.ncols());
+
+    if(tmp.ncols() < _nb_locus)
+      warning("\"quanti_mutation_variance\" received an array with less values (%i) than the number of loci (%i). \
+The values will be recycled among loci.", tmp.ncols(), _nb_locus);
+
+    // using an array means that the mutation effect size is different among loci
+    // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
+
+    _mutation_sigma.reset(_nb_locus, _nb_traits);
+
+    message("quant::setting locus-specific mutation variance\n");
+
+    // copy the values for each locus to all traits equally
+    for(unsigned int i = 0; i < _nb_locus; ++i) {
+
+      if(tmp.get(0, i%_nb_locus) < 0)
+        return error("quant::values assigned to \"quanti_mutation_variance\" must by > 0.\n");
+
+      _mutation_sigma.set_row(i, sqrt( tmp.get(0, i%_nb_locus) ) );
+    }
+
+  } else { // not a matrix but a single value, the matrix has a single row
+
+    message("1 x 1\nquant::setting equal mutation variance on all traits and for all loci\n");
+
+    if(get_parameter_value("quanti_mutation_variance") < 0)
+      return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
+
+    _mutation_sigma.reset(1, _nb_traits, sqrt( get_parameter_value("quanti_mutation_variance") ));
+
+  }
+
+#ifdef _DEBUG_
+  message("quant::mutation sigma matrix:\n");
+  _mutation_sigma.show_up();
+#endif
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setMutationSigmaFromQuantiMutationVariance
+// ----------------------------------------------------------------------------------------
+bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
+{
+  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality for non-pleiotropic loci: ");
+
+  if(get_parameter("quanti_mutation_variance")->isMatrix()) {
+
+    TMatrix tmp;
+
+    get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
+
+    message("%i x %i\n",tmp.nrows(), tmp.ncols());
+
+    if(tmp.nrows() > _nb_traits)
+      return error("\"quanti_mutation_variance\" has more rows than the number of traits for non-pleiotropic loci. Ignoring extra rows.\n", tmp.nrows());
+
+    if(tmp.ncols() > _nb_locus)
+      return error("\"quanti_mutation_variance\" has more columns than the number of loci. The matrix has %i columns.\n", tmp.ncols());
+
+    if(tmp.ncols() < _nb_locus || tmp.nrows() < _nb_traits)
+      warning("\"quanti_mutation_variance\" received less values than expected from the number of loci or traits. \
+The values will be recycled among loci and traits.\n");
+
+    // using an array means the mutation effect size is different among loci
+    // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
+
+    message("quant::setting locus-specific mutation variance for non-pleiotropic loci\n");
+
+    _mutation_sigma.reset(_nb_locus, 1); //each locus is affecting one trait only
+
+    TMatrix expanded_mat(_nb_traits, _nb_locus);
+
+    // copy elements at the right place when provided as trait-specific variance per block of loci, for instance.
+    expanded_mat.copy_recycle(tmp);
+
+    // copy trait-specific variances into the mutation sigma matrix first column
+    for(unsigned int i = 0; i < _nb_traits; ++i) {
+      for(unsigned int j = 0, pos =  _trait_table[i][0]; j < _trait_table[i].size(); ++j, ++pos){
+
+        if(expanded_mat.get(i,pos) < 0)
+          return error("quant::values assigned to \"quanti_mutation_variance\" must by > 0.\n");
+
+        _mutation_sigma.set(pos, 0, sqrt(expanded_mat.get(i,pos)));
+      }
+    }
+
+  } else { // not a matrix but a single value, the matrix has a single row
+
+    message("1 x 1\nquant::setting equal mutation variance across all quantitative loci\n");
+
+    if(get_parameter_value("quanti_mutation_variance") < 0)
+      return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
+
+    _mutation_sigma.reset(1, 1, sqrt( get_parameter_value("quanti_mutation_variance") ));
+
+  }
+
+#ifdef _DEBUG_
+  message("quant::mutation sigma matrix:\n");
+  _mutation_sigma.show_up();
+#endif
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// readMatrixFromQuantiMutationMatrix
+// ----------------------------------------------------------------------------------------
+bool TProtoQuanti::readMatrixFromQuantiMutationMatrix  (vector<vector<double>>& varmat)
+{
+  message("quant::found \"quanti_mutation_matrix\" in input, analyzing the matrix for pleiotropic loci\n");
+
+  get_parameter("quanti_mutation_matrix")->getVariableMatrix(&varmat);
+
+  // check dimensionality of the matrix: ------------------------------------------------
+  size_t numRows = varmat.size();
+  size_t numEl;
+  size_t maxNumEl = varmat[0].size(); //number of elements in the first row, as a start
+  bool rowsAreDifferent = false;
+
+  int numCovariance = (_nb_traits - 1)*_nb_traits/2; // number of off-diagonal elements
+
+  for(size_t i = 0; i < numRows; ++i) {
+
+    numEl = varmat[i].size();
+
+    if(_pleio_type == 1) {  //full pleio
+      if( numEl != _nb_traits || numEl != numCovariance + _nb_traits) {
+        return error("number of values in \"quanti_mutation_matrix\" at row %i\
+does not match with the pleiotropic degree of %i. Rows must contain either %i or %i variance-covariance values.\n",
+i+1, _nb_traits, _nb_traits, _nb_traits + numCovariance);
+      }
+    }
+
+    if(maxNumEl != numEl) rowsAreDifferent = true;
+
+    maxNumEl = max(numEl, maxNumEl);
+
+  }
+
+  // assess if locus-specific matrices have been provided:
+  if(numRows == _nb_traits && maxNumEl == _nb_traits && !rowsAreDifferent) {
+
+    if(_pleio_type == 1)
+      message("quant::\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix. It will be used for all loci equally.\n");
+
+    if(_pleio_type == 2)
+      warning("\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix but loci have variable pleiotropy. \
+The matrix will be interpreted as a set of locus-specific mutation matrices.");
+
+    _mutationVarianceIsLocusSpecific = false;
+
+  } else {
+
+    message("quant::\"quanti_mutation_matrix\" is not a square, num. traits x num. traits matrix. Rows will be treated as locus-specific mutation matrices.");
+
+    if( numRows > _nb_locus )
+      return error("\"quanti_mutation_matrix\" has too many rows, it must be a matrix with max num. rows = \"quanti_loci\" or \"quanti_traits\" \n");
+
+    _mutationVarianceIsLocusSpecific = true;
   }
 
   return true;
@@ -1741,9 +1853,15 @@ void TProtoQuanti::allocate_gsl_mutation_matrix_space (unsigned int num_loc)
 // ----------------------------------------------------------------------------------------
 void TProtoQuanti::deallocate_gsl_mutation_matrix_space()
 {
+
+  unsigned int SIZE = 1;
+
+  if(_mutationVarianceIsLocusSpecific) // this should represent the state of the simulation which did the allocation
+    SIZE = _nb_locus;
+
   if(_gsl_mutation_matrix){
 
-    for(unsigned int i = 0; i < _nb_locus; ++i)
+    for(unsigned int i = 0; i < SIZE; ++i)
       if(_gsl_mutation_matrix[i]) gsl_matrix_free(_gsl_mutation_matrix[i]);
 
     delete [] _gsl_mutation_matrix;
@@ -1751,28 +1869,28 @@ void TProtoQuanti::deallocate_gsl_mutation_matrix_space()
   }
 
   if(_evect) {
-    for(unsigned int i = 0; i < _nb_locus; ++i)
+    for(unsigned int i = 0; i < SIZE; ++i)
       if(_evect[i]) gsl_matrix_free(_evect[i]);
     delete [] _evect;
     _evect = NULL;
   }
 
   if(_eval){
-    for(unsigned int i = 0; i < _nb_locus; ++i)
+    for(unsigned int i = 0; i < SIZE; ++i)
       if(_eval[i]) gsl_vector_free(_eval[i]);
     delete [] _eval;
     _eval = NULL;
   }
 
   if(_effects_multivar) {
-    for(unsigned int i = 0; i < _nb_locus; ++i)
+    for(unsigned int i = 0; i < SIZE; ++i)
       if(_effects_multivar[i]) gsl_vector_free(_effects_multivar[i]);
     delete [] _effects_multivar;
     _effects_multivar = NULL;
   }
 
   if(_ws) {
-    for(unsigned int i = 0; i < _nb_locus; ++i)
+    for(unsigned int i = 0; i < SIZE; ++i)
       if(_ws[i]) gsl_vector_free(_ws[i]);
     delete [] _ws;
     _ws = NULL;
@@ -1793,7 +1911,7 @@ gsl_matrix* TProtoQuanti::set_gsl_mutation_matrix (unsigned int pleio_deg, const
 
   for(unsigned int i = 0; i < pleio_deg; ++i){
 
-    //set the diagonal = variances, we know they are the first _nb_traits elements in the matrix
+    //set the diagonal = variances, we know they are the first pleio_deg elements in the matrix
     gsl_matrix_set(mat,i,i,varcov[i]);
 
     if (numEl == numCovariance + pleio_deg ) { // covariance values also provided, set the off-diagonal
@@ -1806,7 +1924,7 @@ gsl_matrix* TProtoQuanti::set_gsl_mutation_matrix (unsigned int pleio_deg, const
 
     } else {
       // no covariance provided in input, set off-diagonal to zero
-      for(unsigned long int j = i+1; j < pleio_deg && cov_pos < numEl; ++j){
+      for(unsigned long int j = i+1; j < pleio_deg ; ++j){
         gsl_matrix_set(mat,i,j,0);
         gsl_matrix_set(mat,j,i,0); // the matrix is symmetrical
       }
@@ -1828,12 +1946,27 @@ gsl_matrix* TProtoQuanti::set_gsl_mutation_matrix_from_sigma (unsigned int loc, 
   vector<double> varcov(pleio_deg + numCov);
 
   // fill in the varcov array as a one-line matrix {{var1, var2, ..., covar12, covar13, ...}}
-  for(unsigned int i = 0, cov_pos = pleio_deg; i < pleio_deg; ++i) {
-    varcov[i] = _mutation_sigma.get(loc, i)*_mutation_sigma.get(loc, i);
 
-    for(unsigned int j = i; j < pleio_deg - 1; ++j)
-      varcov[cov_pos + j] = _mutation_correlation.get(0, loc) * _mutation_sigma.get(loc, i)*_mutation_sigma.get(loc, j+1);
+  // must be carefull as the mutation_sigma matrix may have only one row if variances are not locus specific
+  // check for locus specificity:
+  unsigned int pos = (_mutationVarianceIsLocusSpecific ? loc : 0);
+
+  unsigned int cov_pos = pleio_deg; //starting place where covariance are recorded, after the variances
+
+  for(unsigned int i = 0; i < pleio_deg; ++i) {
+    varcov[i] = _mutation_sigma.get(pos, i)*_mutation_sigma.get(pos, i);
+
+    for(unsigned int j = i; j < pleio_deg - 1 && cov_pos < (pleio_deg + numCov); ++j)
+      varcov[cov_pos++] = _mutation_correlation.get(0, loc) * _mutation_sigma.get(pos, i)*_mutation_sigma.get(pos, j+1);
   }
+
+#ifdef _DEBUG_
+  message("quanti:: Locus %i\n--setting mutation matrix from mutation variance and correlation\n", loc+1);
+  message("-- one-line reduced matrix:\n");
+  for(unsigned int i = 0; i < varcov.size(); ++i)
+    message("%.3f ",varcov[i]);
+  message("\n");
+#endif
 
   return set_gsl_mutation_matrix(pleio_deg, varcov);
 }
@@ -1856,7 +1989,7 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
 
  #ifdef _DEBUG_
    message("-- Mutation matrix eigenvalues:\n");
-   for(unsigned int i = 0; i < _nb_traits; i++)
+   for(unsigned int i = 0; i < pleio_deg; i++)
      cout<<gsl_vector_get(_eval[loc],i)<<" ";
    cout<<endl;
  #endif
@@ -1871,7 +2004,7 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
 
  #ifdef _DEBUG_
    // DEBUG OUTPUT ------------------------------------------------------
-   cout << "\n_gsl_mutation_matrix eigen values: ";
+   cout << "_gsl_mutation_matrix eigen values (sqrt-ed): ";
    for(unsigned int i = 0; i < pleio_deg; i++)
      cout<<gsl_vector_get(_eval[loc],i)<<" ";
    cout << "\n_gsl_mutation_matrix eigen vectors: \n";
@@ -1889,6 +2022,10 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
 bool TProtoQuanti::setDominanceParameters ()
 {
   TMatrix tmp_mat;
+
+#ifdef _DEBUG_
+  message("quant::setting dominance parameters\n");
+#endif
 
   if(get_parameter("quanti_dominance_model")->isSet())
   {
@@ -1998,6 +2135,19 @@ bool TProtoQuanti::setDominanceParameters ()
     break;
   }
 
+
+#ifdef _DEBUG_
+  message("quant::dominance model set to \"%s\"\n", (_dominance_model == 0 ? " no" : _dominance_model == 1 ? "0-h" : "1-k"));
+  if(_dominance_model) {
+
+    message("quant::dominance coefficients (trait x locus table, 20 first loci):\n");
+    for(unsigned int i = 0; i < _dominance_effects.nrows(); ++i)
+      for(unsigned int j = 0; j < _dominance_effects.ncols() && j < 20; ++j)
+        message("%.3f ", _dominance_effects.get(i,j));
+  }
+  message("\n");
+#endif
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -2015,7 +2165,11 @@ void TProtoQuanti::set_eVarianceSD (unsigned int trait, double SD)
 // ----------------------------------------------------------------------------------------
 double* TProtoQuanti::getMutationEffectMultivariateGaussian (unsigned int loc)
 {
+  // assert we are using the correct mutation environment
+  assert(get_locus_PD(loc) == _effects_multivar[0]->size);
+
   RAND::MultivariateGaussian(_eval[0], _evect[0], _ws[0], _effects_multivar[0]);
+
   return _effects_multivar[0]->data;
 }
 // ----------------------------------------------------------------------------------------
@@ -2023,7 +2177,11 @@ double* TProtoQuanti::getMutationEffectMultivariateGaussian (unsigned int loc)
 // ----------------------------------------------------------------------------------------
 double* TProtoQuanti::getMutationEffectMultivariateGaussianLocSpec (unsigned int loc)
 {
+  // assert we are using the correct mutation environment
+  assert(get_locus_PD(loc) == _effects_multivar[loc]->size);
+
   RAND::MultivariateGaussian(_eval[loc], _evect[loc], _ws[loc], _effects_multivar[loc]);
+
   return _effects_multivar[loc]->data;
 }
 // ----------------------------------------------------------------------------------------
@@ -2031,6 +2189,7 @@ double* TProtoQuanti::getMutationEffectMultivariateGaussianLocSpec (unsigned int
 // ----------------------------------------------------------------------------------------
 double* TProtoQuanti::getMutationEffectBivariateGaussian   (unsigned int loc)
 {
+  //no need to assert() as we are using a different set of containers and read from mutation_sigma directly
   RAND::BivariateGaussian(_mutation_sigma.get(0,0), _mutation_sigma.get(0,1), _mutation_correlation.get(0,0),
       &_effects_bivar[0], &_effects_bivar[1]);
   return &_effects_bivar[0];
@@ -2230,7 +2389,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
   //number of x-overs
   unsigned int nbRec = recTable.size();
 
-  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+//    cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
 
   // c is the chromosome number
   // stride is the number of loci considered so-far, sum of chromosome loci
@@ -2252,7 +2411,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
     // skip it if locus is not on this chromosome but a latter one
     for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
 
-      ind->copy_sequence_block(flipper, prevLoc, recTable[rec], parent);
+      ind->copy_sequence_block(SEX, flipper, prevLoc, recTable[rec], parent);
 
       // start position of the bloc of values to copy (_nb_traits values per locus)
  //     prev_bloc = prevLoc * _nb_traits;
@@ -2272,7 +2431,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
       flipper = !flipper;
     }
 
-    ind->copy_sequence_block(flipper, prevLoc, cEnd, parent);
+    ind->copy_sequence_block(SEX, flipper, prevLoc, cEnd, parent);
 
 //    prev_bloc = prevLoc * _nb_traits;
 //
@@ -2300,7 +2459,7 @@ inline void TProtoQuanti::inherit_free (sex_t SEX, TTQuanti* ind, const TTQuanti
 
   // copy the information for one locus at a time
   for(unsigned int i = 0; i < _nb_locus; ++i)
-    ind->copy_sequence_block(_all_chooser[i], i, i+1, parent);
+    ind->copy_sequence_block(SEX, _all_chooser[i], i, i+1, parent);
 
   // note that more than one value may be copied at a time because of pleiotropy
 }
@@ -2595,7 +2754,7 @@ inline void TProtoQuanti::mutate_no_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
   unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
-  unsigned int mut_locus, mut_all, pos;
+  unsigned int mut_locus, mut_all;
   double *effects;
 
   while(NbMut != 0) {
@@ -2644,12 +2803,14 @@ inline void TProtoQuanti::mutate_full_pleio (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
+//  cout<<" TProtoQuanti::mutate_var_pleio\n";
+
   unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
 
   while(NbMut != 0) {
+
     mut_locus = RAND::Uniform(_nb_locus);
     mut_all = RAND::RandBool();
 
@@ -2665,7 +2826,7 @@ inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
     NbMut--;
   }
 
-//  cout<<" TProtoQuanti::mutate_noHC_var_pleio::end\n";
+//  cout<<" TProtoQuanti::mutate_var_pleio::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_inplace_no_pleio
@@ -2674,7 +2835,7 @@ inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_inplace_full_pleio\n";
   unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
-  unsigned int mut_locus, mut_all, pos;
+  unsigned int mut_locus, mut_all;
   double *effects;
 
   while(NbMut != 0) {
@@ -2683,7 +2844,7 @@ inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 
     effects = (this->*_getMutationValues)(mut_locus);
 
-    ind->mutate_inplace( pos, mut_all, effects[0]);
+    ind->mutate_inplace( mut_locus, mut_all, effects[0]);
 
     NbMut--;
   }
@@ -2706,7 +2867,7 @@ inline void TProtoQuanti::mutate_inplace_full_pleio (TTQuanti* ind)
 
     effects = (this->*_getMutationValues)(mut_locus);
 
-    pos = mut_locus*_nb_traits;
+    pos = mut_locus*_nb_traits; //start location of the locus in the sequence
 
     //cycle through all alleles at the mutated locus, depending on the PD of the locus
     for(unsigned int i = 0; i < _nb_traits; ++i, ++pos) {
@@ -2874,7 +3035,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
     if(_writer == NULL) _writer = new TTQuantiFH(this);
 
-    if(get_parameter("quanti_output")->getArg().find("snp_") && get_allele_model() > 1 )
+    if(get_parameter("quanti_output")->getArg().find("snp_") != string::npos && get_allele_model() > 1 )
       fatal("trait quant::SNP genotypes can only be printed out for di-allelic quantitative loci\n");
 
     _writer->setOutputOption(get_parameter("quanti_output")->getArg());
@@ -2985,7 +3146,7 @@ inline void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
 inline void TTQuanti::set_value ()
 {
 //  cout<<" TTQuanti::set_value\n";
-  for (int i = 0; i < _myProto->get_nb_traits(); ++i) {
+  for (unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
     _phenotypes[i] = _myProto->get_phenotypic_value(this, i); //(_myProto->*_myProto->_set_trait_value_func_ptr)(this, i);
   }
 //  cout<<" TTQuanti::set_value::end\n";
@@ -3056,7 +3217,7 @@ bool TTQuanti_continuous::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_continuous::get_allele_value (int loc, int all) const
 {
-  assert(loc < _myProto->get_seq_length() && all < 2);
+  assert(loc < (int)_myProto->get_seq_length() && all < 2);
   return _sequence[all][loc];
 }
 // ----------------------------------------------------------------------------------------
@@ -3074,28 +3235,30 @@ inline void TTQuanti_continuous::init ()
 {  
   reset();
 
-  _sequence = new double*[2];
+  _sequence = new double* [2];
   _sequence[0] = new double [ _myProto->get_seq_length()];
   _sequence[1] = new double [ _myProto->get_seq_length()];
 
   _phenotypes = new double [_myProto->get_nb_traits()];
 
+  memset(_phenotypes, 0.0, _myProto->get_nb_traits());
 }
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti_continuous::reset ()
 {
+
+//  cout<<"TTQuanti_continuous::reset ()::_sequence="<<_sequence<<endl;
   if(_sequence) {
-    delete [] _sequence[0];
-    delete [] _sequence[1];
+//    cout<<"TTQuanti_continuous::reset ():: sequence[0]="<<_sequence[0]<<"; sequence[1]="<<_sequence[1]<<endl;
+    delete [] _sequence[0]; _sequence[0] = 0;
+    delete [] _sequence[1]; _sequence[1] = 0;
     delete [] _sequence;
     _sequence = NULL;
   }
-
   if(_phenotypes) delete [] _phenotypes;
   _phenotypes = NULL;
-
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype
@@ -3146,8 +3309,8 @@ inline double TTQuanti_continuous_full_pleio::get_additive_genotype (const unsig
 
   for(unsigned int j = 0; j < _myProto->get_nb_locus(); ++j) {
     // alleles are ordered locus-trait: seq[0]:l0t0,l0t1,l0t2, ..., l1t0,l1t1,l1t2, ...
-    loc += _myProto->get_nb_traits(); // stride size on the genome, between loci
     genotype +=  _sequence[0][loc] + _sequence[1][loc];
+    loc += _myProto->get_nb_traits(); // stride size on the genome, between loci
   }
 
   return genotype;
@@ -3162,8 +3325,8 @@ double TTQuanti_continuous_full_pleio::get_dominant_genotype (const unsigned int
   double genotype = 0;
 
   for(unsigned int j = 0; j < _myProto->get_nb_locus(); ++j) {
-    loc += _myProto->get_nb_traits(); // stride size on the genome, between loci
     genotype += _myProto->get_genotype_with_dominance( _sequence[0][loc] , _sequence[1][loc], j, trait);
+    loc += _myProto->get_nb_traits(); // stride size on the genome, between loci
   }
 
   return genotype;
@@ -3171,11 +3334,11 @@ double TTQuanti_continuous_full_pleio::get_dominant_genotype (const unsigned int
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (unsigned int chromosome,
+inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   double *orig = (double*)parent->get_sequence()[chromosome];
-  double *seq = _sequence[chromosome];
+  double *seq = _sequence[SEX];
   unsigned int from_pos = from_locus * _myProto->get_nb_traits();
 
   assert(to_locus > from_locus);
@@ -3210,13 +3373,13 @@ inline void TTQuanti_continuous_full_pleio::init_sequence ()
 
   unsigned int pos = 0;
 
-  for(unsigned int j = 0; j < _myProto->get_nb_traits(); j++) {
+  for(unsigned int j = 0; j < _myProto->get_nb_traits(); ++j) {
     pos = j;
     //set the allele values from the init value, mutations may be added later
-    for(unsigned int i = 0; i < _myProto->get_nb_locus(); i++) {
-      pos += _myProto->get_nb_traits();
+    for(unsigned int i = 0; i < _myProto->get_nb_locus(); ++i) {
       _sequence[0][pos] = my_init[j];
       _sequence[1][pos] = my_init[j];
+      pos += _myProto->get_nb_traits();
     }
   }
 
@@ -3247,7 +3410,7 @@ inline void TTQuanti_continuous_full_pleio::init_sequence ()
 void TTQuanti_continuous_full_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (continuous, full pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -3322,7 +3485,7 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
   unsigned int size = 0;
   assert(to > from);
 
-  for (int i = from; i < to; ++i) {
+  for (unsigned int i = from; i < to; ++i) {
 
     size += _myProto->get_locus_PD(i);
 
@@ -3332,10 +3495,10 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
+inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   double *orig = (double*)parent->get_sequence()[chromosome];
-  double *seq = _sequence[chromosome];
+  double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
   size_t block_size = get_sequence_block_size(from_locus, to_locus);
@@ -3409,7 +3572,7 @@ inline void TTQuanti_continuous_var_pleio::init_sequence ()
 void TTQuanti_continuous_var_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (continuous, variable pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -3418,21 +3581,29 @@ void TTQuanti_continuous_var_pleio::show_up  ()
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
-  message("_sequence: \n0:");
+  message("genotype:");
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
-    }
-  }
-  message("\n1:");
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
-    }
-  }
+   for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
+
+     message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+           message("%i, ", _myProto->get_locus_ID(j, i));
+     }
+
+     message("\n[0]: ");
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+       message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+     }
+
+     message("\n[1]: ");
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+       message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+     }
+   }
+
   message("\n");
 
 }
@@ -3476,11 +3647,11 @@ inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_block (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
+inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
   double *orig = (double*)parent->get_sequence()[chromosome];
-  double *seq = _sequence[chromosome];
+  double *seq = _sequence[SEX];
 
   size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
 
@@ -3544,7 +3715,7 @@ inline void TTQuanti_continuous_no_pleio::init_sequence ()
 void TTQuanti_continuous_no_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (continuous, no pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -3553,21 +3724,29 @@ void TTQuanti_continuous_no_pleio::show_up  ()
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
-  message("_sequence: \n0:");
+  message("genotype:");
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
-    }
-  }
-  message("\n1:");
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
-    }
-  }
+   for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
+
+     message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+           message("%i, ", _myProto->get_locus_ID(j, i));
+     }
+
+     message("\n[0]: ");
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+       message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+     }
+
+     message("\n[1]: ");
+
+     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+       message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+     }
+   }
+
   message("\n");
 
 }
@@ -3679,7 +3858,7 @@ inline double TTQuanti_diallelic::get_allele_value (int position, int all) const
 {
   // beware that get_diallele_value() expects a locus ID, not a sequence position!!!
 
-  assert(position < _myProto->get_seq_length() && all < 2);
+  assert(position < (int)_myProto->get_seq_length() && all < 2);
 
   return _myProto->get_seq_diallele_value( position, (unsigned int)_sequence[all][position] );
 }
@@ -3834,16 +4013,27 @@ inline double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (unsigned int chromosome, unsigned int from_locus,
+inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
 
-  const bitstring* orig = (const bitstring*)parent->get_sequence()[chromosome];
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 
 //  size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
 
-  _sequence[chromosome].copy(*orig, from_locus, to_locus);
+//  cout<<"\nTTQuanti_diallelic_no_pleio::copy_sequence_block:: from "<<from_locus<<" to "<<to_locus
+//      <<"\n  parent["<<chromosome<<"]: ";
+//  orig.print();
+//  cout<<"  target["<<SEX<<"]: ";
+//  _sequence[SEX].print();
+//
+//  cout<<"copy from parent: "<<orig.to_string(from_locus, to_locus)<<endl;
+
+  _sequence[SEX].copy(orig, from_locus, to_locus);
+
+//  cout<<"target after copy: ";
+//  _sequence[SEX].print();
 
 //  memcpy(&seq[from_locus], &orig[from_locus], block_size);
 
@@ -3893,6 +4083,7 @@ inline void TTQuanti_diallelic_no_pleio::init_sequence ()
       }
     }
   }
+
 }
 // ----------------------------------------------------------------------------------------
 // show_up
@@ -3900,7 +4091,7 @@ inline void TTQuanti_diallelic_no_pleio::init_sequence ()
 void TTQuanti_diallelic_no_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (diallelic, no pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -3909,21 +4100,29 @@ void TTQuanti_diallelic_no_pleio::show_up  ()
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
-  message("_sequence: \n0:");
+  message("genotype:");
 
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+          message("%i, ", _myProto->get_locus_ID(j, i));
+    }
+
+    message("\n[0]: ");
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
-  }
-  message("\n1:");
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\n[1]: ");
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
+
   message("\n");
 
 }
@@ -3939,9 +4138,9 @@ inline double TTQuanti_diallelic_full_pleio::get_additive_genotype (const unsign
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
   for(unsigned int j = 0; j < L; ++j) {
-    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
+    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
   }
 
   return genotype;
@@ -3958,12 +4157,12 @@ inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsign
 
 
   for(unsigned int j = 0; j < L; ++j) {
-    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
     genotype += _myProto->get_genotype_with_dominance(
         _myProto->get_seq_diallele_value( pos, _sequence[0][pos] ),
         _myProto->get_seq_diallele_value( pos, _sequence[1][pos] ),
         j,
         trait);
+    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
   }
 
   return genotype;
@@ -3971,18 +4170,18 @@ inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (unsigned int chromosome, unsigned int from_locus,
+inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
 
-  const bitstring* orig = (const bitstring*)parent->get_sequence()[chromosome];
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 
   size_t block_size = (to_locus - from_locus)*_myProto->get_nb_traits();
 
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
-  _sequence[chromosome].copy(*orig, start_pos, start_pos + block_size);
+  _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
 
 }
 // ----------------------------------------------------------------------------------------
@@ -4040,7 +4239,7 @@ inline void TTQuanti_diallelic_full_pleio::init_sequence ()
 void TTQuanti_diallelic_full_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (diallelic, full pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -4049,21 +4248,23 @@ void TTQuanti_diallelic_full_pleio::show_up  ()
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
-  message("_sequence: \n0:");
+  message("_sequence:");
 
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\nt%i (%i loci):\n[0]: ",i+1, _myProto->get_num_locus(i));
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
-  }
-  message("\n1:");
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\n[1]: ");
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
+
   message("\n");
 
 }
@@ -4077,11 +4278,10 @@ inline double TTQuanti_diallelic_var_pleio::get_additive_genotype (const unsigne
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
-  unsigned int pos, locID;
+  unsigned int pos;
 
   for(unsigned int j = 0; j < L; ++j) {
     pos = _myProto->get_locus_seq_pos(j, trait);
-    locID = _myProto->get_locus_ID(j, trait);
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
   }
@@ -4118,7 +4318,7 @@ inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsig
   unsigned int size = 0;
   assert(to > from);
 
-  for (int i = from; i < to; ++i) {
+  for (unsigned int i = from; i < to; ++i) {
 
     size += _myProto->get_locus_PD(i);
 
@@ -4128,18 +4328,18 @@ inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsig
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (unsigned int chromosome, unsigned int from_locus,
+inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
 
-  const bitstring* orig = (const bitstring*)parent->get_sequence()[chromosome];
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 
   size_t block_size = get_sequence_block_size(from_locus, to_locus);
 
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
-  _sequence[chromosome].copy(*orig, start_pos, start_pos + block_size);
+  _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
 
 }
 // ----------------------------------------------------------------------------------------
@@ -4196,7 +4396,7 @@ inline void TTQuanti_diallelic_var_pleio::init_sequence ()
 void TTQuanti_diallelic_var_pleio::show_up  ()
 {
   message("\
-          Trait's type: QUANTI\n\
+          Trait's type: QUANTI (diallelic, variable pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
@@ -4205,21 +4405,29 @@ void TTQuanti_diallelic_var_pleio::show_up  ()
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
-  message("_sequence: \n0:");
+  message("genotype:");
 
   for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+          message("%i, ", _myProto->get_locus_ID(j, i));
+    }
+
+    message("\n[0]: ");
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
-  }
-  message("\n1:");
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
-    message("\nt%i:",i+1);
+
+    message("\n[1]: ");
+
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
+
   message("\n");
 
 }
@@ -5053,6 +5261,7 @@ void TTQuantiSH::setStats (age_t AGE)
 
     for(unsigned int t2 = t1 + 1; t2 < _nb_trait; t2++) {
 
+      //@TODO check use of meanGamong2
       meanGamong2 = my_mean (_pmeanG[t2], nb_patch);
 
       _covar[c] = my_covariance_no_nan(_pmeanG[t1], _pmeanG[t2], nb_patch, nb_patch);
@@ -5106,8 +5315,8 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
 //  TMatrix& snp_allele_values = _SHLinkedTrait->get_diallele_values();
 
-  unsigned int loc;
-  unsigned int nb_trait = _SHLinkedTrait->get_nb_traits();
+//  unsigned int loc;
+//  unsigned int nb_trait = _SHLinkedTrait->get_nb_traits();
   unsigned int seqLength = _SHLinkedTrait->get_seq_length();
 //  vector< vector<unsigned int> > ttable =_SHLinkedTrait->get_trait_table(); // for the locus position
 //  vector< vector<unsigned int> > tloctable = _SHLinkedTrait->get_trait_locus_table(); // for the locus ID
@@ -5125,6 +5334,8 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
     Qtrait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_SHLinkedTraitIndex));
 //    genes = (bitstring**)ind->getTrait(_SHLinkedTraitIndex)->get_sequence();
+
+    //@TODO Loop through traits for the SNP frequency calculations or not??
 
     //compute allele freq at all positions, we count allele 0 (freq 'p' is for trait-increasing allele)
     for(unsigned int i = 0; i < seqLength; ++i) {
@@ -5247,10 +5458,10 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
 #ifdef _DEBUG_
     message("TTQuantiSH::getVaNoDominance:: Va = %d\n",varA[TRAIT]);
 
-    TMatrix& allele_value = _SHLinkedTrait->get_diallele_values(); // nlocus x 2
+    const TMatrix& allele_value = _SHLinkedTrait->get_diallele_values(); // nlocus x 2
     double Vacheck = 0, a, d,avG;
     //compute the allele frequencies:
-    vector< double > freqs = getSNPalleleFreqInPatch(patch); //it has num locus x num traits elements, in a 1D array
+    vector< double > freqs = getSNPalleleFreqInPatch(patch, AGE); //it has num locus x num traits elements, in a 1D array
 
     for(unsigned int l = 0, pos; l < _nb_locus; ++l)
     {
@@ -5297,14 +5508,14 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
   //compute the allele frequencies:
   vector< double > freqs = getSNPalleleFreqInPatch(patch, AGE); //it has num locus x num traits elements, in a 1D array
 
-  unsigned int numLocus, l, pos, a1, a2;
+  unsigned int numLocus, pos, a1, a2;
 //  bitstring** genes;
   TTQuanti_diallelic* trait;
   const TMatrix& allele_value = _SHLinkedTrait->get_diallele_values(); // nlocus x 2
 //  vector< vector<unsigned int> > ttable =_SHLinkedTrait->get_trait_table(); // for the locus position
 //  vector< vector<unsigned int> > tloctable = _SHLinkedTrait->get_trait_locus_table(); // for the locus ID
 
-  double G, meanG,  varG;
+  double G, meanG; //,  varG;
   vector< double > genotypeValues[3];
   vector< double > genotypeFreq[3];
 
@@ -5499,10 +5710,10 @@ void TTQuantiFH::setOutputOption (string opt)
 {
   _output_option = opt;
 
-  if( !(_output_option == "genotypes" ||
-      _output_option == "genotype" ||
-      _output_option == "snp_genotypes" ||
-      _output_option == "snp_genotype" || _output_option == "1" || _output_option == "0"))
+  if( !(_output_option == "genotypes" ||   _output_option == "genotype" ||
+      _output_option == "snp_genotypes" || _output_option == "snp_genotype" ||
+      _output_option == "plink" ||         _output_option == "PLINK" ||
+      _output_option == "1"            ||  _output_option == "0"))
     fatal("option \"%s\" to parameter \"quanti_output\" is not recognized\n", opt.c_str());
 }
 // ----------------------------------------------------------------------------------------
@@ -5645,8 +5856,8 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
 
   double* Tval;
  // double **genes;
-  const TMatrix& allele_values = _FHLinkedTrait->get_diallele_values();
-  unsigned int loc, pos, nb_trait=_FHLinkedTrait->get_nb_traits(); //, nb_locus = _FHLinkedTrait->get_nb_locus();
+//  const TMatrix& allele_values = _FHLinkedTrait->get_diallele_values();
+  unsigned int pos, nb_trait=_FHLinkedTrait->get_nb_traits(); //, nb_locus = _FHLinkedTrait->get_nb_locus();
 
   for(int i = 0; i < patchNbr; i++) {
 
@@ -5682,7 +5893,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
 
               DA_trait = dynamic_cast<TTQuanti_diallelic*>(trait);
 
-              FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL);
+              FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
 
             }
           }
@@ -5733,12 +5944,11 @@ void TTQuantiFH::write_PLINK ()
 
     current_patch = _pop->getPatch(i);
 
-    if( _pop->getCurrentAge() & ADULTS)
-      print_PLINK_PED(PED, ADLTx, current_patch);
-
     if( _pop->getCurrentAge() & OFFSPRG)
       print_PLINK_PED(PED, OFFSx, current_patch);
 
+    if( _pop->getCurrentAge() & ADULTS)
+      print_PLINK_PED(PED, ADLTx, current_patch);
   }
 
   PED.close();
@@ -5762,11 +5972,11 @@ void TTQuantiFH::write_PLINK ()
 
       current_patch = _pop->getPatch(i);
 
-      if( _pop->getCurrentAge() & ADULTS)
-        print_PLINK_FAM(FAM, ADLTx, current_patch);
-
       if( _pop->getCurrentAge() & OFFSPRG)
         print_PLINK_FAM(FAM, OFFSx, current_patch);
+
+      if( _pop->getCurrentAge() & ADULTS)
+        print_PLINK_FAM(FAM, ADLTx, current_patch);
     }
 
     FAM.close();
@@ -5842,7 +6052,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 //  double** seq;
   TTQuanti_diallelic* trait;
   char BASE[2] = {'A','G'};
-  const TMatrix& ref_all = _FHLinkedTrait->get_diallele_values();
+//  const TMatrix& ref_all = _FHLinkedTrait->get_diallele_values();
   unsigned int nb_trait = _FHLinkedTrait->get_nb_traits(), pos;
 
   // SPECIFICATION FOR THE .fam FILE = 6 first values in .ped files:
@@ -6006,7 +6216,7 @@ void TTQuantiFH::FHread (string& filename)
   unsigned int loc;
   age_idx stagex;
   unsigned int pop;
-  age_idx agex;
+//  age_idx agex;
   Individual *ind;
   double all0, all1, pheno, geno;
   double *seq[2];
@@ -6082,7 +6292,7 @@ void TTQuantiFH::FHread (string& filename)
       DA_trait = dynamic_cast<TTQuanti_diallelic*> (ind->getTrait(_FHLinkedTraitIndex));
 
       //have to make a binary sequence out of the data read:
-      for (int l = 0; l < seqLength; ++l) {
+      for (unsigned int l = 0; l < seqLength; ++l) {
 
         binseq[0].set(l, (seq[0][l] != _FHLinkedTrait->get_seq_diallele_value(l, 0)) );
         binseq[1].set(l, (seq[1][l] != _FHLinkedTrait->get_seq_diallele_value(l, 0)) );

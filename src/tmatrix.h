@@ -109,8 +109,8 @@ public:
   /**Sets all elements at row i to value val**/
   void set_row (unsigned int i, double val) {
     if( i < _rows)
-      for(unsigned int j = 0; j < _cols; ++j)
-        _val[i*_cols + j] = val;
+      for(unsigned int j = 0, stride = i*_cols; j < _cols; ++j)
+        _val[stride + j] = val;
     else
       error("TMatrix::set overflow!\n");
   }

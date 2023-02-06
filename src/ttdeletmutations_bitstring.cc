@@ -162,10 +162,10 @@ the forward mutation rate!\n");
   
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
-  
-    _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
 
-    return TTProtoWithMap::setGeneticMapParameters ("delet");
+  _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
+
+  return TTProtoWithMap::setGeneticMapParameters ("delet");
 }
 // ----------------------------------------------------------------------------------------
 // setSelectionParameters

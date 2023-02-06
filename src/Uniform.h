@@ -263,7 +263,7 @@ public:
   {
 #if defined(HAS_GSL) && !defined(HAS_SPRNG)
     
-    return gsl_ran_gaussian_ratio_method (r, sigma);
+    return gsl_ran_gaussian_ziggurat (r, sigma);
     
 #else
   /**From the GSL.*/

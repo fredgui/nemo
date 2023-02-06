@@ -79,7 +79,7 @@ public:
   virtual double            get_additive_genotype (const unsigned int trait) const = 0;
   virtual double            get_dominant_genotype (const unsigned int trait) const = 0;
   virtual double            get_full_genotype     (unsigned int trait) = 0;
-  virtual void              copy_sequence_block   (unsigned int chromosome, unsigned int from_pos, unsigned int to_pos, const TTQuanti *parent) = 0;
+  virtual void              copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_pos, unsigned int to_pos, const TTQuanti *parent) = 0;
   virtual void              mutate_add            (unsigned int position, unsigned int allele, double value) = 0;
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value) = 0;
   //accessors
@@ -106,10 +106,15 @@ public:
 //    message("CONSTRUCTOR::TTQuanti_continuous::CONSTRUCTOR\n");
   }
 
-  TTQuanti_continuous (const TTQuanti& T) : TTQuanti(T), _sequence(0) {}
-//  {  message("COPY CONSTRUCTOR::TTQuanti_continuous::COPY CONSTRUCTOR\n"); }
+  TTQuanti_continuous (const TTQuanti& T) : TTQuanti(T), _sequence(0)
+  {
+//    message("COPY CONSTRUCTOR::TTQuanti_continuous::COPY CONSTRUCTOR\n");
+  }
 
-  virtual ~TTQuanti_continuous () {reset();}
+  virtual ~TTQuanti_continuous () {
+//    message("DESTRUCTOR::TTQuanti_continuous::DESTRUCTOR\n");
+    reset();
+  }
   
   //implements TTrait:
   virtual   void            reset ();
@@ -156,7 +161,9 @@ public:
 //    message("COPY CONSTRUCTOR::TTQuanti_continuous_full_pleio::COPY CONSTRUCTOR\n");
   }
 
-  virtual ~TTQuanti_continuous_full_pleio() {reset();}
+  virtual ~TTQuanti_continuous_full_pleio() {
+//    message("DESTRUCTOR::TTQuanti_continuous_full_pleio::DESTRUCTOR\n");
+  }
 
   //TTtrait implementation:
   virtual void            init_sequence ();
@@ -166,7 +173,7 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 //  virtual void            draw_mutation_at_locus(unsigned int locus, unsigned int allele);
 };
 // ------------------------------------------------------------------------------
@@ -185,7 +192,7 @@ public:
 //    message("COPY CONSTRUCTOR::TTQuanti_continuous_var_pleio::COPY CONSTRUCTOR\n");
   }
 
-  virtual ~TTQuanti_continuous_var_pleio() {reset();}
+  virtual ~TTQuanti_continuous_var_pleio() {}
 
   unsigned int            get_sequence_block_size (unsigned int from, unsigned int to);
 
@@ -197,7 +204,7 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 //  virtual void            draw_mutation_at_locus(unsigned int locus, unsigned int allele);
 };
 // ------------------------------------------------------------------------------
@@ -215,7 +222,7 @@ public:
   TTQuanti_continuous_no_pleio(const TTQuanti_continuous_no_pleio& TT) : TTQuanti_continuous(TT) {}
 //  {message("COPY CONSTRUCTOR::TTQuanti_continuous_no_pleio::COPY CONSTRUCTOR\n");}
 
-  virtual ~TTQuanti_continuous_no_pleio() {reset();}
+  virtual ~TTQuanti_continuous_no_pleio() {}
 
   //TTtrait implementation:
   virtual void init_sequence ();
@@ -225,7 +232,7 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 //  virtual void            draw_mutation_at_locus(unsigned int locus, unsigned int allele);
 };
 // ------------------------------------------------------------------------------
@@ -240,7 +247,7 @@ public:
 
   TTQuanti_continuous_single (const TTQuanti_continuous_single& TT) : TTQuanti_continuous(TT) {}
 
-  virtual ~TTQuanti_continuous_single () {reset();}
+  virtual ~TTQuanti_continuous_single () {}
 
   //TTtrait implementation:
   virtual void init_sequence ();
@@ -250,7 +257,7 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 
 };
 
@@ -276,6 +283,8 @@ public:
   bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
   void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
   void                      set_bit_sequence (const bitstring* inseq);
+  const bitstring&          get_bit_sequence (bool chromosome) const
+                               {return _sequence[chromosome];}
   //implements TTrait:
   virtual   void            reset ();
   virtual   void            init  ();
@@ -322,7 +331,7 @@ public:
   TTQuanti_diallelic_no_pleio(const TTQuanti_diallelic_no_pleio& TT) : TTQuanti_diallelic(TT) {}
 //  {message("COPY CONSTRUCTOR::TTQuanti_diallelic_no_pleio::COPY CONSTRUCTOR\n");}
 
-  virtual ~TTQuanti_diallelic_no_pleio() {reset();}
+  virtual ~TTQuanti_diallelic_no_pleio() {}
 
   //TTtrait implementation:
   virtual void init_sequence ();
@@ -332,7 +341,7 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -346,7 +355,7 @@ public:
 
   TTQuanti_diallelic_full_pleio (const TTQuanti_diallelic_full_pleio& TT) : TTQuanti_diallelic(TT) {}
 
-  virtual ~TTQuanti_diallelic_full_pleio () {reset();}
+  virtual ~TTQuanti_diallelic_full_pleio () {}
 
   //TTtrait implementation:
   virtual void init_sequence ();
@@ -356,8 +365,7 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
-
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -371,7 +379,7 @@ public:
 
   TTQuanti_diallelic_var_pleio (const TTQuanti_diallelic_var_pleio& TT) : TTQuanti_diallelic(TT) {}
 
-  virtual ~TTQuanti_diallelic_var_pleio () {reset();}
+  virtual ~TTQuanti_diallelic_var_pleio () {}
 
   unsigned int get_sequence_block_size (unsigned int from, unsigned int to);
 
@@ -383,8 +391,7 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
-
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
 
 
@@ -571,7 +578,7 @@ private:
   gsl_vector      **_ws;
   double          _effects_bivar[2];
   unsigned int    _doInitMutation;
-  bool            _mutationIsLocusSpecific; // a single mutation matrix for all loci
+  bool            _mutationVarianceIsLocusSpecific; // a single mutation matrix for all loci
   bool            _mutationEffectIsFixedDiAllele;   // bitstring sequence not storing effects
 
   unsigned int    _dominance_model;

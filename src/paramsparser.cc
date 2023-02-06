@@ -952,7 +952,7 @@ string ParamsParser::runif (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("runif(): first argument must be a positive integer in: runif(%s)\n", argstr.c_str());
 
 
@@ -1023,13 +1023,18 @@ string ParamsParser::rnorm (const string& argstr)
 
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "rnorm", syntax, true);
 
+
+//    auto print = [this](const string& s){cout<<" getMacroArgs:: "<<s<<endl;};
+//
+//    for_each(macro_args.cbegin(), macro_args.cend(), print);
+
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
     fatal("rnorm(): first argument must be a positive integer in: rnorm(%s)\n", argstr.c_str());
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rnorm(): first argument must be a positive integer in: rnorm(%s)\n", argstr.c_str());
 
   // get the mean and sd values, if present
@@ -1070,7 +1075,6 @@ string ParamsParser::rnorm (const string& argstr)
 
   // compute the random deviates
   string out;
-
   auto draw = [mean, sd](){return tstring::dble2str(mean + RAND::Gaussian(sd));};
 
   for(unsigned int i = 0; i < num_deviates -1; ++i)
@@ -1099,7 +1103,7 @@ string ParamsParser::rpoiss (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rpois(): first argument must be a positive integer in: rpois(%s)\n", argstr.c_str());
 
 
@@ -1158,7 +1162,7 @@ string ParamsParser::rbernoul (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rbernoul(): first argument must be a positive integer in: rbernoul(%s)\n", argstr.c_str());
 
 
@@ -1217,7 +1221,7 @@ string ParamsParser::rexp (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rexp(): first argument must be a positive integer in: rexp(%s)\n", argstr.c_str());
 
 
@@ -1278,7 +1282,7 @@ string ParamsParser::rgamma (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rgamma(): first argument must be a positive integer in: rgamma(%s)\n", argstr.c_str());
 
 
@@ -1354,7 +1358,7 @@ string ParamsParser::rlognorm (const string& argstr)
 
   num_deviates = tstring::str2uint(macro_args[0]);
 
-  if(!num_deviates > 0)
+  if(!(num_deviates > 0))
     fatal("rlognorm(): first argument must be a positive integer in: rlognorm(%s)\n", argstr.c_str());
 
 

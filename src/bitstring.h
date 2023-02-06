@@ -48,6 +48,7 @@
 #define BITSET_WORDS(__n) _GLIBCPP_BITSET_WORDS(__n)
 #endif
 
+
 #define MASK ULLONG_MAX
 
 //define MASK = (BITS_PER_WORD == 64 ? 0xFFFFFFFFFFFFFFFF : 0xFFFFFFFF)
@@ -340,11 +341,63 @@ public:
     
   }
   
+  std::string to_string() const
+  {
+    const char one = '1';
+    std::string result;
+
+    result.assign(_size, '0');
+
+    for(size_t i = 0; i < _size; ++i) {
+      if(_data[ i / BITS_PER_WORD ] & ( 1UL << ( i % BITS_PER_WORD ) ))
+        result[i] = one;
+    }
+
+    return result;
+  }
+
+  std::string to_string(size_t from, size_t to) const
+  {
+    assert(from < to && to < _size+1);
+
+    const char one = '1';
+
+    size_t len = to - from;
+
+    std::string result;
+
+    result.assign(len, '0');
+
+    for(size_t i = from, s = 0; i < to && s < len; ++i, ++s) {
+      if(_data[ i / BITS_PER_WORD ] & ( 1UL << ( i % BITS_PER_WORD ) ))
+        result[s] = one;
+    }
+    return result;
+  }
+
+  void print (size_t from, size_t to) const
+  {
+    assert(from < to && to < _size+1);
+    for(unsigned int i = from; i < to; ++i)
+      std::cout<< (bool)(_data[ i / BITS_PER_WORD ] & ( 1UL << ( i % BITS_PER_WORD ) ));
+    std::cout<<std::endl;
+  }
+
+  void print() const
+  {
+    for(unsigned int i = 0; i < _size; ++i)
+      std::cout<< (bool)(_data[ i / BITS_PER_WORD ] & ( 1UL << ( i % BITS_PER_WORD ) ));
+    std::cout<<std::endl;
+  }
+
 private:
-  
+  /**Number of bits in the sequence*/
   size_t _size;
+  
+  /**Number of _ul-long Words necessary to hold the _size bits.*/
   size_t _words;
   
+  /**The sequence.*/
   _ul *_data;
   
   
