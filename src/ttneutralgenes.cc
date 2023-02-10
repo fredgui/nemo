@@ -367,7 +367,7 @@ inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, con
 // ----------------------------------------------------------------------------------------
 inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, const unsigned char** parent)
 {
-  register unsigned int prevLoc = 0, chrm_bloc;
+  register unsigned int prevLoc = 0, cEnd;
   register bool flipper;
 
   vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
@@ -375,28 +375,37 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, cons
 
   unsigned int nbRec = recTable.size();
 
-//    cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<"\n +++ nb Rec = "
-//         << nbRec-1 << "\n    (recLoc[0]=" << recTable[0] << ")" << endl;
+#ifdef _REC_DEBUG_
+  cout << "TProtoNeutralGenes::inherit_low; sex="<<SEX<<"\n +++ nb Rec = "
+      << nbRec-1 << "\n    (recLoc[0]=" << recTable[0] << ")" << endl;
+#endif
 
-  //  if (!nbRec) {
-  //    memcpy(&seq[0], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
-  //    return;
-  //  }
-  for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
+  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
 
     flipper = firstRecPos[c];
 
-    chrm_bloc = stride + _numLociPerChrmsm[c]; //number of loci considered so far
+    cEnd = cStart + _numLociPerChrmsm[c]; //number of loci considered so far
 
-    prevLoc = stride; //stride is the first locus of a chromosome
+    prevLoc = cStart; //stride is the first locus of a chromosome
 
+#ifdef _REC_DEBUG_
     //do recombination chromosome-wise
-//          cout<<"   --chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+    cout<<"   --chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+#endif
 
-    for(; rec < nbRec && recTable[rec] < chrm_bloc; rec++) {
+    for(; rec < nbRec && recTable[rec] < cEnd; rec++) {
 
-//                    cout << "   --copy from "<<prevLoc<<" to "<<recTable[rec] //<<" (side="<<flipper<<")"<<endl
-//                         <<"    ("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
+#ifdef _REC_DEBUG_
+      cout << "   --copy from "<<prevLoc<<" to "<<recTable[rec] //<<" (side="<<flipper<<")"<<endl
+                                                           <<"    ("<<(recTable[rec] - prevLoc)<<" loc) on side "<<flipper<<endl;
+#endif
+      //skip recombination events that would lead to copying 0 byte
+      if(recTable[rec] == cStart) {
+        //but switch side for next bloc to copy on this chromosome
+        //absolutely necessary to be in sync with other traits on the map
+        flipper = !flipper;
+        continue;
+      }
 
       memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
 
@@ -404,16 +413,20 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, cons
 
       flipper = !flipper;
     }
-//              cout <<"   --copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-//                   <<"   ("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
+
+#ifdef _REC_DEBUG_
+    cout <<"   --copy end of chrmsm from "<<prevLoc<<" to "<<cEnd
+        <<"   ("<<(cEnd - prevLoc)<<" loc) on side "<<flipper<<endl;
+#endif
 
     //copy what's left between the last x-over point and the end of the chrmsme
-    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
+    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (cEnd - prevLoc));
 
-    stride += _numLociPerChrmsm[c];
+    cStart += _numLociPerChrmsm[c];
 
   }
 
+#ifdef _REC_DEBUG_
   //  cout << "parent chromosomes:\n --0:";
   //  unsigned int loc = 0;
   //  for (unsigned int c = 0; c < _numChromosome; ++c) {
@@ -437,6 +450,7 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, cons
   //      cout << (int)seq[loc++];
   //  }
   //    cout << "\n\n";
+#endif
 
 }
 // ----------------------------------------------------------------------------------------

@@ -596,8 +596,9 @@ string ParamsParser::rep (const string& argstr)
       }
     }
   }
-  // remove last separator
-  out = tstring::removeLastCharOf(out, ',');
+  // remove last separator, only if more than one element was concatenated
+  if(sep == ",")
+    out = tstring::removeLastCharOf(out, ',');
 
   return out;
 }

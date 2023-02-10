@@ -592,7 +592,7 @@ bool TProtoQuanti::setAlleleModel()
     //---------------------------------------------------------------------------------------
     // DIALLELIC MODELS
 
-    if (model == "diallelic_symmetrical") {
+    if (model == "diallelic") {
 
       // symmetrical allelic values are centered on zero with -a/+a values
 
@@ -625,7 +625,7 @@ bool TProtoQuanti::setAlleleModel()
 
 
     } else {
-      return error("\"quanti_allele_model\" has options \"diallelic_symmetrical\", \"diallelic_asymmetrical\", \"continuous\" or \"continuous_in_place\". \n");
+      return error("\"quanti_allele_model\" has options \"diallelic\", \"diallelic_asymmetrical\", \"continuous\" or \"continuous_in_place\". \n");
     }
 
   } 
@@ -1198,14 +1198,11 @@ bool TProtoQuanti::setDiallelicMutationModel ()
   _sequence_diallele_values[0] = new double [_seq_length];
   _sequence_diallele_values[1] = new double [_seq_length];
 
-  cout<<"Setting seq pos to allele value mapping for DIALLELIC loci\n";
   unsigned int pos, locID;
   for(unsigned int i = 0; i < _nb_traits; ++i) {
-    cout<<"  trait "<<i+1<<endl;
     for(unsigned int j = 0; j < get_num_locus(i); ++j) {
       pos = get_locus_seq_pos(j, i);
       locID = get_locus_ID(j, i);
-      cout<<"  loc("<<j<<")->ID("<<locID<<")->seq pos("<<pos<<")->alleles{"<<_allele_value.get(locID, 0)<<","<<_allele_value.get(locID, 1)<<")\n";
       _sequence_diallele_values[0][pos] = _allele_value.get(locID, 0);
       _sequence_diallele_values[1][pos] = _allele_value.get(locID, 1);
     }
@@ -2377,7 +2374,7 @@ inline void TProtoQuanti::inherit (sex_t SEX, TTQuanti* ind, const TTQuanti* par
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti* parent)
 {
-  unsigned int prevLoc = 0, cEnd = 0; //, prev_bloc, cpy_bloc;
+  unsigned int prevLoc = 0, cEnd = 0;
   bool flipper;
 
   //the table containing the loci at which x-overs happen
@@ -2389,7 +2386,9 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
   //number of x-overs
   unsigned int nbRec = recTable.size();
 
-//    cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
+#ifdef _REC_DEBUG_
+  cout << "TProtoQuanti::inherit_low; sex="<<SEX<<"; nb Rec = "<<nbRec<<endl;
+#endif
 
   // c is the chromosome number
   // stride is the number of loci considered so-far, sum of chromosome loci
@@ -2405,24 +2404,28 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
     //last locus at which a x-over happened, will be first position on current chromosome
     prevLoc = cStart;
 
-    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
+#ifdef _REC_DEBUG_
+    cout<<"   --chrm "<<c<<", start="<<cStart<<", end="<<cEnd<<", side="<<firstRecPos[c]<<endl;
+#endif
 
     // copy blocs of loci between x-over points on current chromosome
     // skip it if locus is not on this chromosome but a latter one
     for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
 
+#ifdef _REC_DEBUG_
+      cout<<"   --copy seq from "<<prevLoc<<" to "<<recTable[rec]
+          <<" ("<<(recTable[rec] - prevLoc)<<" loc) ("<<(recTable[rec] - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<std::endl;
+#endif
+
+      //skip recombination events that would lead to copying 0 byte
+      if(recTable[rec] == cStart) {
+        //but switch side for next bloc to copy on this chromosome
+        //absolutely necessary to be in sync with other traits on the map
+        flipper = !flipper;
+        continue;
+      }
+
       ind->copy_sequence_block(SEX, flipper, prevLoc, recTable[rec], parent);
-
-      // start position of the bloc of values to copy (_nb_traits values per locus)
- //     prev_bloc = prevLoc * _nb_traits;
-
-      // size of the bloc to copy in number of values in the sequence array
-//      cpy_bloc = (recTable[rec] - prevLoc) * _nb_traits;
-
-      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-      // copy the bloc of values
-     // memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
       //update the starting locus to the next recombination point
       prevLoc = recTable[rec];
@@ -2431,21 +2434,16 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
       flipper = !flipper;
     }
 
+#ifdef _REC_DEBUG_
+    cout << "   --copy til end of chrmsm from "<<prevLoc<<" to "<<cEnd
+        <<" ("<<(cEnd - prevLoc)<<" loc) on side "<<flipper<<endl;
+#endif
+
     ind->copy_sequence_block(SEX, flipper, prevLoc, cEnd, parent);
-
-//    prev_bloc = prevLoc * _nb_traits;
-//
-//    cpy_bloc = (cEnd - prevLoc) * _nb_traits;
-
-    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-
-    //copy what's left between the last x-over point and the end of the chrmsme
-//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
 
     cStart += _numLociPerChrmsm[c];
   }
-  //  cout<<" done"<<endl;
+
 }
 // ----------------------------------------------------------------------------------------
 // inherit_low

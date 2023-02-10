@@ -285,6 +285,8 @@ public:
   void                      set_bit_sequence (const bitstring* inseq);
   const bitstring&          get_bit_sequence (bool chromosome) const
                                {return _sequence[chromosome];}
+  void                      inherit_free (const TTrait* mother, const TTrait* father);
+
   //implements TTrait:
   virtual   void            reset ();
   virtual   void            init  ();
