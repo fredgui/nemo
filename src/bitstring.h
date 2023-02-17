@@ -292,53 +292,50 @@ public:
   {
     assert(to <= _size);
     
-    size_t start_w, end_w, start_l, end_l;
-    _ul mask, tmpl;
-    
-    start_w = from / BITS_PER_WORD;
-    end_w = to / BITS_PER_WORD;
-    
-    start_l = from % BITS_PER_WORD;
-    end_l = to % BITS_PER_WORD;
-    
-    if(start_w != end_w) {
-      //copy wihtin first word:
-      mask =  (MASK << start_l); 
-      
-      _data[ start_w ]   &= ~mask;
-      tmpl = b._data[ start_w ] & mask;
-      
-      _data[ start_w ] |= tmpl;
-      
-      //copy words in-between:
-      size_t k = start_w + 1;
-      
-      memcpy(&_data[k], &b._data[k], (end_w - k)*sizeof(_ul));
-      
-//      for(size_t k = start_w + 1; k < end_w; ++k) {
-//        
-//        _data[ k ] = b._data[ k ];
-//        
-//      }
-      //copy within last word:
-      mask =  (MASK >> (BITS_PER_WORD - end_l) ); 
-      
-      _data[ end_w ]   &= ~mask;;
-      tmpl = b._data[ end_w ] & mask;
-      
-      _data[ end_w ] |= tmpl;
-      
-    } else {
-      //bits to copy are within a word:
-      mask =  (MASK << start_l) & (MASK >> (BITS_PER_WORD - end_l) );
-      
-      _data[ start_w ] &= ~mask;
-      tmpl = b._data[ start_w ] & mask;
-      
-      _data[ start_w ] |= tmpl;
-      
+    if(to != from) { // only if we do have something to copy
+
+      size_t start_w, end_w, start_l, end_l;
+      _ul mask, tmpl;
+
+      start_w = from / BITS_PER_WORD;
+      end_w = to / BITS_PER_WORD;
+
+      start_l = from % BITS_PER_WORD;
+      end_l = to % BITS_PER_WORD;
+
+      if(start_w != end_w) {
+        //copy wihtin first word:
+        mask =  (MASK << start_l);
+
+        _data[ start_w ]   &= ~mask;
+        tmpl = b._data[ start_w ] & mask;
+
+        _data[ start_w ] |= tmpl;
+
+        //copy words in-between:
+        size_t k = start_w + 1;
+
+        memcpy(&_data[k], &b._data[k], (end_w - k)*sizeof(_ul));
+
+        //copy within last word:
+        mask =  (MASK >> (BITS_PER_WORD - end_l) );
+
+        _data[ end_w ]   &= ~mask;;
+        tmpl = b._data[ end_w ] & mask;
+
+        _data[ end_w ] |= tmpl;
+
+      } else {
+        //bits to copy are within a word:
+        mask =  (MASK << start_l) & (MASK >> (BITS_PER_WORD - end_l) );
+
+        _data[ start_w ] &= ~mask;
+        tmpl = b._data[ start_w ] & mask;
+
+        _data[ start_w ] |= tmpl;
+
+      }
     }
-    
   }
   
   std::string to_string() const

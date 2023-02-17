@@ -2387,7 +2387,8 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
   unsigned int nbRec = recTable.size();
 
 #ifdef _REC_DEBUG_
-  cout << "TProtoQuanti::inherit_low; sex="<<SEX<<"; nb Rec = "<<nbRec<<endl;
+  cout << "TProtoQuanti::inherit_low; nb Rec = "<<nbRec - 1<<endl;
+  cout << "   --sex = "<<SEX<<"\n";
 #endif
 
   // c is the chromosome number
@@ -2412,18 +2413,20 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
     // skip it if locus is not on this chromosome but a latter one
     for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
 
-#ifdef _REC_DEBUG_
-      cout<<"   --copy seq from "<<prevLoc<<" to "<<recTable[rec]
-          <<" ("<<(recTable[rec] - prevLoc)<<" loc) ("<<(recTable[rec] - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<std::endl;
-#endif
-
       //skip recombination events that would lead to copying 0 byte
-      if(recTable[rec] == cStart) {
+//      if(recTable[rec] == cStart) {
+      if(recTable[rec] == prevLoc){
         //but switch side for next bloc to copy on this chromosome
         //absolutely necessary to be in sync with other traits on the map
         flipper = !flipper;
         continue;
       }
+
+
+#ifdef _REC_DEBUG_
+      cout<< "   ["<<rec<<"] copy seq from "<<prevLoc<<" to "<<recTable[rec]
+          <<" ("<<(recTable[rec] - prevLoc)<<" loc) ("<<(recTable[rec] - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<std::endl;
+#endif
 
       ind->copy_sequence_block(SEX, flipper, prevLoc, recTable[rec], parent);
 
@@ -2436,7 +2439,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
 
 #ifdef _REC_DEBUG_
     cout << "   --copy til end of chrmsm from "<<prevLoc<<" to "<<cEnd
-        <<" ("<<(cEnd - prevLoc)<<" loc) on side "<<flipper<<endl;
+        <<" ("<<(cEnd - prevLoc)<<" loc) ("<<(cEnd - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<endl;
 #endif
 
     ind->copy_sequence_block(SEX, flipper, prevLoc, cEnd, parent);
@@ -3339,7 +3342,7 @@ inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, un
   double *seq = _sequence[SEX];
   unsigned int from_pos = from_locus * _myProto->get_nb_traits();
 
-  assert(to_locus > from_locus);
+  assert(to_locus >= from_locus);
 
   size_t block_size = (to_locus - from_locus) * _myProto->get_nb_traits() * _myProto->get_locus_byte_size();
 
@@ -3647,7 +3650,8 @@ inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
-  assert(to_locus > from_locus);
+  assert(to_locus >= from_locus);
+
   double *orig = (double*)parent->get_sequence()[chromosome];
   double *seq = _sequence[SEX];
 
@@ -4014,7 +4018,7 @@ inline double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned
 inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
-  assert(to_locus > from_locus);
+  assert(to_locus >= from_locus);
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 
@@ -4171,7 +4175,7 @@ inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsign
 inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
-  assert(to_locus > from_locus);
+  assert(to_locus >= from_locus);
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 
@@ -4329,7 +4333,7 @@ inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsig
 inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
-  assert(to_locus > from_locus);
+  assert(to_locus >= from_locus);
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic*>(parent)->get_bit_sequence((bool)chromosome);
 

@@ -28,7 +28,7 @@
 #define MINOR_VERSION 4
 #define REVISION 0
 #define RELEASE "a \"quanti mult\""
-#define VERSION_DATE "[26 Jan 2023]"
+#define VERSION_DATE "[17 Feb 2023]"
 
 inline void START_MESSAGE ()
 {
@@ -37,6 +37,6 @@ inline void START_MESSAGE ()
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
-    message("\n  http://nemo2.sourceforge.net; nemo-simul@googlegroups.com");
+    message("\n  https://nemo2.sourceforge.io; nemo-simul@googlegroups.com");
     message("\n------------------------------------------------\n");
 }

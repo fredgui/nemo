@@ -942,13 +942,15 @@ void GeneticMap::setLookupTable(unsigned int idx)
   
   //------------------------------------------------------------------------
   int pre_offset = 0, post_offset = 0, offset;
+
 //  cout<<"\n-- Genetic map #"<<idx<<":"<<endl;
   
   for (unsigned int loc = 0, pos = 0, stride = 0, 
        c = 0; c < _numChromosome; ++c) {
 
 //    cout<<"Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n"<<"{ ";
-    if(c > 0) loc = stride;
+
+    loc = stride;
     
     stride += _numLociPerChrsmPerTrait[idx][c];
 
@@ -973,13 +975,21 @@ void GeneticMap::setLookupTable(unsigned int idx)
     
     post_offset += _perChrsmLength[c];
     
-    while (pos < _totalLength && loc >= _numLociPerTrait[idx]) 
+    // need to pad to the right when we reached last locus on a chromosome but not at the last map position of that chrm
+    // this must apply only to all chrm but the last, hence loc < max num loci
+    while( pos < post_offset && loc == stride && loc < _numLociPerTrait[idx])
+    {
+      _lociLookupTable[idx][pos++] = loc-1;
+//      cout << loc-1<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
+
+    }
+
+    // we need to pad to the right when position of last locus is within last chromosome (chrom length set by other traits too)
+    // pad with last locus number+1 (tot num loci) on that chromosome
+    while (pos < _totalLength+1 && loc >= _numLociPerTrait[idx])
     {
     
       _lociLookupTable[idx][pos++] = _numLociPerTrait[idx]; 
-      //!!!! this means mumLocus may be returned, adjust _recPositions accordingly !!!! 
-      //(i.e. must contain num loci + 1 elements)!!!!
-
 
 //      cout << loc<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
       
@@ -1069,15 +1079,14 @@ void GeneticMap::recombine (sex_t SEX)
 
   //adjust
   if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
-  
-  //reset the list of recombination events.
-  _junctions.resize(nbRec);
 
   //now determine where the x-over will take place
   if(nbRec > 0) {
 
+    //reset the list of recombination events.
+    _junctions.resize(nbRec);
+
     auto drawRecPosition = [this](unsigned int& n){n = (unsigned int)(RAND::Uniform()*_recombLength);};
-    auto print = [this](const unsigned int& n){cout<<" "<<n;};
 
     //draw the positions
     for_each(_junctions.begin(), _junctions.end(), drawRecPosition);
@@ -1087,37 +1096,29 @@ void GeneticMap::recombine (sex_t SEX)
 
 #ifdef _REC_DEBUG_
     cout<< " --- sorted junctions ("<< _junctions.size()<<"): ";
-    for_each(_junctions.cbegin(), _junctions.cend(), print);
+    auto print = [this](unsigned int& n){cout<<" "<<n;};
+    for_each(_junctions.begin(), _junctions.end(), print);
+    cout<<endl;
 #endif
-
-
-    //the (automatically sorted) table of < locus number, num of x-over at locus position >
-    map< unsigned int, unsigned int > cumul_rec_positions;
     
-    //the iterator to read within the map
-    map< unsigned int, unsigned int>::const_iterator recIter;
+    //remove the duplicates, we keep only one when that happens (in principle very rarely):
+    auto last = unique(_junctions.begin(), _junctions.end());
+
+
+    // UPDATE NUMBER OF RECOMBINATION EVENTS
+
+    nbRec = last - _junctions.begin(); // these are the unique x-over map positions
 
 #ifdef _REC_DEBUG_
-    cout<<"\n --- computing rec map position: \n";
-#endif
-    
-    //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
-    //two consecutive x-overs b/n two loci cancel each other
-    //we need to count the number of consecutive x-overs for each trait separately
-    //the use of a map to store the x-over positions insures that they will be sorted
+      cout<<" --- after removing duplicates ("<< last - _junctions.begin()<<"): ";
+      for_each(_junctions.begin(), last, print);
+      cout<<endl;
 
-    nbRec = _junctions.size();
+      cout<<" --- computing rec map position: \n";
+#endif
+
 
     if(_nTrait == 1) {
-      
-      //remove the duplicates (they cancel each other):
-      unique(_junctions.begin(), _junctions.end());
-
-#ifdef _REC_DEBUG_
-      cout<<" --- after removing duplicates ("<< _junctions.size()<<"): ";
-      for_each(_junctions.cbegin(), _junctions.cend(), print);
-      cout<<endl;
-#endif
 
       for(unsigned int i = 0, hit; i < nbRec; ++i) {
 
@@ -1126,7 +1127,7 @@ void GeneticMap::recombine (sex_t SEX)
         hit = _lociLookupTable[0][pos];
 
 #ifdef _REC_DEBUG_
-        cout<< "   @"<<pos<<" -> loc "<< hit <<"\n";
+        cout<< "   ["<<i<<"] @"<<pos<<" -> loc "<< hit <<"\n";
 #endif
 
         _recPositions[SEX][0].push_back( hit );
@@ -1134,10 +1135,21 @@ void GeneticMap::recombine (sex_t SEX)
       }
       
     } else {
-      
-      for (unsigned int t = 0; t < _nTrait; t++) {
 
-        cumul_rec_positions.clear();
+     //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
+     //two consecutive x-overs b/n two loci cancel each other
+     //we need to count the number of consecutive x-overs for each trait separately
+     //the use of a map to store the x-over positions insures that they will be sorted
+
+      //the (automatically sorted) table of < locus number, num of x-over at locus position >
+//      map< unsigned int, unsigned int > cumul_rec_positions;
+//
+//      //the iterator to read within the map
+//      map< unsigned int, unsigned int>::const_iterator recIter;
+//
+      for (unsigned int t = 0; t < _nTrait; t++) {
+//
+//        cumul_rec_positions.clear();
 
 #ifdef _REC_DEBUG_
         cout<<"   trait "<< t << endl;
@@ -1146,10 +1158,6 @@ void GeneticMap::recombine (sex_t SEX)
         for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; ++i) {
 
 
-          // RAND::Uniform() : draw position of x-over
-          // _totalLength+1 : the +1 is necessary because the lookupTable (the map) starts with position 0
-          // 	position 0 should never be drawn as it would suppress recombination b/n two first loci
-          // 	it is safe so because the lookupTable has _totalLength +1 elements
           // _lociLookupTable : gives the locus to the right of that 'hit' position
 
           size_t pos = _junctions[i];
@@ -1157,34 +1165,36 @@ void GeneticMap::recombine (sex_t SEX)
           hit = _lociLookupTable[t][pos];
 
 #ifdef _REC_DEBUG_
-          cout<< "   @"<<pos<<" -> loc "<< hit <<"\n";
+          cout<< "  ["<<i<<"] @"<<pos<<" -> loc "<< hit <<"\n";
 #endif
 
-          num_interleaved_xover = cumul_rec_positions[hit];
-          //returns 0 if position hit was not yet recorded
-
-          cumul_rec_positions[hit] = ++num_interleaved_xover;
-          //indicates that one more x-over happened b/n two loci
-
+//          num_interleaved_xover = cumul_rec_positions[hit];
+//          //returns 0 if position hit was not yet recorded
+//
+//          cumul_rec_positions[hit] = ++num_interleaved_xover;
+//          //indicates that one more x-over happened b/n two loci
+//
+          _recPositions[SEX][t].push_back( hit );
         }
-#ifdef _REC_DEBUG_
-        cout<<"   recording rec locus position: ";
-#endif
-
-        // record only the positions at which an odd number of x-over happened:
-        for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
-
-          if(recIter->second % 2) {
-
-            _recPositions[SEX][t].push_back(recIter->first); //add locus position
-#ifdef _REC_DEBUG_
-            cout<<recIter->first<<", ";
-#endif
-          }
-        }
-#ifdef _REC_DEBUG_
-        cout<<endl;
-#endif
+//
+//#ifdef _REC_DEBUG_
+//        cout<<"   recording rec locus position: ";
+//#endif
+//
+//        // record only the positions at which an odd number of x-over happened:
+//        for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
+//
+//          if(recIter->second % 2) {
+//
+//            _recPositions[SEX][t].push_back(recIter->first); //add locus position
+//#ifdef _REC_DEBUG_
+//            cout<<recIter->first<<", ";
+//#endif
+//          }
+//        }
+//#ifdef _REC_DEBUG_
+//        cout<<endl;
+//#endif
 
       }// end_for_traits
     }// end if _nTrait == 1
