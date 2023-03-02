@@ -2414,7 +2414,6 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
     for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
 
       //skip recombination events that would lead to copying 0 byte
-//      if(recTable[rec] == cStart) {
       if(recTable[rec] == prevLoc){
         //but switch side for next bloc to copy on this chromosome
         //absolutely necessary to be in sync with other traits on the map

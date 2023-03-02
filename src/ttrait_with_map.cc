@@ -1117,87 +1117,34 @@ void GeneticMap::recombine (sex_t SEX)
       cout<<" --- computing rec map position: \n";
 #endif
 
-
-    if(_nTrait == 1) {
-
-      for(unsigned int i = 0, hit; i < nbRec; ++i) {
-
-        size_t pos = _junctions[i];
-
-        hit = _lociLookupTable[0][pos];
-
-#ifdef _REC_DEBUG_
-        cout<< "   ["<<i<<"] @"<<pos<<" -> loc "<< hit <<"\n";
-#endif
-
-        _recPositions[SEX][0].push_back( hit );
-
-      }
-      
-    } else {
-
      //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
      //two consecutive x-overs b/n two loci cancel each other
      //we need to count the number of consecutive x-overs for each trait separately
      //the use of a map to store the x-over positions insures that they will be sorted
 
-      //the (automatically sorted) table of < locus number, num of x-over at locus position >
-//      map< unsigned int, unsigned int > cumul_rec_positions;
-//
-//      //the iterator to read within the map
-//      map< unsigned int, unsigned int>::const_iterator recIter;
-//
+      size_t pos;
+
       for (unsigned int t = 0; t < _nTrait; t++) {
-//
-//        cumul_rec_positions.clear();
 
 #ifdef _REC_DEBUG_
         cout<<"   trait "<< t << endl;
 #endif
 
-        for(unsigned int i = 0, hit, num_interleaved_xover; i < nbRec; ++i) {
+        for(unsigned int i = 0, hit; i < nbRec; ++i) {
 
-
-          // _lociLookupTable : gives the locus to the right of that 'hit' position
-
-          size_t pos = _junctions[i];
+          pos = _junctions[i];
 
           hit = _lociLookupTable[t][pos];
+
+          _recPositions[SEX][t].push_back( hit );
+
 
 #ifdef _REC_DEBUG_
           cout<< "  ["<<i<<"] @"<<pos<<" -> loc "<< hit <<"\n";
 #endif
 
-//          num_interleaved_xover = cumul_rec_positions[hit];
-//          //returns 0 if position hit was not yet recorded
-//
-//          cumul_rec_positions[hit] = ++num_interleaved_xover;
-//          //indicates that one more x-over happened b/n two loci
-//
-          _recPositions[SEX][t].push_back( hit );
-        }
-//
-//#ifdef _REC_DEBUG_
-//        cout<<"   recording rec locus position: ";
-//#endif
-//
-//        // record only the positions at which an odd number of x-over happened:
-//        for (recIter = cumul_rec_positions.begin(); recIter != cumul_rec_positions.end(); recIter++) {
-//
-//          if(recIter->second % 2) {
-//
-//            _recPositions[SEX][t].push_back(recIter->first); //add locus position
-//#ifdef _REC_DEBUG_
-//            cout<<recIter->first<<", ";
-//#endif
-//          }
-//        }
-//#ifdef _REC_DEBUG_
-//        cout<<endl;
-//#endif
-
+        }// end_for_bRec
       }// end_for_traits
-    }// end if _nTrait == 1
   } // end_if_nbRec 
   
   // we always add the last position possible, to avoid returning an empty vector

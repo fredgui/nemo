@@ -270,7 +270,7 @@ string ParamsParser::parseMacroFunctionBlock(const string& in_arg)
   rest = in_arg.substr(opar_pos+1,  in_arg.size() - opar_pos - 1);
 
   //a macro name can only start after the last delimiter in front of it
-  first_macro_ch = front.find_last_of("(){}[], =");
+  first_macro_ch = front.find_last_of("(){}[], =\t");
   // '=' is included because arguments to macros can be named and assigned a call to a nested macro
   // eg: tempseq(at=seq(),seq=seq())
 

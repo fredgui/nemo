@@ -145,9 +145,9 @@ void LCE_QuantiInit::execute ( )
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_trait_value
 // ----------------------------------------------------------------------------------------
-void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values)
+void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme,
+    double *values)
 { 
-//  Individual* ind;
   TTrait* trait;
 
   for (unsigned int i = 0; i < size ; i++) {
@@ -226,8 +226,8 @@ LCE_QuantiModifier::LCE_QuantiModifier ( ) : LifeCycleEvent("quanti_modifier","q
   add_parameter("quanti_modifier_at_age", STR, true, false, 0, 0, updater);
   add_parameter("quanti_modifier_is_permanent", BOOL, false, false, 0, 0, updater);
 
-  add_parameter("quanti_modifier_target", STR, false, false, 0, 0, updater);  // what to affect
-  add_parameter("quanti_modifier_values", MAT, false, false, 0, 0, updater); // how to affect target
+//  add_parameter("quanti_modifier_target", STR, false, false, 0, 0, updater);  // what to affect
+//  add_parameter("quanti_modifier_values", MAT, false, false, 0, 0, updater); // how to affect target
 
  }
 // ----------------------------------------------------------------------------------------
