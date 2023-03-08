@@ -131,8 +131,9 @@ public:
 
   /**Re-allocate the existing matrix with assigned rows and cols dimensions and all elements to 0.**/
   void reset (unsigned int rows, unsigned int cols) {
-    if(_val != NULL) delete [] _val;
     _length = rows * cols;
+    if(_length == 0) error("TMatrix::attempt to reset a matrix with size = 0!\n");
+    if(_val != NULL) delete [] _val;
     _val = new double [_length];
     memset(_val, 0, _length*sizeof(double));
     _rows = rows; _cols = cols;

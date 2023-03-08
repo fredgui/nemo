@@ -51,7 +51,7 @@ _get_numMalOffspring(0),_get_patchFecundity(0)
   
   add_parameter("breed_disperse_dispersing_sex", STR, false, false, 0, 0, updater);
   add_parameter("breed_disperse_colonizers", INT,false,false,0,0, updater);
-  add_parameter("breed_disperse_growth_model", INT, false, true, 1, 7, updater);
+  add_parameter("breed_disperse_growth_model", INT, false, true, 1, 8, updater);
   add_parameter("breed_disperse_growth_rate", DBL, false, false, 0, 0, updater);
 }
 // ----------------------------------------------------------------------------------------
@@ -155,6 +155,9 @@ bool LCE_Breed_Disperse::setParameters ()
     case 7:
       _get_patchFecundity = &LCE_Breed_Disperse::stochasticFecundityGrowth;
       break;
+    case 8:
+      _get_patchFecundity = &LCE_Breed_Disperse::exponentialGrowth;
+      break;
     default:
       _get_patchFecundity = &LCE_Breed_Disperse::instantGrowth;
       break;
@@ -165,7 +168,7 @@ bool LCE_Breed_Disperse::setParameters ()
       return error("parameter \"mean_fecundity\" is needed with growth models 4 to 7 in LCE breed_disperse\n");
 
   //growth rate
-  if (model > 1 && model < 6) {
+  if ((model > 1 && model < 6) || model == 8) {
     
     if(!_paramSet->isSet("breed_disperse_growth_rate")) {
     
@@ -201,7 +204,9 @@ bool LCE_Breed_Disperse::setParameters ()
       }
     }
     
-    
+    if(model == 8) { //exponential growth
+      _NatT0.reset(1, _popPtr->getPatchNbr());
+    }
   }
   
   return true;
@@ -276,6 +281,37 @@ void LCE_Breed_Disperse::do_breed_disperse_propagule()
 {
   this->setIsland_PropagulePool_Matrix();
   do_breed_disperse();
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Disperse::exponentialGrowth
+// ----------------------------------------------------------------------------------------
+unsigned int LCE_Breed_Disperse::exponentialGrowth (Patch* patch, sex_t SEX)
+{
+  static unsigned int t0 = 0;
+  unsigned int idx = patch->getID();
+  unsigned int cGen = _popPtr->getCurrentGeneration();
+  unsigned int nGen;
+  unsigned int N;
+
+  if(t0 == 0) { //mark starting generation of growth model, when first call (in first patch)
+    t0 = cGen; //cGen can be zero
+  }
+
+  if(t0 == cGen) { // that means we have just set t0, in some other patch probably
+    _NatT0.set(0, idx, patch->size(SEX, ADULTS)); //record initial patch size
+  }
+
+  if(patch->size(SEX, ADULTS) < patch->get_K(SEX)) {
+
+    nGen = cGen - t0 + 1; //we're calculating the size at time = t+1
+
+    N = _NatT0.get(0, idx)*exp(_growthRates[idx]*nGen);
+
+  } else {
+    N = patch->get_K(SEX);
+  }
+
+  return N;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_random
