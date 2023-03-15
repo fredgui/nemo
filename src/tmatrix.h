@@ -299,7 +299,7 @@ public:
   
   void show_up()
   {
-    message("TMatrix dimensions: rows = %i, columns = %i\n",_rows,_cols);
+    message("TMatrix dimensions: \nrows = %i, columns = %i, length = %i\n",_rows,_cols, _length);
     for(unsigned int i = 0; i < _rows; i++) {
       for(unsigned int j = 0; j < _cols; j++)
         message("%.3f ",_val[i*_cols + j]);
