@@ -471,7 +471,10 @@ void LCE_Breed_Selection_Disperse::execute()
   }
   
   LCE_Selection_base::resetCounters();  
-  LCE_Disperse_base::reset_counters();                                                  
+  LCE_Disperse_base::reset_counters();
+
+  // check if change in local optima for quantitative traits
+  LCE_Selection_base::checkChangeLocalOptima();
   
   (this->*_breed_selection_disperse)(&ind_count);
   
@@ -669,6 +672,9 @@ void LCE_Breed_Selection::execute ()
   
   LCE_Selection_base::resetCounters();
   
+  // check if change in local optima for quantitative traits
+   LCE_Selection_base::checkChangeLocalOptima();
+
   for(unsigned int home = 0; home < _popPtr->getPatchNbr(); home++) {
     
     current_patch = _popPtr->getPatch(home);

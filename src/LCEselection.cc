@@ -495,20 +495,24 @@ bool LCE_Selection_base::setSelectionMatrix()
     }
     
     //setting correlation spatial matrix:
-    corr_spatmat.reset(patchNbr, (unsigned)_selectTraitDimension*(_selectTraitDimension-1)/2);
-    
-    if(get_parameter("selection_correlation")->isMatrix()) {
-      
-      _paramSet->getMatrix("selection_correlation", &tmp_mat);
-      
-      if( !setSpatialMatrix("selection_correlation","the num of correlation coefficients", &tmp_mat, &corr_spatmat, 
-                            (unsigned)_selectTraitDimension*(_selectTraitDimension-1)/2, patchNbr, _paramSet->isSet("selection_randomize") ) )
-        return false;
-      
+    if(get_parameter("selection_correlation")->isSet() && _selectTraitDimension > 1)
+    {
+      corr_spatmat.reset(patchNbr, (unsigned)_selectTraitDimension*(_selectTraitDimension-1)/2);
+
+      if(get_parameter("selection_correlation")->isMatrix()) {
+
+        _paramSet->getMatrix("selection_correlation", &tmp_mat);
+
+        if( !setSpatialMatrix("selection_correlation","the num of correlation coefficients", &tmp_mat, &corr_spatmat,
+            (unsigned)_selectTraitDimension*(_selectTraitDimension-1)/2, patchNbr, _paramSet->isSet("selection_randomize") ) )
+          return false;
+
+      } else {
+
+        corr_spatmat.assign(get_parameter_value("selection_correlation"));
+      }
     } else {
-      
-      corr_spatmat.assign((get_parameter("selection_correlation")->isSet() ?
-                           get_parameter_value("selection_correlation") : 0.0 ));
+      corr_spatmat.reset(patchNbr, 1, 0.0);
     }
     
     //set the selection matrix:
@@ -609,11 +613,11 @@ bool LCE_Selection_base::set_param_rate_of_change ()
   _setNewLocalOptima = 0;
   _rate_of_change_local_optima.reset();
   
-  
   if (!get_parameter("selection_rate_environmental_change")->isSet() 
-      && !get_parameter("selection_std_rate_environmental_change")->isSet() )
+      && !get_parameter("selection_std_rate_environmental_change")->isSet() ) {
     return true;
-  
+  }
+
   if (get_parameter("selection_rate_environmental_change")->isSet() 
       && get_parameter("selection_std_rate_environmental_change")->isSet() ) {
     return error("both \"selection_rate_environmental_change\" and \"selection_std_rate_environmental_change\" are set, need only one.\n");
@@ -681,7 +685,7 @@ bool LCE_Selection_base::set_param_rate_of_change ()
       _rate_of_change_local_optima.set(p, i, tmpMat.get(p % nRow, i % nCol));
     }
   }
-  
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -892,6 +896,35 @@ void LCE_Selection_base::setScalingFactorMaxGlobal (age_idx age, unsigned int p)
 }
 
 // ----------------------------------------------------------------------------------------
+// LCE_Selection::changeLocalOptima
+// ----------------------------------------------------------------------------------------
+void LCE_Selection_base::changeLocalOptima ()
+{
+  for (int i = 0; i < _selectTraitDimension; ++i)
+    for (unsigned int j = 0; j < _local_optima->nrows(); ++j) {
+      _local_optima->plus(j, i, _rate_of_change_local_optima.get(j, i));
+    }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::checkChangeLocalOptima
+// ----------------------------------------------------------------------------------------
+void LCE_Selection_base::checkChangeLocalOptima()
+{
+  // check if change in local optima for quantitative traits
+  if(_do_change_local_opt) {
+
+    if(_popPtr->getCurrentGeneration() == 1) {
+
+      set_local_optima(); //reset local optima to initial values
+
+      if(_rate_of_change_is_std) //reset rate of change relative to SD of that replicate
+        _setNewLocalOptima = &LCE_Selection_base::set_std_rate_of_change;
+    }
+
+    (this->*_setNewLocalOptima)();
+  }
+}
+// ----------------------------------------------------------------------------------------
 // LCE_Selection_base::execute
 // ----------------------------------------------------------------------------------------
 void LCE_Selection_base::execute ()
@@ -905,16 +938,8 @@ void LCE_Selection_base::execute ()
   
   resetCounters();
 
-  if(_do_change_local_opt) {
-  
-    if(_popPtr->getCurrentGeneration() == 1) {
-      set_local_optima(); //reset local optima to initial values
-      if(_rate_of_change_is_std) //reset rate of change relative to SD of that replicate
-        _setNewLocalOptima = &LCE_Selection_base::set_std_rate_of_change;
-    }
-    
-    (this->*_setNewLocalOptima)();
-  }
+  // check if change in local optima for quantitative traits
+  checkChangeLocalOptima();
   
   for(unsigned int p = 0; p < _popPtr->getPatchNbr(); p++) {
     
@@ -1128,16 +1153,6 @@ void LCE_Selection_base::addPhenotypicSD (unsigned int deme, double *stDev)
   }
   
   delete [] phenot;
-}
-// ----------------------------------------------------------------------------------------
-// LCE_Selection::changeLocalOptima
-// ----------------------------------------------------------------------------------------
-void LCE_Selection_base::changeLocalOptima ()
-{
-  for (int i = 0; i < _selectTraitDimension; ++i)
-    for (unsigned int j = 0; j < _local_optima->nrows(); ++j) {
-      _local_optima->plus(j, i, _rate_of_change_local_optima.get(j, i));
-    }
 }
 // ----------------------------------------------------------------------------------------
 // LCE_SelectionSH::setStatRecorders
