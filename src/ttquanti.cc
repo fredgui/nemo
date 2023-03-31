@@ -23,7 +23,7 @@
  *   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
  *  created on @date 14.11.2005
- * 
+ *
  *  @author fred
  */
 
@@ -143,7 +143,7 @@ TProtoQuanti::TProtoQuanti() :
 // ----------------------------------------------------------------------------------------
 // copy cstor
 // ----------------------------------------------------------------------------------------
-TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) : 
+TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _nb_locus(T._nb_locus),
         _nb_traits(T._nb_traits),
         _seq_length(T._seq_length),
@@ -181,7 +181,7 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _writer(0),
         _reader(0),
         _freqExtractor(0)
-{ 
+{
   _locusByteSize = T._nb_traits * sizeof(double);
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 
@@ -205,7 +205,7 @@ TProtoQuanti::~TProtoQuanti ()
 // setParameters
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setParameters()
-{  
+{
 #ifdef _DEBUG_
   message("Trait quant::setting parameters\n");
 #endif
@@ -503,7 +503,7 @@ bool TProtoQuanti::setInitialValuesParams () {
   if(_init_value != NULL) {
     delete [] _init_value;
     _init_value = NULL;
-  }  
+  }
 
   if(get_parameter("quanti_init_value")->isSet()) {
 
@@ -565,7 +565,7 @@ bool TProtoQuanti::setGeneticMapParams () {
 
   }
 
-  return true; 
+  return true;
 }
 // ----------------------------------------------------------------------------------------
 // set_trait_value_func_ptr
@@ -628,7 +628,7 @@ bool TProtoQuanti::setAlleleModel()
       return error("\"quanti_allele_model\" has options \"diallelic\", \"diallelic_asymmetrical\", \"continuous\" or \"continuous_in_place\". \n");
     }
 
-  } 
+  }
   else { //default model: 'continuous"
     _allele_model = 3;
   }
@@ -3028,7 +3028,7 @@ TTQuanti* TProtoQuanti::hatch()
 // loadFileServices
 // ----------------------------------------------------------------------------------------
 void TProtoQuanti::loadFileServices  (FileServices* loader)
-{ 
+{
   int logtime = 0;
   //writer
   if(get_parameter("quanti_output")->isSet()) {
@@ -3053,7 +3053,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
       param->getMatrix(&temp);
       _writer->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg());
 
-    } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref      
+    } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
       _writer->set(true, true, 1, logtime, 0, get_parameter("quanti_dir")->getArg(),this);
 
     loader->attach(_writer);
@@ -3168,7 +3168,7 @@ void TTQuanti::set_phenotype (unsigned int trait, double value)
 // operator=
 // ----------------------------------------------------------------------------------------
 TTQuanti_continuous& TTQuanti_continuous::operator= (const TTrait& T)
-{  
+{
   const TTQuanti_continuous& TQ = dynamic_cast<const TTQuanti_continuous&>(T);
 
   assert(*this == TQ);  // to make sure that the sequences are of same length
@@ -3232,7 +3232,7 @@ inline void TTQuanti_continuous::set_allele_value (unsigned int locus, unsigned 
 // init
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti_continuous::init ()
-{  
+{
   reset();
 
   _sequence = new double* [2];
@@ -3361,7 +3361,7 @@ inline void TTQuanti_continuous_full_pleio::init_sequence ()
   //2: only di-allelic
 
   //Note: the initial values may have been set individually by LCE_quanti
-  //      it wouldn't make sense then to store the init values in the prototype 
+  //      it wouldn't make sense then to store the init values in the prototype
   //      because init values are set patch-specific by LCE_quanti
   //      Problem: without LCE_quanti, the original init values must not change from one replicate
   //      to the other, so we use a local variable
@@ -3438,7 +3438,7 @@ void TTQuanti_continuous_full_pleio::show_up  ()
   }
   message("\n");
 
-}  
+}
 // ----------------------------------------------------------------------------------------
 
 //                              TTQuanti_continuous_var_pleio
@@ -4114,13 +4114,13 @@ void TTQuanti_diallelic_no_pleio::show_up  ()
     message("\n[0]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 
@@ -4256,13 +4256,13 @@ void TTQuanti_diallelic_full_pleio::show_up  ()
     message("\nt%i (%i loci):\n[0]: ",i+1, _myProto->get_num_locus(i));
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 
@@ -4419,13 +4419,13 @@ void TTQuanti_diallelic_var_pleio::show_up  ()
     message("\n[0]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,",(double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 
@@ -4439,10 +4439,10 @@ void TTQuanti_diallelic_var_pleio::show_up  ()
 //                             TTQuantiSH
 
 // ----------------------------------------------------------------------------------------
-// 
+//
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::resetPtrs ( )
-{  
+{
 
   if(_G != NULL) gsl_matrix_free(_G);
   if(_eval != NULL) gsl_vector_free(_eval);
@@ -4485,7 +4485,7 @@ void TTQuantiSH::resetPtrs ( )
     delete [] _peigval;
   }
 
-  if(_pcovar != NULL) {  
+  if(_pcovar != NULL) {
     for(unsigned int i = 0; i < (_nb_trait*(_nb_trait - 1)/2); i++) delete [] _pcovar[i];
     delete [] _pcovar;
     _pcovar = 0;
@@ -4502,7 +4502,7 @@ void TTQuantiSH::resetPtrs ( )
 // init
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::init()
-{  
+{
   StatHandlerBase::init();
 
   _eVar = (!_SHLinkedTrait->get_env_var().empty() || !_SHLinkedTrait->get_heritability().empty());
@@ -4551,8 +4551,8 @@ void TTQuantiSH::init()
   }
 
   _peigvect = new double* [_patchNbr];
-  for(unsigned int i = 0; i < _patchNbr; i++)     
-    _peigvect[i] = new double [_nb_trait*_nb_trait]; 
+  for(unsigned int i = 0; i < _patchNbr; i++)
+    _peigvect[i] = new double [_nb_trait*_nb_trait];
 
 
   if(_nb_trait > 1) {
@@ -4574,7 +4574,7 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
 {
 #ifdef _DEBUG_
   message("-TTQuantiSH::setStatRecorders ");
-#endif   
+#endif
   string age_tag = token.substr(0,token.find_first_of("."));
   string sub_token;
   age_t AGE = ALL;
@@ -4591,7 +4591,7 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
     age_tag = "";
   }
 
-  if (age_tag.size() != 0) 
+  if (age_tag.size() != 0)
     sub_token = token.substr(token.find_first_of(".") + 1, string::npos);
   else
     sub_token = token;
@@ -4648,7 +4648,7 @@ void TTQuantiSH::addQuanti (age_t AGE)
   for(unsigned int i = 1; i < _nb_trait; i++) {
     t1 = tstring::int2str(i+1);
     add("", name + t1,AGE,i,0,0,&TTQuantiSH::getMeanPhenot,0,0);
-  } 
+  }
 
   //Va, no dominance
   if(_SHLinkedTrait->get_dominance_model() == 0) {
@@ -4829,7 +4829,7 @@ void TTQuantiSH::addAvgPerPatch (age_t AGE)
       t1 = "q" + tstring::int2str(i+1);
       patch = ".p" + tstring::int2str(p+1);
       add(name, suffix + t1 + patch, AGE, i, p, 0, 0, &TTQuantiSH::getMeanPhenotPerPatch, 0);
-    } 
+    }
   }
 
 }
@@ -4996,7 +4996,7 @@ void TTQuantiSH::addEigenValuesPerPatch (age_t AGE)
       if(p==0 && t==0) continue;
       add("", suffix + "qeval" + tstring::int2str(t+1) + patch,  AGE, t, p, 0, 0, &TTQuantiSH::getEigenValuePerPatch,0);
     }
-  }  
+  }
 }
 // ----------------------------------------------------------------------------------------
 // addEigenVect1PerPatch
@@ -5081,7 +5081,7 @@ double TTQuantiSH::getSkewPerPatch (unsigned int i, unsigned int p)
   double skew = 0;
 
   double *phenot = _phenoTable.getClassWithinGroup(i, p);
-  unsigned int patch_size = _phenoTable.size(i, p);  
+  unsigned int patch_size = _phenoTable.size(i, p);
 
   for(unsigned int k = 0; k < patch_size; ++k)
     skew += pow( phenot[k] - _pmeanP[i][p], 3);  //the mean has been set by setStats()
@@ -5091,7 +5091,7 @@ double TTQuantiSH::getSkewPerPatch (unsigned int i, unsigned int p)
 // ----------------------------------------------------------------------------------------
 // setDataTables
 // ----------------------------------------------------------------------------------------
-void TTQuantiSH::setDataTables(age_t AGE) 
+void TTQuantiSH::setDataTables(age_t AGE)
 {
   unsigned int **sizes;
   unsigned int nb_patch = _pop->getPatchNbr();
@@ -5162,8 +5162,8 @@ void store_quanti_trait_values (Patch* patch, unsigned int patchID, unsigned int
 // setStats
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::setStats (age_t AGE)
-{  
-  if(_table_set_age == AGE 
+{
+  if(_table_set_age == AGE
       && _table_set_gen == _pop->getCurrentGeneration()
       && _table_set_repl == _pop->getCurrentReplicate())
     return;
@@ -5189,7 +5189,7 @@ void TTQuantiSH::setStats (age_t AGE)
   unsigned int pv = 0; //eigenvector position counter
 
   //within deme stats:
-  for(unsigned int j = 0; j < nb_patch; j++) { 
+  for(unsigned int j = 0; j < nb_patch; j++) {
 
     patch_size = _pop->size(AGE, j);
 
@@ -5205,7 +5205,7 @@ void TTQuantiSH::setStats (age_t AGE)
 
     }
 
-    if(_nb_trait > 1) { 
+    if(_nb_trait > 1) {
       c = 0;
       //    calculate the covariances and G, need to adjust dimensions in class declaration
       for(unsigned int t1 = 0; t1 < _nb_trait; t1++) {
@@ -5258,7 +5258,7 @@ void TTQuantiSH::setStats (age_t AGE)
 
     _Vb[t1] = my_variance_with_fixed_mean_no_nan (_pmeanG[t1], nb_patch,  meanGamong1); //variance of patch means
 
-    gsl_matrix_set(_G, t1, t1, _Vb[t1]); //_G here becomes the D-matrix, the among-deme (Difference) covariance matrix 
+    gsl_matrix_set(_G, t1, t1, _Vb[t1]); //_G here becomes the D-matrix, the among-deme (Difference) covariance matrix
 
     for(unsigned int t2 = t1 + 1; t2 < _nb_trait; t2++) {
 
@@ -5277,14 +5277,14 @@ void TTQuantiSH::setStats (age_t AGE)
     }
   } //_end_ for trait
 
-  if(_nb_trait > 1) { 
+  if(_nb_trait > 1) {
     gsl_eigen_symmv (_G, _eval, _evec, _ws);
     gsl_eigen_symmv_sort (_eval, _evec, GSL_EIGEN_SORT_VAL_DESC);
 
     for(unsigned int t1 = 0; t1 < _nb_trait; t1++) {
       _eigval[t1] = gsl_vector_get (_eval, t1);
       for(unsigned int t2 = 0; t2 < _nb_trait; t2++) {
-        _eigvect[t2][t1] = gsl_matrix_get (_evec, t2, t1);      
+        _eigvect[t2][t1] = gsl_matrix_get (_evec, t2, t1);
       }
     }
   }
@@ -5294,7 +5294,7 @@ void TTQuantiSH::setStats (age_t AGE)
 #endif
 
   _table_set_age = AGE;
-  _table_set_gen = _pop->getCurrentGeneration();  
+  _table_set_gen = _pop->getCurrentGeneration();
   _table_set_repl = _pop->getCurrentReplicate();
 
 }
@@ -5801,7 +5801,7 @@ void TTQuantiFH::write_TABLE()
   }
 
   for(unsigned int k = 0; k < _FHLinkedTrait->get_nb_traits(); k++) {
-    FILE<<"P"<<k+1<< " "; 
+    FILE<<"P"<<k+1<< " ";
     if(print_genotype) FILE<<"G"<<k+1<< " ";
     if(print_additive_genotype) FILE<<"A"<<k+1<< " ";
   }
@@ -5842,7 +5842,7 @@ void TTQuantiFH::write_TABLE()
     print(FILE, MAL, ADLTx, print_gene, print_genotype, print_additive_genotype);
   }
 
-  FILE.close();  
+  FILE.close();
 }
 // ----------------------------------------------------------------------------------------
 // FHwrite
@@ -6001,7 +6001,7 @@ void TTQuantiFH::write_PLINK ()
 
   double **map;
   map = new double* [nb_locus];
-  for(unsigned int k = 0; k < nb_locus; ++k) 
+  for(unsigned int k = 0; k < nb_locus; ++k)
     map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
 
   bool found = _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus);
@@ -6485,7 +6485,7 @@ void TTQFreqExtractor::FHwrite()
 
         rec++;
       }
-    }    
+    }
   }
 
 

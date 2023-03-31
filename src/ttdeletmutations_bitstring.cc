@@ -410,8 +410,8 @@ inline void TProtoDeletMutations_bitstring::inherit_free (sex_t SEX, bitstring* 
 inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* seq, bitstring** parent)
 {
   
-  register unsigned int nbRec, prevLoc = 0, chrm_bloc;
-  register bool flipper;
+  unsigned int nbRec, prevLoc = 0, chrm_bloc;
+  bool flipper;
   
   vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
   vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
@@ -789,7 +789,7 @@ void TTDeletMutations_bitstring::mutate_redraw ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::mutate_noredraw ()
 {
-  register unsigned int NbMut, mut_locus, mut_chrom;
+  unsigned int NbMut, mut_locus, mut_chrom;
   
   NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
 
@@ -826,7 +826,7 @@ void TTDeletMutations_bitstring::mutate_noredraw ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::mutate_noredraw_noBackMutation ()
 {
-  register unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
+  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
 
   while(NbMut != 0) {
 

@@ -698,7 +698,7 @@ void TTNeutralGenes::mutate_KAM ()
 // ----------------------------------------------------------------------------------------
 inline void TTNeutralGenes::mutate_2all ()
 {
-  register unsigned int mutAll, mutLocus;
+  unsigned int mutAll, mutLocus;
   unsigned int NbMut = RAND::Binomial(_mut_rate, _2L);
 
   for( ; NbMut > 0; NbMut--) {
