@@ -170,9 +170,8 @@ void ParamsParser::parse()
 // ----------------------------------------------------------------------------------------
 void ParamsParser::getArguments (string& arg_str, vector< string >& arg_vect)
 {
-  istringstream IN, BLOCK;
-  string arg, block_elmnt;
-  vector<string> block_args;
+  istringstream IN;
+  string arg;
   int dummy_line = 0;
   char c;
   
@@ -213,6 +212,8 @@ void ParamsParser::getBlockArgument (istream& IN, char& start_c, string& arg)
     case '(': e = ')';
       break;
     case '[': e = ']';
+      break;
+    case '\"': e = '\"';
       break;
     default:
       break;

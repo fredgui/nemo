@@ -87,8 +87,6 @@ void Param::reset ()
   _temporalArgs.clear();
   _isTemporal = false;
 
-  //also clear the paramUpdater to clear its list of parameters:
-  //if(_myUpdater) _myUpdater->reset(); // NO this leads to segfault at startup!!
 }
 // ----------------------------------------------------------------------------------------
 // getUpdatingDate
@@ -136,6 +134,15 @@ bool Param::set (string arg, string& errmsg)
 
   _input_arg = arg; //backup the input parameter argument string
 
+  //remove any remaining leading white-space character
+  while(isspace(arg[0])) {
+    arg.erase(0);
+  }
+
+  if(arg.size() == 0){
+    errmsg = "argument is empty";
+    return false;
+  }
   _externalFile.clear(); //ext. file names will be pushed here
   //check if argument is in an external file, and read it from that file
   if (arg[0] == '&') {
@@ -200,7 +207,7 @@ bool Param::parseArgument (string& arg)
 
   arg = tstring::removeEnclosingChar(arg, '(', ')');
   
-  vector< string > args = tstring::splitExcludeEnclosedDelimiters(arg);
+  vector< string > args = tstring::splitExcludeEnclosedDelimiters(arg); //split with default delimiter = ','
   
   _temporalArgs.clear();
   _multiArgs.clear();
