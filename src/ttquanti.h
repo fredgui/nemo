@@ -282,19 +282,13 @@ public:
 
   bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
   void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
-  void                      set_bit_sequence (const bitstring* inseq);
-  const bitstring&          get_bit_sequence (bool chromosome) const
-                               {return _sequence[chromosome];}
   void                      inherit_free (const TTrait* mother, const TTrait* father);
 
   //implements TTrait:
   virtual   void            reset ();
   virtual   void            init  ();
   virtual   void            set_sequence (void** seq);
-  virtual   void**          get_sequence () const                   {
-    error("calling TTQuanti_diallelic::get_sequence()\n");
-    return (void**)NULL;
-  }
+  virtual   void**          get_sequence () const                             {return (void**)_sequence;}
   virtual   double          get_allele_value (int locus, int allele) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
 
@@ -308,15 +302,15 @@ public:
 
   //implements TTQuanti:
   virtual double            get_full_genotype     (unsigned int trait);
-//  virtual void              set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = value;}
+  virtual void              set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = bool(value);}
   virtual void              mutate_add            (unsigned int position, unsigned int allele, double value)
-                               {_sequence[allele].set(position, bool(value));}
+                               {_sequence[allele][position] = bool(value);}
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value)
-                               {_sequence[allele].flip(position);}
+                               {_sequence[allele][position] ^= 1;}
 
 protected:
 
-  bitstring *_sequence;
+  unsigned char** _sequence;
 };
 // ------------------------------------------------------------------------------
 /**
@@ -411,8 +405,8 @@ public:
   TProtoQuanti (const TProtoQuanti& T);
   virtual ~TProtoQuanti ();
   
-  unsigned int              get_nb_traits()                     {return _nb_traits;}
-  unsigned int              get_nb_locus()                      {return _nb_locus;}
+  unsigned int              get_num_traits()                     {return _num_traits;}
+  unsigned int              get_num_locus()                      {return _num_locus;}
   unsigned int              get_pleiotropy_type()               {return _pleio_type;}
   unsigned int              get_seq_length ()                   {return _seq_length;}
   size_t                    get_locus_byte_size()               {return _sizeofLocusType;}
@@ -475,7 +469,7 @@ public:
   bool                      setHeritabilityParams             ();
   bool                      setInitialValuesParams            ();
   bool                      setGeneticMapParams               ();
-  bool                      setAlleleModel                    ();
+  unsigned int              setAlleleModel                    ();
   bool                      setMutationModel_no_pleio         ();
   bool                      setMutationModel_full_pleio       ();
   bool                      setMutationModel_var_pleio        ();
@@ -556,10 +550,10 @@ public:
 private:    
   
   /**Total number of loci, for all traits*/
-  unsigned int    _nb_locus;
+  unsigned int    _num_locus;
   /**Number of traits*/
-  unsigned int    _nb_traits;
-  /**Total number of loci, same as _nb_locus*/
+  unsigned int    _num_traits;
+  /**Total number of loci, same as _num_locus*/
   unsigned int    _seq_length;
   unsigned int    _allele_model;
   TMatrix         _allele_value;// num locus x 2
@@ -665,7 +659,7 @@ class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
   double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
   double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
 
-  unsigned int _nb_locus, _nb_trait, _patchNbr;
+  unsigned int _num_locus, _nb_trait, _patchNbr;
   bool _eVar;
 
   gsl_matrix *_G, *_evec;
@@ -681,7 +675,7 @@ public:
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
     _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
     _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
-    _nb_locus(0), _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
+    _num_locus(0), _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
     {}
   
