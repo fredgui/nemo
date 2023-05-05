@@ -979,8 +979,8 @@ void GeneticMap::setLookupTable(unsigned int idx)
     // this must apply only to all chrm but the last, hence loc < max num loci
     while( pos < post_offset && loc == stride && loc < _numLociPerTrait[idx])
     {
-      _lociLookupTable[idx][pos++] = loc-1;
-//      cout << loc-1<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
+      _lociLookupTable[idx][pos++] = loc;
+//      cout << loc<<":"<<pos-1<<"(tab["<<pos-1<<"]="<<_lociLookupTable[idx][pos-1]<<") ";
 
     }
 
@@ -1159,7 +1159,96 @@ void GeneticMap::recombine (sex_t SEX)
   for(unsigned int c = 0; c < _numChromosome; ++c) {
     _chrsmFirstRecombPosition[SEX][c] = RAND::RandBool();
   }
+
+}
+// ----------------------------------------------------------------------------------
+// reduceJunctions
+// ----------------------------------------------------------------------------------
+vector< pair<unsigned int, unsigned int> > GeneticMap::reduceJunctions (sex_t SEX, unsigned int trait_idx)
+{
+  unsigned int prevLoc = 0, cEnd = 0;
+  bool flipper;
+  //number of x-overs
+  vector< unsigned int >& recTable = _recPositions[SEX][trait_idx];
+  unsigned int nbRec = recTable.size();
+
+  vector< pair<unsigned int, unsigned int> > junctions;
+
+  unsigned int num_copied = 0;
   
+#ifdef _REC_DEBUG_
+  cout << "GeneticMap::reduceJunctions; trait "<<trait_idx<< "; nb Rec = "<<nbRec - 1<<endl;
+  cout << "   --sex = "<<SEX<<"\n";
+#endif
+
+  // c is the chromosome number
+  // stride is the number of loci considered so-far, sum of chromosome loci
+  // rec is the number of x-over done so-far
+  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
+
+    //the copy of the chromosome with which with start
+    flipper = _chrsmFirstRecombPosition[SEX][c];
+
+    //number of loci to consider, including previous chromosomes
+    cEnd = cStart + _numLociPerChrsmPerTrait[trait_idx][c] ;
+
+    //last locus at which a x-over happened, will be first position on current chromosome
+    prevLoc = cStart;
+
+    num_copied = 0;
+
+#ifdef _REC_DEBUG_
+    cout<<"   --chrm "<<c<<", start="<<cStart<<", end="<<cEnd<<" (rec="<<rec<<"; rec pos = "
+        <<recTable[rec]<<")"<<", side="<<flipper<<endl;
+#endif
+
+    // zip forward if x-over on previous chrm were past the last locus on previous chrm
+    // we need to catch up with position in the current chrm without changing the flipper
+    while(recTable[rec] == cStart) rec++;
+
+    // copy blocs of loci between x-over points on current chromosome
+    // skip x-over if locus is not on this chromosome but a latter one (junction pos > cEnd)
+    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
+
+      //skip recombination events that would lead to copying 0 byte because even num x-over at same locus
+      if(recTable[rec] == prevLoc){
+        //but switch side for next bloc to copy on this chromosome
+        //absolutely necessary to be in sync with other traits on the map
+        flipper = !flipper;
+        continue;
+      }
+
+
+#ifdef _REC_DEBUG_
+      cout<< "   ["<<rec<<"] junction "<<recTable[rec]<< " on side "<<flipper<<std::endl;
+#endif
+
+      junctions.push_back(pair<unsigned int, unsigned int>(recTable[rec], flipper));
+
+      num_copied += recTable[rec] - prevLoc;
+
+      //update the starting locus to the next recombination point
+      prevLoc = recTable[rec];
+
+      //switch side for next bloc to copy on this chromosome
+      flipper = !flipper;
+    }
+
+#ifdef _REC_DEBUG_
+    cout << "   --copy til end of chrmsm from "<<prevLoc<<" to "<<cEnd<<" on side "<<flipper<<endl;
+#endif
+
+    num_copied += cEnd - prevLoc;
+
+    junctions.push_back(pair<unsigned int, unsigned int>(cEnd, flipper));
+
+    if(num_copied != _numLociPerChrsmPerTrait[trait_idx][c])
+      error("number of loci copied on chromosome %i is %i != %i\n", c, num_copied, _numLociPerChrsmPerTrait[trait_idx][c]);
+
+    cStart += _numLociPerChrsmPerTrait[trait_idx][c];
+  }
+
+  return junctions;
 }
 
 // ----------------------------------------------------------------------------------

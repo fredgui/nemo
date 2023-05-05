@@ -131,6 +131,9 @@ public:
    */
   void   recombine  (sex_t SEX);
 
+  /** Remove multiple x-over at the same locus when traits differ in number of loci.*/
+  vector< pair<unsigned int, unsigned int> >   reduceJunctions (sex_t SEX, unsigned int trait_idx);
+
   /** Called by TTProtoWithMap::recombine with individual ID passed down from
    Individual::recombine. Returns false when already called by the same individual.
    The function is called for each trait separately but recombination must be computed once
