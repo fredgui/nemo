@@ -693,7 +693,7 @@ bool LCE_Selection_base::set_param_rate_of_change ()
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessUnivariateQuadratic ( Individual* ind, unsigned int patch, unsigned int trait )
 {
-  register double res2, diff;
+  double res2, diff;
   
    _phe = (double*)ind->getTraitValue(trait);
   
@@ -708,7 +708,7 @@ double LCE_Selection_base::getFitnessUnivariateQuadratic ( Individual* ind, unsi
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsigned int patch, unsigned int trait )
 {
-  register double res2, diff;
+  double res2, diff;
 
   _phe = (double*)ind->getTraitValue(trait);
 
@@ -723,7 +723,7 @@ double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsig
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, unsigned int patch, unsigned int trait )
 {
-  register double res2;
+  double res2;
   
 //  if(!ind) fatal("passing NULL ind ptr to LCE_Selection_base::getFitnessMultivariateGaussian!!!\n");
   
@@ -745,7 +745,7 @@ double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, uns
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
-  register double res2, diff;
+  double res2, diff;
   
   _phe = (double*)ind->getTraitValue(trait);
   
@@ -761,7 +761,7 @@ double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, un
 // ----------------------------------------------------------------------------------------
 double LCE_Selection_base::getFitnessMultivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
-  register double res2;
+  double res2;
   
   _phe = (double*)ind->getTraitValue(trait);
   
@@ -963,9 +963,9 @@ void LCE_Selection_base::execute ()
 // ----------------------------------------------------------------------------------------
 void LCE_Selection_base::doViabilitySelection (sex_t SEX, age_idx AGE, Patch* patch, unsigned int p)
 {
-  register Individual* ind;
-  register double fitness;
-  register unsigned int cat;
+  Individual* ind;
+  double fitness;
+  unsigned int cat;
   
   for(unsigned int i = 0; i < patch->size(SEX, AGE); i++) {
   

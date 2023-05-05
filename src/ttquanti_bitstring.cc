@@ -64,8 +64,8 @@ bool TTQuanti_diallelic_bitstring::operator== (const TTrait& T)
   const TTQuanti_diallelic_bitstring& TQ = dynamic_cast<const TTQuanti_diallelic_bitstring&>(T);
 
   if(this != &TQ) {
-    if(_myProto->get_nb_locus() != TQ._myProto->get_nb_locus()) return false;
-    if(_myProto->get_nb_traits() != TQ._myProto->get_nb_traits()) return false;
+    if(_myProto->get_num_locus() != TQ._myProto->get_num_locus()) return false;
+    if(_myProto->get_num_traits() != TQ._myProto->get_num_traits()) return false;
     if(_myProto->get_seq_length() != TQ._myProto->get_seq_length()) return false;
     if(_myProto->get_pleiotropy_type() != TQ._myProto->get_pleiotropy_type()) return false;
   }
@@ -139,7 +139,7 @@ inline void TTQuanti_diallelic_bitstring::init ()
   _sequence[0].reset(_myProto->get_seq_length());
   _sequence[1].reset(_myProto->get_seq_length());
 
-  _phenotypes = new double [_myProto->get_nb_traits()];
+  _phenotypes = new double [_myProto->get_num_traits()];
 
 }
 // ----------------------------------------------------------------------------------------
@@ -301,7 +301,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
   if (_myProto->get_doInitMutation() == 0){
 
     //  the bitstrings are initialized with 0, we flip one of the bits, randomly
-    for(unsigned int i = 0; i < _myProto->get_nb_locus(); ++i) {
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
 
       _sequence[RAND::RandBool()][ i ].flip(); // vary the position of + and - alleles among loci
 
@@ -309,7 +309,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
 
   } else  if (_myProto->get_doInitMutation() == 1) {
 
-    for(unsigned int i = 0; i < _myProto->get_nb_locus(); ++i) {
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
 
       // randomly set the allelic values
       _sequence[0][ i ] = RAND::RandBool();
@@ -320,7 +320,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
   } else {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
-    for(unsigned int i = 0; i < _myProto->get_nb_locus(); i++) { // process trait-wise
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) { // process trait-wise
       // no need to set to 0 since it was initialized that way
 //      if (i % 2 == 0){
 //        _sequence[0][ i ] = _myProto->get_allele_value(i, 0); //set with the positive allele value
@@ -343,15 +343,15 @@ void TTQuanti_diallelic_bitstring_no_pleio::show_up  ()
           Trait's type: QUANTI (diallelic, no pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
-          seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
+          seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
           ,_myProto->get_seq_length());
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
   message("genotype:");
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
 
     message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
 
@@ -383,13 +383,13 @@ void TTQuanti_diallelic_bitstring_no_pleio::show_up  ()
 inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
-  unsigned int L = _myProto->get_nb_locus();          //number of loci
+  unsigned int L = _myProto->get_num_locus();          //number of loci
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
   for(unsigned int j = 0; j < L; ++j) {
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
-    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
+    pos += _myProto->get_num_traits(); // stride size on the genome (all loci affect each trait)
   }
 
   return genotype;
@@ -401,7 +401,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (co
 inline double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
-  unsigned int L = _myProto->get_nb_locus();                //number of loci
+  unsigned int L = _myProto->get_num_locus();                //number of loci
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position,
 
 
@@ -411,7 +411,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (co
         _myProto->get_seq_diallele_value( pos, _sequence[1][pos] ),
         j,
         trait);
-    pos += _myProto->get_nb_traits(); // stride size on the genome (all loci affect each trait)
+    pos += _myProto->get_num_traits(); // stride size on the genome (all loci affect each trait)
   }
 
   return genotype;
@@ -426,7 +426,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_block (sex_t 
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
 
-  size_t block_size = (to_locus - from_locus)*_myProto->get_nb_traits();
+  size_t block_size = (to_locus - from_locus)*_myProto->get_num_traits();
 
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
@@ -466,7 +466,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
   } else {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
-    for(unsigned int t = 0; t < _myProto->get_nb_traits(); ++t) {
+    for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
         //      if (i % 2 == 0){
@@ -491,15 +491,15 @@ void TTQuanti_diallelic_bitstring_full_pleio::show_up  ()
           Trait's type: QUANTI (diallelic, full pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
-          seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
+          seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
           ,_myProto->get_seq_length());
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
   message("_sequence:");
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
 
     message("\nt%i (%i loci):\n[0]: ",i+1, _myProto->get_num_locus(i));
 
@@ -624,7 +624,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
   } else {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
-    for(unsigned int t = 0; t < _myProto->get_nb_traits(); ++t) {
+    for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
         //      if (i % 2 == 0){
@@ -648,15 +648,15 @@ void TTQuanti_diallelic_bitstring_var_pleio::show_up  ()
           Trait's type: QUANTI (diallelic, variable pleiotropy)\n\
           traits: %i\n\
           loci: %i\n\
-          seq length: %i\n",_myProto->get_nb_traits(),_myProto->get_nb_locus()
+          seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
           ,_myProto->get_seq_length());
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); i++)
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
     message("phenotype %i: %f\n",i+1,_phenotypes[i]);
 
   message("genotype:");
 
-  for(unsigned int i = 0; i < _myProto->get_nb_traits(); ++i) {
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
 
     message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
 

@@ -53,8 +53,8 @@ bool LCE_QuantiInit::setParameters ( )
   unsigned int patchNbr = _popPtr->getPatchNbr();
   _QuantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
   
-  _nTraits = _QuantiProto -> get_nb_traits();
-  _nLoci   = _QuantiProto->get_nb_locus();
+  _nTraits = _QuantiProto -> get_num_traits();
+  _nLoci   = _QuantiProto->get_num_locus();
   
   if(_paramSet->isSet("quanti_init_trait_values")) {
   
@@ -347,7 +347,7 @@ void LCE_QuantiModifier::setVefromVa(Patch* patch, age_idx AGE)
 
   // set Ve to match h2 given computed value of Va
   // Vg has been set during the process, its value is accessible via the stater's interface
-  for(unsigned int j = 0; j < _QuantiProto->get_nb_traits(); ++j) {
+  for(unsigned int j = 0; j < _QuantiProto->get_num_traits(); ++j) {
 
 //    cout << Va[j] <<"/"<< Va[j]/_h2[j] - _QuantiProto->get_stater()->getVg(j) <<" ";
 
@@ -556,7 +556,7 @@ void LCE_Breed_Quanti::setVefromVa(Patch* patch, age_idx AGE)
     _QuantiProto->set_trait_value_func_ptr(true);
 
     // set Ve to match h2 given computed value of Va
-    for(unsigned int j = 0; j < _QuantiProto->get_nb_traits(); ++j) {
+    for(unsigned int j = 0; j < _QuantiProto->get_num_traits(); ++j) {
 
 //      cout << Va[j] <<"/"<< Va[j] * (1 - _h2[j])/_h2[j] <<" ";
 
