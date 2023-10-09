@@ -3,8 +3,8 @@
  *  @file ttquanti.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2020 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2023 Frederic Guillaume
+ *   guillaume.fred@gmail.com
  *
  *   This file is part of Nemo
  *
@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <utility>
 #include "ttquanti.h"
+#include "ttquanti_bitstring.h"
 #include "filehandler.h"
 #include "output.h"
 #include "Uniform.h"
@@ -104,6 +105,7 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_loci_per_trait", MAT, false, false,0,0);
   add_parameter("quanti_allele_model",STR,true,false,0,0); // MANDATORY
   add_parameter("quanti_allele_value",DBL,false,false,0,0);
+  add_parameter("quanti_diallele_datatype", STR, false, false, 0, 0);
   add_parameter("quanti_init_value",MAT,false,false,0,0);
   add_parameter("quanti_init_model",INT,false,true,0,4);
 
@@ -228,11 +230,22 @@ bool TProtoQuanti::setParameters()
 
   _genomic_mutation_rate =  _mutation_rate * 2 * _num_locus;
 
-  // set the allelic model; _allele_model will be set
+  // set the allelic model
   if( !(_allele_model = setAlleleModel()) ) return false;
 
+  // check and set the datatype of the alleles, and size thereof
+  if(get_parameter("quanti_diallele_datatype")->isSet()) {
+
+    _diallele_datatype = get_parameter("quanti_diallele_datatype")->getArg();
+
+    if(_diallele_datatype != "byte" && _diallele_datatype != "bitstring")
+      return error("\"quanti_diallele_datatype\" has options \"byte\" or \"bitstring\"\n");
+  }
+  else
+    _diallele_datatype = "byte";
+
   if(_allele_model <= 2)
-    _sizeofLocusType = sizeof(unsigned char);
+    _sizeofLocusType = sizeof(unsigned char); // only used for "byte" datatype.
   else
     _sizeofLocusType = sizeof(double);
 
@@ -241,7 +254,7 @@ bool TProtoQuanti::setParameters()
 
   string pleio = get_parameter("quanti_pleiotropy")->getArg();
 
-  if(_num_traits == 1 || pleio == "no" || pleio == "n") {
+  if(_num_traits == 1 || pleio == "no" || pleio == "n" || pleio == "") {
 
     _pleio_type = 0;
 
@@ -735,10 +748,8 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
   //---------------------------------------------------------------------------------------------
   // VARIABLE PLEIOTROPY: Jobran Chebib
 
-  // memory size of a single allele value
-//  _sizeofLocusType = sizeof(double); --> this is set in setParameters() depending on the allele type
-
-  // size of data used to store pleiotropic allelic values at a locus, here set same as sizeof a single allele as PD varies per locus
+  // size of data used to store pleiotropic allelic values at a locus,
+  //here set same as sizeof a single allele as PD varies per locus
   _locusByteSize = _sizeofLocusType;
 
   // initializes pleiotropic connectivity matrix -- "quanti_pleio_matx" in init file
@@ -927,10 +938,6 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
   //---------------------------------------------------------------------------------------------
   // NON-PLEIOTROPIC TRAITS
 
-
-  // memory size of a single allele value
-//  _sizeofLocusType = sizeof(double); --> this is set in setParameters() depending on the allele type
-
   // size of data used to store allelic values at a locus -- here non-pleiotropic
   _locusByteSize = _sizeofLocusType;
 
@@ -954,6 +961,7 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
 
       if( !(tmp.ncols() == _num_traits) )
         return error("\"quanti_loci_per_trait\" must hold a number of loci for each trait. Use \"quanti_loci\" if loci are equally distributed among traits.\n");
+
 #ifdef _DEBUG_
     message("quant::found trait-specific number of loci.\n");
 #endif
@@ -962,13 +970,19 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
       // divide the tot num of loci into num of traits
       tmp.reset(1, _num_traits);
 
-      if( _num_locus % _num_traits != 0)
-        warning("quant::number of loci is not a multiple of the number of trait, setting the number of loci per trait to %i.", _num_locus / _num_traits);
+      unsigned int loc_per_trait = _num_locus / _num_traits;
 
-      tmp.assign(_num_locus / _num_traits);
+      tmp.assign(loc_per_trait);
+
+      if( _num_locus % _num_traits != 0) {
+        warning("quant::number of loci is not a multiple of the number of trait, setting the number of loci per trait to %i.\n", _num_locus / _num_traits);
+        warning("quant::resetting the total number of quantitative loci to %i\n", loc_per_trait*_num_traits);
+      }
+
+      _num_locus = loc_per_trait*_num_traits;
 
 #ifdef _DEBUG_
-    message("quant::found equal number of loci per trait (%i).\n", (unsigned int)tmp.get(0,0));
+    message("quant::set equal number of loci per trait (%i).\n", (unsigned int)tmp.get(0,0));
 #endif
 
     }
@@ -994,10 +1008,6 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
     // DIALLELIC LOCI
 
     if(!setDiallelicMutationModel()) return false;
-
-    // for the di-allelic case, the "getMutationValues" ptrs are not used anymore (v2.4)
-//    _getMutationValues = &TProtoQuanti::getMutationEffectUnivariateDiallelic;
-
 
   } else {
     //---------------------------------------------------------------------------------------
@@ -1071,7 +1081,7 @@ void TProtoQuanti::setTraitAndLocusTables_full_pleio ()
 //---------------------------------------------------------------------------------------------
 void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& numLoc)
 {
-  // loci are contiguous, separated in chunks affecting different traits
+  // loci are contiguous, separated in chunks each affecting different traits
 
   // set the number of loci array position in the _trait_table
   // starting position in the sequence array of each locus set is the first value of each row
@@ -1672,7 +1682,7 @@ The array has %i columns.\n", tmp.ncols());
 
     if(tmp.ncols() < _num_locus)
       warning("\"quanti_mutation_variance\" received an array with less values (%i) than the number of loci (%i). \
-The values will be recycled among loci.", tmp.ncols(), _num_locus);
+The values will be recycled among loci.\n", tmp.ncols(), _num_locus);
 
     // using an array means that the mutation effect size is different among loci
     // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
@@ -1684,10 +1694,10 @@ The values will be recycled among loci.", tmp.ncols(), _num_locus);
     // copy the values for each locus to all traits equally
     for(unsigned int i = 0; i < _num_locus; ++i) {
 
-      if(tmp.get(0, i%_num_locus) < 0)
+      if(tmp.get(0, i % tmp.ncols()) < 0)
         return error("quant::values assigned to \"quanti_mutation_variance\" must by > 0.\n");
 
-      _mutation_sigma.set_row(i, sqrt( tmp.get(0, i%_num_locus) ) );
+      _mutation_sigma.set_row(i, sqrt( tmp.get(0, i % tmp.ncols()) ) );
     }
 
   } else { // not a matrix but a single value, the matrix has a single row
@@ -1730,7 +1740,7 @@ bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
       return error("\"quanti_mutation_variance\" has more columns than the number of loci. The matrix has %i columns.\n", tmp.ncols());
 
     if(tmp.ncols() < _num_locus || tmp.nrows() < _num_traits)
-      warning("\"quanti_mutation_variance\" received less values than expected from the number of loci or traits. \
+      message("quant::\"quanti_mutation_variance\" received less values than expected from the number of loci or traits. \
 The values will be recycled among loci and traits.\n");
 
     // using an array means the mutation effect size is different among loci
@@ -1796,8 +1806,8 @@ bool TProtoQuanti::readMatrixFromQuantiMutationMatrix  (vector<vector<double>>& 
     numEl = varmat[i].size();
 
     if(_pleio_type == 1) {  //full pleio
-      if( numEl != _num_traits || numEl != numCovariance + _num_traits) {
-        return error("number of values in \"quanti_mutation_matrix\" at row %i\
+      if( numEl != _num_traits && numEl != numCovariance + _num_traits) {
+        return error("number of values in \"quanti_mutation_matrix\" at row %i \
 does not match with the pleiotropic degree of %i. Rows must contain either %i or %i variance-covariance values.\n",
 i+1, _num_traits, _num_traits, _num_traits + numCovariance);
       }
@@ -2383,13 +2393,9 @@ inline void TProtoQuanti::inherit (sex_t SEX, TTQuanti* ind, const TTQuanti* par
 inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti* parent)
 {
   unsigned int prevLoc = 0, cEnd = 0;
-//  bool flipper;
 
   //the table containing the loci at which x-overs happen
   vector< pair<unsigned int, unsigned int> > recTable = _map.reduceJunctions(SEX, _mapIndex);
-
-  //the table containing which homologous chromosome copy we start with, for each chromosome
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
 
   //number of x-overs
   unsigned int nbRec = recTable.size();
@@ -3041,21 +3047,30 @@ TTQuanti* TProtoQuanti::hatch()
   if(_pleio_type == 0) { //non-pleiotropic cases
 
     if(_allele_model <= 2)
-      kid = new TTQuanti_diallelic_no_pleio();
+      if(_diallele_datatype == "byte")
+        kid = new TTQuanti_diallelic_no_pleio();
+      else
+        kid = new TTQuanti_diallelic_bitstring_no_pleio();
     else
       kid = new TTQuanti_continuous_no_pleio();
 
   } else if (_pleio_type == 1) { //full-pleiotropic cases
 
     if(_allele_model <= 2)
-      kid = new TTQuanti_diallelic_full_pleio();
+      if(_diallele_datatype == "byte")
+        kid = new TTQuanti_diallelic_full_pleio();
+      else
+        kid = new TTQuanti_diallelic_bitstring_full_pleio();
     else
       kid = new TTQuanti_continuous_full_pleio();
 
   } else {  // variable pleiotropy cases
 
     if(_allele_model <= 2)
-      kid = new TTQuanti_diallelic_var_pleio();
+      if(_diallele_datatype == "byte")
+        kid = new TTQuanti_diallelic_var_pleio();
+      else
+        kid = new TTQuanti_diallelic_bitstring_var_pleio();
     else
       kid = new TTQuanti_continuous_var_pleio();
   }
@@ -3105,8 +3120,6 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
   //freq extractor
   if(get_parameter("quanti_freq_output")->isSet()) {
-
- //   string model = get_parameter("quanti_allele_model")->getArg();
 
     if(get_allele_model() > 1) {
 
@@ -3169,16 +3182,9 @@ inline void TTQuanti::mutate()
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
 {
-//  const double** mother_seq = (const double**)mother->get_sequence();
-//  const double** father_seq = (const double**)father->get_sequence();
-
-  _myProto->inherit(FEM, this, (const TTQuanti*)mother);
-
   _myProto->inherit(MAL, this, (const TTQuanti*)father);
 
-//  _myProto->inherit(FEM, _sequence[FEM], mother_seq);
-//
-//  _myProto->inherit(MAL, _sequence[MAL], father_seq);
+  _myProto->inherit(FEM, this, (const TTQuanti*)mother);
 }
 // ----------------------------------------------------------------------------------------
 // set_value

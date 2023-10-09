@@ -201,14 +201,7 @@ inline bool TTQuanti_diallelic_bitstring::retrieve_data ( BinaryStorageBuffer* r
 // ----------------------------------------------------------------------------------------
 void TTQuanti_diallelic_bitstring::set_sequence(void** seq)
 {
-//  init();
-
   error("Calling TTQuanti_diallelic_bitstring::set_sequence(), should be calling TTQuanti_diallelic_bitstring::set_bit_sequence()\n");
-  // leap of faith!!
-  // this will need to be strengthened to avoid catastrophes
-
-//  memcpy(_sequence[0], seq[0], _myProto->get_seq_length()*sizeof(double));
-//  memcpy(_sequence[1], seq[1], _myProto->get_seq_length()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // set_sequence
@@ -269,22 +262,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block (sex_t SE
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
 
-//  size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
-
-//  cout<<"\nTTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block:: from "<<from_locus<<" to "<<to_locus
-//      <<"\n  parent["<<chromosome<<"]: ";
-//  orig.print();
-//  cout<<"  target["<<SEX<<"]: ";
-//  _sequence[SEX].print();
-//
-//  cout<<"copy from parent: "<<orig.to_string(from_locus, to_locus)<<endl;
-
   _sequence[SEX].copy(orig, from_locus, to_locus);
-
-//  cout<<"target after copy: ";
-//  _sequence[SEX].print();
-
-//  memcpy(&seq[from_locus], &orig[from_locus], block_size);
 
 }
 // ----------------------------------------------------------------------------------------
