@@ -37,8 +37,8 @@ unsigned int TT_BDMI::_diploGenotCoding[2][2] = {{0,1},{1,2}}; //single locus fi
 // cstor
 // ----------------------------------------------------------------------------------------
 TProtoBDMI::TProtoBDMI() : 
-_type("dmi"), _isHaploid(1), _num_locus(0), _mut_rate(0), _recomb_rate(0), _init_freq(0),
-_isInitSet(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0),
+_type("dmi"), _isHaploid(1), _num_locus(0), _mut_rate(0), _genomic_mut_rate(0), _recomb_rate(0),
+_init_freq(0), _isInitSet(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0),
 _genoTable(0), _writer(0), _stater(0)
 {
   set_paramset("dmi", false, this);
@@ -61,9 +61,9 @@ _genoTable(0), _writer(0), _stater(0)
 // ----------------------------------------------------------------------------------------
 TProtoBDMI::TProtoBDMI(const TProtoBDMI& TP) : 
 _type("dmi"), _isHaploid(TP._isHaploid), _num_locus(TP._num_locus), _mut_rate(TP._mut_rate),
-_recomb_rate(TP._recomb_rate), _init_freq(0), _isInitSet(0), _inherit_func_ptr(TP._inherit_func_ptr),
-_mutation_func_ptr(TP._mutation_func_ptr), _viability_func_ptr(TP._viability_func_ptr),
-_genoTable(0), _writer(0), _stater(0)
+_genomic_mut_rate(TP._genomic_mut_rate), _recomb_rate(TP._recomb_rate), _init_freq(0), _isInitSet(0),
+_inherit_func_ptr(TP._inherit_func_ptr), _mutation_func_ptr(TP._mutation_func_ptr),
+_viability_func_ptr(TP._viability_func_ptr), _genoTable(0), _writer(0), _stater(0)
 {
   _paramSet = new ParamSet( *TP._paramSet );
   
@@ -291,7 +291,7 @@ bool TProtoBDMI::retrieve_data (BinaryStorageBuffer* reader)
 }
 
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             TT_BDMI/
 
@@ -577,7 +577,7 @@ bool TT_BDMI::retrieve_data  (BinaryStorageBuffer* reader)
 
   return true;
 }
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             TTBDMI_FH/
 
@@ -890,14 +890,14 @@ void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double 
   }
 }
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             LCE_Init_BDMI/
 
 // ----------------------------------------------------------------------------------------
 // LCE_Init_BDMI
 // ----------------------------------------------------------------------------------------
-LCE_Init_BDMI::LCE_Init_BDMI ( ) : LifeCycleEvent("dmi_init","dmi")
+LCE_Init_BDMI::LCE_Init_BDMI ( ) : LifeCycleEvent("dmi_init","dmi"), _nLocus(0)
 {
   add_parameter("dmi_init_freq", MAT, true, false, 0, 0, 0);
   add_parameter("dmi_init_patch", MAT, false, false, 0, 0, 0);
