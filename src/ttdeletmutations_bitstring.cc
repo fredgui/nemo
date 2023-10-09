@@ -50,8 +50,8 @@
 TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring () 
 : _nb_locus(0), _fitness_model(0), _mutation_model(0), _dominance_model(1), 
 _fitness_scaling_factor(1), _init_freq(0),_mut_rate(0), _back_mutation_rate(0), _strength(0),
-_dominance(0), _continuous_effects(0), _viability_func_ptr(0), _inherit_func_ptr(0), _stats(0),
-_writer(0), _reader(0), _effects(0)
+_dominance(0), _dist_p1(0), _dist_p2(0), _continuous_effects(0), _viability_func_ptr(0),
+_set_effects_func(0), _inherit_func_ptr(0), _stats(0), _writer(0), _reader(0), _effects(0)
 {
   set_paramset("delet", false, this);
   
@@ -91,9 +91,10 @@ TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring (const TProtoDele
 : _nb_locus(T._nb_locus), _fitness_model(T._fitness_model), _mutation_model(T._mutation_model),
 _dominance_model(T._dominance_model),_fitness_scaling_factor(T._fitness_scaling_factor), 
 _init_freq(T._init_freq), _mut_rate(T._mut_rate), _back_mutation_rate(T._back_mutation_rate),
-_strength(T._strength), _dominance(T._dominance),_continuous_effects(T._continuous_effects),
-_viability_func_ptr(T._viability_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0),
-_writer(0), _reader(0), _effects(0)
+_strength(T._strength), _dominance(T._dominance), _dist_p1(T._dist_p1), _dist_p2(T._dist_p2),
+_continuous_effects(T._continuous_effects), _viability_func_ptr(T._viability_func_ptr),
+_inherit_func_ptr(T._inherit_func_ptr), _set_effects_func(T._set_effects_func),
+_stats(0), _writer(0), _reader(0), _effects(0)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }

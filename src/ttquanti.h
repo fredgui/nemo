@@ -78,9 +78,15 @@ public:
   virtual double            get_additive_genotype (const unsigned int trait) const = 0;
   virtual double            get_dominant_genotype (const unsigned int trait) const = 0;
   virtual double            get_full_genotype     (unsigned int trait) = 0;
-  virtual void              copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_pos, unsigned int to_pos, const TTQuanti *parent) = 0;
+  virtual void              copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_pos,
+                                                   unsigned int to_pos, const TTQuanti *parent) = 0;
   virtual void              mutate_add            (unsigned int position, unsigned int allele, double value) = 0;
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value) = 0;
+
+  // interface to di-allelic architecture
+  virtual bool              get_allele_bit (unsigned int position, unsigned int allele) const = 0;
+  virtual void              set_allele_bit (unsigned int position, unsigned int allele, bool value) = 0;
+
   //accessors
   void                      set_proto  (TProtoQuanti* proto)        {_myProto = proto;}
   TProtoQuanti*             get_proto  ()                           {return _myProto;}
@@ -138,6 +144,9 @@ public:
                                {_sequence[allele][position] += value;}
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value)
                                {_sequence[allele][position] = value;}
+  virtual bool              get_allele_bit (unsigned int position, unsigned int allele) const {return false;}
+  virtual void              set_allele_bit (unsigned int position, unsigned int allele, bool value) {}
+
   
 protected:
     
@@ -251,13 +260,12 @@ public:
   virtual double get_dominant_genotype (const unsigned int trait) const;
   virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
 };
-
 // ------------------------------------------------------------------------------
 /**
 *  TTQuanti_diallelic
  */
 // ------------------------------------------------------------------------------
-class TTQuanti_diallelic : public TTQuanti  {
+class TTQuanti_diallelic :  public TTQuanti {
 
 public:
 
@@ -267,8 +275,8 @@ public:
 
   virtual ~TTQuanti_diallelic () {reset();}
 
-  bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
-  void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
+  virtual bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
+  virtual void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
   void                      inherit_free (const TTrait* mother, const TTrait* father);
 
   //implements TTrait:

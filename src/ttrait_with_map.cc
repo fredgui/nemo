@@ -876,7 +876,7 @@ bool GeneticMap::getGeneticMap (trait_t trait, double** table, unsigned int tabl
   map< trait_t, unsigned int>::const_iterator ITER = _traits.find(trait);
 
   if(ITER == _traits.end())
-    return(error("failed to find trait \"%s\" in genetic map"), trait.c_str());
+    return(error("GeneticMap::getGeneticMap::failed to find trait \"%s\" in genetic map\n", trait.c_str()));
 
   unsigned int idx = ITER->second;
 

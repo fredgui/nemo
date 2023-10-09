@@ -28,7 +28,7 @@
 #define MINOR_VERSION 4
 #define REVISION 0
 #define RELEASE "a \"quanti multi\""
-#define VERSION_DATE "[05 May 2023]"
+#define VERSION_DATE "[09 Oct 2023]"
 
 inline void START_MESSAGE ()
 {

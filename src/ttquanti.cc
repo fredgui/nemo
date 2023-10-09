@@ -120,7 +120,7 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_mutation_variance",DBL,false,false,0,0, 0); // accept locus-specific values
 
   // pleiotropy
-  add_parameter("quanti_pleiotropy", STR, true, false, 0,0, 0); // MANDATORY
+  add_parameter("quanti_pleiotropy", STR, false, false, 0,0, 0); // MANDATORY
   add_parameter("quanti_mutation_correlation",DBL,false,false,0,0, 0);  // accept locus-specific values
   add_parameter("quanti_mutation_matrix",MAT,false,false,0,0, 0);
   add_parameter("quanti_pleio_matrix",INT,false,true,0,1); // allows user to set pleiotropic degree of loci
@@ -333,12 +333,12 @@ bool TProtoQuanti::setParameters()
   if( !setGeneticMapParams()) return false;
 
 #ifdef _DEBUG_
-  message("quant::parameters are set; display individual trait info:\n");
 
   TTQuanti* trait = hatch();
 
   trait->init();
   trait->init_sequence();
+  message("quant::parameters are set; display individual trait info:\n");
   trait->show_up();
 
   delete trait;
@@ -613,7 +613,7 @@ unsigned int TProtoQuanti::setAlleleModel()
     //---------------------------------------------------------------------------------------
     // DIALLELIC MODELS
 
-    if (model == "diallelic") {
+    if (model == "diallelic" || model == "diallelic_HC") {  //for backward-compatibility with v <2.4.0
 
       // symmetrical allelic values are centered on zero with -a/+a values
 
@@ -640,7 +640,7 @@ unsigned int TProtoQuanti::setAlleleModel()
 
       ret_val = 3;
 
-    } else if (model == "continuous_in_place") {
+    } else if (model == "continuous_in_place" || model == "continuous_HC") { //for backward-compatibility with v <2.4.0
 
       ret_val = 4;
 
@@ -2957,7 +2957,6 @@ inline void TProtoQuanti::mutate_diallelic_pleio (TTQuanti* ind)
   unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   bool allele;
-  TTQuanti_diallelic* bitseq = dynamic_cast<TTQuanti_diallelic*>(ind);
 
   while(NbMut != 0) {
 
@@ -2966,7 +2965,7 @@ inline void TProtoQuanti::mutate_diallelic_pleio (TTQuanti* ind)
 
     pos = mut_locus*_num_traits; //where it stands in the sequence (full pleio)
 
-    allele = !(bitseq->get_allele_bit(pos, mut_all));
+    allele = !(ind->get_allele_bit(pos, mut_all));
 
     // flip the bit, mutate to the alt. allele
     ind->mutate_inplace( pos, mut_all, allele);
@@ -2977,9 +2976,9 @@ inline void TProtoQuanti::mutate_diallelic_pleio (TTQuanti* ind)
     // The allele affecting the second trait may receive the same mutation depending on the
     // mutational correlation
     if(RAND::Uniform() < _mutation_correlation.get(0,0))
-      bitseq->set_allele_bit(pos, mut_all, allele); // calling ind->mutate_add(pos,...) would be equivalent
+      ind->set_allele_bit(pos, mut_all, allele); // calling ind->mutate_add(pos,...) would be equivalent
     else
-      bitseq->set_allele_bit(pos, mut_all, RAND::RandBool()); // may or may not flip the bit, avoids spurious correlation
+      ind->set_allele_bit(pos, mut_all, RAND::RandBool()); // may or may not flip the bit, avoids spurious correlation
 
     NbMut--;
   }
@@ -2992,7 +2991,6 @@ inline void TProtoQuanti::mutate_diallelic_var_pleio (TTQuanti* ind)
 {
   unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
-  TTQuanti_diallelic* bitseq = dynamic_cast<TTQuanti_diallelic*>(ind);
 
   while(NbMut != 0) {
 
@@ -3008,9 +3006,9 @@ inline void TProtoQuanti::mutate_diallelic_var_pleio (TTQuanti* ind)
       pos++;
 
       if(RAND::Uniform() < _mutation_correlation.get(0,0))
-        bitseq->set_allele_bit(pos, mut_all, bitseq->get_allele_bit(pos-1, mut_all));
+        ind->set_allele_bit(pos, mut_all, ind->get_allele_bit(pos-1, mut_all));
       else
-        bitseq->set_allele_bit(pos, mut_all, RAND::RandBool()); //avoids spurious correlations
+        ind->set_allele_bit(pos, mut_all, RAND::RandBool()); //avoids spurious correlations
     }
 
     NbMut--;
@@ -5323,7 +5321,7 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
   Individual* ind;
 //  bitstring** genes;
-  TTQuanti_diallelic* Qtrait;
+  TTQuanti* Qtrait;
   int total_size = 0;
 
   if(!_SHLinkedTrait) fatal("TTQuantiSH::getSNPalleleFreqInPatch:: Pointer to trait prototype is not set!\n");
@@ -5347,7 +5345,7 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
     ind = patch->get(FEM, AGE, j);
 
-    Qtrait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_SHLinkedTraitIndex));
+    Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
 //    genes = (bitstring**)ind->getTrait(_SHLinkedTraitIndex)->get_sequence();
 
     //@TODO Loop through traits for the SNP frequency calculations or not??
@@ -5374,7 +5372,7 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
     ind = patch->get(MAL, AGE, j);
 
-    Qtrait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_SHLinkedTraitIndex));
+    Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
 //    genes = (bitstring**)ind->getTrait(_SHLinkedTraitIndex)->get_sequence();
 
     //compute allele freq at all positions
@@ -5525,7 +5523,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
   unsigned int numLocus, pos, a1, a2;
 //  bitstring** genes;
-  TTQuanti_diallelic* trait;
+  TTQuanti* trait;
   const TMatrix& allele_value = _SHLinkedTrait->get_diallele_values(); // nlocus x 2
 //  vector< vector<unsigned int> > ttable =_SHLinkedTrait->get_trait_table(); // for the locus position
 //  vector< vector<unsigned int> > tloctable = _SHLinkedTrait->get_trait_locus_table(); // for the locus ID
@@ -5571,7 +5569,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
     {
       curInd = patch->get(FEM, AGE, i);
 
-      trait = dynamic_cast<TTQuanti_diallelic*>(curInd->getTrait(_SHLinkedTraitIndex));
+      trait = dynamic_cast<TTQuanti*>(curInd->getTrait(_SHLinkedTraitIndex));
 
       G = trait->get_full_genotype(TRAIT);          // genotype value
 
@@ -5610,7 +5608,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
     {
       curInd = patch->get(MAL, AGE, i);
 
-      trait = dynamic_cast<TTQuanti_diallelic*>(curInd->getTrait(_SHLinkedTraitIndex));
+      trait = dynamic_cast<TTQuanti*>(curInd->getTrait(_SHLinkedTraitIndex));
 
       G = trait->get_full_genotype(TRAIT);          // genotype value
 
@@ -5867,7 +5865,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
   Patch* current_patch;
   Individual* ind;
   TTQuanti* trait;
-  TTQuanti_diallelic* DA_trait;
+  TTQuanti* DA_trait;
 
   double* Tval;
  // double **genes;
@@ -5906,7 +5904,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
 
               //cast to diallelic trait
 
-              DA_trait = dynamic_cast<TTQuanti_diallelic*>(trait);
+              DA_trait = dynamic_cast<TTQuanti*>(trait);
 
               FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
 
@@ -6018,9 +6016,7 @@ void TTQuantiFH::write_PLINK ()
   for(unsigned int k = 0; k < nb_locus; ++k)
     map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
 
-  bool found = _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus);
-
-//  vector< vector<unsigned int> > tloctable = _FHLinkedTrait->get_trait_locus_table();
+  bool found = _FHLinkedTrait->_map.getGeneticMap(trait_t(_FHLinkedTrait->get_type()), map, nb_locus);
 
   if( found ) {
 
@@ -6038,7 +6034,7 @@ void TTQuantiFH::write_PLINK ()
     }
   } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
 
-    warning("PLINK .map file: we assume QTL are unlinked, separated by 50M and on a single chromosome\n");
+    message(">>>> PLINK .map file: no genetic map found for QTL, we assume they are unlinked, separated by 50M and on a single chromosome.\n");
 
     // we're gonna set all loci on a single chrmsme, but 50M apart
     for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits() ; ++k) {  //_FHLinkedTrait->get_num_traits()
@@ -6065,7 +6061,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 {
   Individual *ind;
 //  double** seq;
-  TTQuanti_diallelic* trait;
+  TTQuanti* trait;
   char BASE[2] = {'A','G'};
 //  const TMatrix& ref_all = _FHLinkedTrait->get_diallele_values();
   unsigned int nb_trait = _FHLinkedTrait->get_num_traits(), pos;
@@ -6098,18 +6094,19 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
     FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID() //not in file for adults
         <<" 2 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
 
-    trait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_FHLinkedTraitIndex));
+    trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
+
+    if(!trait) fatal("TTQuantiFH::print_PLINK_PED::received NULL ptr when accessing di-allelic quantitative trait in individual \n");
 
     for(unsigned int k = 0; k < nb_trait; ++k) {
       for (unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); ++l) {
 
         pos = _FHLinkedTrait->get_locus_seq_pos(l, k);
 
+
         FH << BASE[ trait->get_allele_bit(pos, FEM)] << " "
            << BASE[ trait->get_allele_bit(pos, MAL)] << " ";
 
-//        FH<< BASE[ (seq[FEM][ttable[k][l]] == ref_all.get( tloctable[k][l], 1) ) ]<<" "
-//          << BASE[ (seq[MAL][ttable[k][l]] == ref_all.get( tloctable[k][l], 1) ) ]<<" ";
       }
     }
 
@@ -6124,7 +6121,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
     FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0"  //<<ind->getFatherID()<<" "<<ind->getMotherID()
         <<" 1 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
 
-    trait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_FHLinkedTraitIndex));
+    trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
 
     for(unsigned int k = 0; k < nb_trait; ++k) {
       for (unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); ++l) {
@@ -6134,8 +6131,6 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
         FH << BASE[ trait->get_allele_bit(pos, FEM)] << " "
            << BASE[ trait->get_allele_bit(pos, MAL)] << " ";
 
-//        FH<< BASE[ (seq[FEM][ttable[k][l]] == ref_all.get( tloctable[k][l], 1) ) ]<<" "
-//          << BASE[ (seq[MAL][ttable[k][l]] == ref_all.get( tloctable[k][l], 1) ) ]<<" ";
       }
     }
     FH<<std::endl;
@@ -6221,7 +6216,7 @@ void TTQuantiFH::FHread (string& filename)
   unsigned int patchNbr = _pop->getPatchNbr();
 
   TTQuanti_continuous* trait;
-  TTQuanti_diallelic* DA_trait;
+  TTQuanti* DA_trait;
 
   ifstream FILE(filename.c_str(),ios::in);
 
@@ -6304,7 +6299,7 @@ void TTQuantiFH::FHread (string& filename)
 
     } else {
 
-      DA_trait = dynamic_cast<TTQuanti_diallelic*> (ind->getTrait(_FHLinkedTraitIndex));
+      DA_trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
 
       //have to make a binary sequence out of the data read:
       for (unsigned int l = 0; l < seqLength; ++l) {
@@ -6352,7 +6347,7 @@ void TTQFreqExtractor::FHwrite()
   int patchNbr = pop->getPatchNbr();
   Patch* current_patch;
   Individual* ind;
-  TTQuanti_diallelic* trait;
+  TTQuanti* trait;
   //  double* Tval;
   //double **genes;
   int total_size = 0;
@@ -6412,6 +6407,11 @@ void TTQFreqExtractor::FHwrite()
 
   //ONLY IMPLEMENTED FOR DIALLELIC LOCI!
 
+#ifdef _DEBUG_
+  message("TTQFreqExtractor::compute allele frequencies\n");
+#endif
+
+
   rec = 1;
   for(int i = 0; i < patchNbr; i++) {
 
@@ -6436,7 +6436,7 @@ void TTQFreqExtractor::FHwrite()
 
       ind = current_patch->get(FEM, ADLTx, j);
 
-      trait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_FHLinkedTraitIndex));
+      trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
 
 
       for(unsigned int k = 0; k < nb_trait; k++) {
@@ -6465,7 +6465,7 @@ void TTQFreqExtractor::FHwrite()
 
       ind = current_patch->get(MAL, ADLTx, j);
 
-      trait = dynamic_cast<TTQuanti_diallelic*>(ind->getTrait(_FHLinkedTraitIndex));
+      trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
 
       for(unsigned int k = 0; k < nb_trait; k++) {
         for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
@@ -6514,6 +6514,10 @@ void TTQFreqExtractor::FHwrite()
 
     //open for writing
     FILE.open(filename.c_str(), ios::out);
+
+#ifdef _DEBUG_
+  message("TTQFreqExtractor::FHwrite (%s)\n",filename.c_str());
+#endif
 
     if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
 
