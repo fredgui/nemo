@@ -1117,11 +1117,6 @@ void GeneticMap::recombine (sex_t SEX)
       cout<<" --- computing rec map position: \n";
 #endif
 
-     //set up trait recombination spots, more than one x-over may happen b/n two loci of a given trait
-     //two consecutive x-overs b/n two loci cancel each other
-     //we need to count the number of consecutive x-overs for each trait separately
-     //the use of a map to store the x-over positions insures that they will be sorted
-
       size_t pos;
 
       for (unsigned int t = 0; t < _nTrait; t++) {
