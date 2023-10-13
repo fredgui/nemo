@@ -3,8 +3,8 @@
 *  @file LCEbreed.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2023 Frederic Guillaume
+*   guillaume.fred@gmail.com
 *
 *   This file is part of Nemo
 *
@@ -103,9 +103,16 @@ bool LCE_Breed_base::setMatingSystem ()
   //by default, the population is not kept at constant size, ie not Wright-Fisher
   PopModelFuncPtr = &LCE_Breed_base::NonWrightFisherPopulation;
 
-  if(get_parameter("mating_isWrightFisher")->isSet())
+  if(get_parameter("mating_isWrightFisher")->isSet()) {
+
     PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation;
 
+    // check if LCE aging is part of the life cycle and complain
+    if( SIMenv::MainSim->get_LCE("aging")->get_parameter("aging")->isSet() )
+      warning("the \"aging\" LCE is not compatible with \"mating_isWrightFisher\"\n\
+>>>> \"aging\" will empty the population and may cause extinction!\n\
+>>>> Remove \"aging\" form the life cycle if you want a Wright-Fisher population\n");
+  }
 
   switch(_mating_system) {
     //random mating:
