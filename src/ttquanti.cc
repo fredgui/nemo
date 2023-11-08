@@ -5320,81 +5320,34 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
     fatal("TTQuantiSH::getSNPalleleFreqInPatch::SNP allele frequencies can only be computed for di-allelic loci, sorry!\n");
 
   Individual* ind;
-//  bitstring** genes;
   TTQuanti* Qtrait;
-  int total_size = 0;
 
   if(!_SHLinkedTrait) fatal("TTQuantiSH::getSNPalleleFreqInPatch:: Pointer to trait prototype is not set!\n");
 
-//  TMatrix& snp_allele_values = _SHLinkedTrait->get_diallele_values();
-
-//  unsigned int loc;
-//  unsigned int nb_trait = _SHLinkedTrait->get_num_traits();
   unsigned int seqLength = _SHLinkedTrait->get_seq_length();
-//  vector< vector<unsigned int> > ttable =_SHLinkedTrait->get_trait_table(); // for the locus position
-//  vector< vector<unsigned int> > tloctable = _SHLinkedTrait->get_trait_locus_table(); // for the locus ID
 
-  //create a null vector of the total sequence size
+  //create a null vector of the total sequence size, including alleles affecting all traits (max 2 for di-allelic loci)
   vector<double> snp_tab(seqLength, 0.0);
 
-  //total population size, only for adults here
-  total_size = patch->size(FEM, AGE) + patch->size(MAL, AGE);
+  for(unsigned int s = 0; s < 2; ++s){
 
+    for(unsigned int j = 0, size = patch->size(sex_t(s), AGE); j < size; ++j) {
 
-  for(unsigned int j = 0, size = patch->size(FEM, AGE); j < size; j++) {
+      ind = patch->get(sex_t(s), AGE, j);
 
-    ind = patch->get(FEM, AGE, j);
+      Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
 
-    Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
-//    genes = (bitstring**)ind->getTrait(_SHLinkedTraitIndex)->get_sequence();
+      //compute allele freq at all positions, we count allele 0 (freq 'p' is for trait-increasing allele)
+      for(unsigned int i = 0; i < seqLength; ++i) {
+        snp_tab[i] +=  !Qtrait->get_allele_bit(i, 0) + !Qtrait->get_allele_bit(i, 1);
+      }
 
-    //@TODO Loop through traits for the SNP frequency calculations or not??
-
-    //compute allele freq at all positions, we count allele 0 (freq 'p' is for trait-increasing allele)
-    for(unsigned int i = 0; i < seqLength; ++i) {
-      snp_tab[i] +=  !Qtrait->get_allele_bit(i, 0) + !Qtrait->get_allele_bit(i, 1);// !genes[0][i] + !genes[1][i];
     }
-//   for(unsigned int k = 0; k < nb_trait; k++) {
-//      for(unsigned int l = 0; l < _SHLinkedTrait->get_num_locus(k); l++) {
-//
-//        loc = ttable[k][l]; //l * nb_trait + k;
-//
-//        loc = _SHLinkedTrait->get_locus_seq_pos(l, k);
-//
-//        snp_tab [loc] += Qtrait->get_allele_value(loc, 0);// (genes[0][loc] == snp_allele.get( tloctable[k][l], 0));
-//        snp_tab [loc] += Qtrait->get_allele_value(loc, 1);//(genes[1][loc] == snp_allele.get( tloctable[k][l], 0));
-//      }
-//    }
-  }
-
-
-  for(unsigned int j = 0, size = patch->size(MAL, AGE); j < size; j++) {
-
-    ind = patch->get(MAL, AGE, j);
-
-    Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
-//    genes = (bitstring**)ind->getTrait(_SHLinkedTraitIndex)->get_sequence();
-
-    //compute allele freq at all positions
-    for(unsigned int i = 0; i < seqLength; ++i) {
-//      snp_tab[i] += !genes[0][i] + !genes[1][i];
-      snp_tab[i] +=  !Qtrait->get_allele_bit(i, 0) + !Qtrait->get_allele_bit(i, 1);
-    }
-
-//    for(unsigned int k = 0; k < nb_trait; k++) {
-//      for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
-//
-//        loc = ttable[k][l];
-//
-//        snp_tab [loc] += (genes[0][loc] == snp_allele.get( tloctable[k][l], 0));
-//        snp_tab [loc] += (genes[1][loc] == snp_allele.get( tloctable[k][l], 0));
-//      }
-//    }
-
 
   }
 
-  double inv_size = 1.0/(2.0*total_size);
+  // pre-compute 1/2N :
+  double inv_size = 1.0/(2.0*patch->size(AGE));
 
   std::transform(snp_tab.cbegin(), snp_tab.cend(), snp_tab.begin(), [inv_size](double i){return i*inv_size;});
 
@@ -5506,12 +5459,10 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
   if(_SHLinkedTrait->get_allele_model() > 1)
     fatal("Quanti Trait StatHandler::Va with dominance can only be estimated for di-allelic loci, sorry!\n");
 
-  unsigned int sizeF = patch->size(FEM, AGE),
-      sizeM = patch->size(MAL, AGE);
-  unsigned int size  = sizeF + sizeM;
+  unsigned int size  = patch->size(AGE);
 
 #ifdef _DEBUG_
-  message("\nTTQuantiSH::getVaWithDominance in patch %i; size = %i + %i\n", patch->getID(), sizeF, sizeM);
+  message("\nTTQuantiSH::getVaWithDominance in patch %i; size = %i\n", patch->getID(), size);
 #endif
 
   if(!size)
@@ -5522,13 +5473,10 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
   vector< double > freqs = getSNPalleleFreqInPatch(patch, AGE); //it has num locus x num traits elements, in a 1D array
 
   unsigned int numLocus, pos, a1, a2;
-//  bitstring** genes;
   TTQuanti* trait;
   const TMatrix& allele_value = _SHLinkedTrait->get_diallele_values(); // nlocus x 2
-//  vector< vector<unsigned int> > ttable =_SHLinkedTrait->get_trait_table(); // for the locus position
-//  vector< vector<unsigned int> > tloctable = _SHLinkedTrait->get_trait_locus_table(); // for the locus ID
 
-  double G, meanG; //,  varG;
+  double G, meanG;
   vector< double > genotypeValues[3];
   vector< double > genotypeFreq[3];
 
@@ -5540,7 +5488,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
   for(unsigned int TRAIT = 0; TRAIT < _nb_trait; ++TRAIT)
   {
 
-    numLocus = _SHLinkedTrait->get_num_locus(TRAIT); //ttable[TRAIT].size();
+    numLocus = _SHLinkedTrait->get_num_locus(TRAIT);
 
     meanG = 0;
 
@@ -5554,85 +5502,52 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
     for(unsigned int l = 0, locID; l < numLocus; ++l)
     {
-      locID = _SHLinkedTrait->get_locus_ID(l, TRAIT); //tloctable[TRAIT][l];
+      locID = _SHLinkedTrait->get_locus_ID(l, TRAIT);
       genotypeValues[0][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,0), allele_value.get(locID,0), locID, TRAIT);
       genotypeValues[1][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,0), allele_value.get(locID,1), locID, TRAIT);
       genotypeValues[2][l] = _SHLinkedTrait->get_genotype_with_dominance( allele_value.get(locID,1), allele_value.get(locID,1), locID, TRAIT);
     }
 
-    // females
+    // cycle trhough all individuals:
 
     Individual* curInd;
     unsigned int gpos = 0, fpos = 0;
 
-    for(unsigned int i = 0; i < sizeF && gpos < size; ++i )
-    {
-      curInd = patch->get(FEM, AGE, i);
-
-      trait = dynamic_cast<TTQuanti*>(curInd->getTrait(_SHLinkedTraitIndex));
-
-      G = trait->get_full_genotype(TRAIT);          // genotype value
-
-      meanG += G;
-
-      genot[gpos++] = G;
-
-//      genes = (bitstring**)trait->get_sequence();
-
-      for(unsigned int l = 0; l < numLocus; ++l)
+    for(unsigned int s = 0; s < 2; ++s) {
+      for(unsigned int i = 0; i < patch->size(sex_t(s), AGE) && gpos < size; ++i )
       {
-        pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT); // ttable[TRAIT][l]; //l * _nb_trait + TRAIT;
+        curInd = patch->get(sex_t(s), AGE, i);
 
-//        locID = _SHLinkedTrait->get_locus_ID(l, TRAIT); //tloctable[TRAIT][l];
+        trait = dynamic_cast<TTQuanti*>(curInd->getTrait(_SHLinkedTraitIndex));
 
-        a1 = trait->get_allele_bit(pos, 0); // (genes[0][pos] != allele_value.get(locID,0)); //allele index 1.allele
-        a2 = trait->get_allele_bit(pos, 1); //(genes[1][pos] != allele_value.get(locID,0));
+        G = trait->get_full_genotype(TRAIT);          // genotype value
 
-        fpos = a1 + a2;  //which genotype: 0 = AA, 1 = Aa/aA, 2 = aa
+        meanG += G;
 
-        genotypeFreq[fpos][l]++;
+        genot[gpos++] = G;
 
-//        if( genotypeValues[fpos][l] != _SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT))
-//        {
-//          cout << "assert failure: genot table value: "<<genotypeValues[fpos][l]<<" at "<<fpos
-//              <<"; genot value: "<<_SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT)
-//              <<" ("<< genes[0][pos]<<", "<< genes[1][pos] <<", "<<_SHLinkedTrait->get_dominance(locID, TRAIT)<<")\n";
-//        }
-      }
+        for(unsigned int l = 0; l < numLocus; ++l)
+        {
+          pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT); //l * _nb_trait + TRAIT;
+
+          a1 = trait->get_allele_bit(pos, 0);
+          a2 = trait->get_allele_bit(pos, 1);
+
+          fpos = a1 + a2;  //which genotype: 0 = AA, 1 = Aa/aA, 2 = aa
+
+          genotypeFreq[fpos][l]++;
+
+          //        if( genotypeValues[fpos][l] != _SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT))
+          //        {
+          //          cout << "assert failure: genot table value: "<<genotypeValues[fpos][l]<<" at "<<fpos
+          //              <<"; genot value: "<<_SHLinkedTrait->get_genotype_with_dominance( genes[0][pos], genes[1][pos], locID, TRAIT)
+          //              <<" ("<< genes[0][pos]<<", "<< genes[1][pos] <<", "<<_SHLinkedTrait->get_dominance(locID, TRAIT)<<")\n";
+          //        }
+        }
 
 
-    } // for each female
-
-    // males
-    for(unsigned int i = 0; i < sizeM && gpos < size; ++i )
-    {
-      curInd = patch->get(MAL, AGE, i);
-
-      trait = dynamic_cast<TTQuanti*>(curInd->getTrait(_SHLinkedTraitIndex));
-
-      G = trait->get_full_genotype(TRAIT);          // genotype value
-
-      meanG += G;
-
-      genot[gpos++] = G;
-
-//      genes = (double**)trait->get_sequence();
-
-      for(unsigned int l = 0; l < numLocus; ++l)
-      {
-        pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT); // l * _nb_trait + TRAIT;
-
-//        locID = _SHLinkedTrait->get_locus_ID(l, TRAIT);
-
-        a1 = trait->get_allele_bit(pos, 0); // returns 0 or 1
-        a2 = trait->get_allele_bit(pos, 1);
-
-        fpos = a1 + a2;  //which genotype: 0 = AA, 1 = Aa/aA, 2 = aa
-
-        genotypeFreq[fpos][l]++;
-      }
-
-    } // for each male
+      } // for each female
+    }
 
     assert(gpos == size);
 
@@ -5650,7 +5565,9 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
 
     // compute the average excess (alphaStar) which is identical to the additive effects under random mating
+
     // !!! THIS DOESN'T WORK AT ALL !!!
+
 //    vector< double > alphaStar[2];
 //    alphaStar[0].assign(_num_locus, 0.0);
 //    alphaStar[1].assign(_num_locus, 0.0);
@@ -5683,14 +5600,16 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 //
 //    cout <<"TTQuantiSH::getVaWithDominance:: Va = "<<varA[TRAIT]<< " (mean alpha = "<<mean_alpha/_num_locus<<")"<<endl;
 
+
     // check form general formula Va = 2pq[a + d(q-p)]^2 !! q here is 1-freqs[pos], freq of smaller allele (reducing value) which has index [1]
     double Vacheck = 0, a, d,avG, VDcheck = 0, vd;
     for(unsigned int l = 0; l < numLocus; ++l)
     {
+      // the freq vector has same arrangement of loci as the quanti sequence in the genome
       pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT);
       a = abs(genotypeValues[0][l] - genotypeValues[2][l])/2.0;
       d = genotypeValues[1][l];
-      avG = a + d*(1-2*freqs[pos]); //'freqs' stores 'p' not 'q'
+      avG = a + d*(1-2*freqs[pos]); //'freqs' stores 'p' not 'q', at same location in the array as loci in the sequences
       Vacheck += 2*freqs[pos]*(1 - freqs[pos])*avG*avG;
       vd = 2*freqs[pos]*(1 - freqs[pos])*d;
       VDcheck += vd*vd;
@@ -5780,8 +5699,6 @@ void TTQuantiFH::write_TABLE()
 
   bool print_additive_genotype = (_FHLinkedTrait->get_dominance_model() != 0);
 
-
-//  vector< vector<unsigned int> > tloctable = _FHLinkedTrait->get_trait_locus_table();
 
   // First column is the patch ID:
   FILE<<"pop ";
@@ -6348,25 +6265,14 @@ void TTQFreqExtractor::FHwrite()
   Patch* current_patch;
   Individual* ind;
   TTQuanti* trait;
-  //  double* Tval;
-  //double **genes;
-  int total_size = 0;
-
-  double *snp_tab;
-  //  double *snp_tab2;
 
   const TMatrix& snp_allele = _FHLinkedTrait->get_diallele_values();
 
 
   unsigned int loc, rec;
   unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
-//  unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
-//  vector< vector<unsigned int> > ttable =_FHLinkedTrait->get_trait_table(); // locus position in sequence
-//  vector< vector<unsigned int> > tloctable = _FHLinkedTrait->get_trait_locus_table(); // locus ID
-
   unsigned int seqLength = _FHLinkedTrait->get_seq_length();
 
-  snp_tab = new double [ seqLength ];
 
   ostringstream REC;
   string current;
@@ -6411,101 +6317,50 @@ void TTQFreqExtractor::FHwrite()
   message("TTQFreqExtractor::compute allele frequencies\n");
 #endif
 
+  // we are calculating allele frequencies of the whole set of alleles
+  // thus also considers cases with pleiotropy
+  vector<double> snp_tab(seqLength, 0.0);
 
   rec = 1;
   for(int i = 0; i < patchNbr; i++) {
 
-
     current_patch = pop->getPatch(i);
 
-    // fill the SNP_alleles with the first individual's haplotype, for comparison purposes:
-    //    ind = current_patch->get(FEM, ADLTx, 0);
-    //    genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    // cycle trhough whole population
+    for(unsigned int s = 0; s < 2; ++s) {
 
-    for(unsigned int k = 0; k < nb_trait; k++) {
-      for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
-        loc = _FHLinkedTrait->get_locus_seq_pos(l,k); //l * nb_trait + k;
-        snp_tab [loc] = 0;
-      }
-    }
+      for(unsigned int j = 0, size = current_patch->size(sex_t(s), ADLTx); j < size; ++j) {
 
-    total_size = current_patch->size(FEM, ADLTx) + current_patch->size(MAL, ADLTx);
+        ind = current_patch->get(sex_t(s), ADLTx, j);
 
+        trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
 
-    for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
-
-      ind = current_patch->get(FEM, ADLTx, j);
-
-      trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
-
-
-      for(unsigned int k = 0; k < nb_trait; k++) {
-        for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
-
-          loc = _FHLinkedTrait->get_locus_seq_pos(l,k);
-
-          snp_tab [loc] += trait->get_allele_bit(loc, 0) + trait->get_allele_bit(loc, 1);
-
-//          if (genes[0][loc] == snp_allele.get( tloctable[k][l], 0)){
-//            snp_tab [loc] += 1;
-//          }
-//
-//          if (genes[1][loc] == snp_allele.get( tloctable[k][l], 0)){
-//            snp_tab [loc] += 1;
-//          }
-
+        //compute allele freq at all positions, we count allele 1 for 'q' (freq 'p' is for trait-increasing allele 0)
+        for(unsigned int i = 0; i < seqLength; ++i) {
+          snp_tab[i] +=  trait->get_allele_bit(i, 0) + trait->get_allele_bit(i, 1);
         }
+
       }
-
-
     }
 
-
-    for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
-
-      ind = current_patch->get(MAL, ADLTx, j);
-
-      trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
-
-      for(unsigned int k = 0; k < nb_trait; k++) {
-        for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
-
-          loc = _FHLinkedTrait->get_locus_seq_pos(l,k);
-
-          snp_tab [loc] += trait->get_allele_bit(loc, 0) + trait->get_allele_bit(loc, 1);
-
-//          if (genes[0][loc] == snp_allele.get( tloctable[k][l], 0)){
-//            snp_tab [loc] += 1;
-//          }
-//          if (genes[1][loc] == snp_allele.get( tloctable[k][l], 0)){
-//            snp_tab [loc] += 1;
-//          }
-        }
-      }
-
-
-    }
-
-    double inv2N = 1.0 / (2*total_size);
+    double inv2N = 1.0 / (2*current_patch->size(ADLTx));
 
     //calculate and record frequencies
     for(unsigned int k = 0; k < nb_trait; k++) {
       for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
+
         loc = _FHLinkedTrait->get_locus_seq_pos(l,k);
 
         assert(rec < _records.size());
 
         current = _records[ rec ];
 
-        _records[ rec ] = _records[ rec ] + " " + tstring::dble2str(1.0 - (snp_tab[loc] * inv2N) );
+        _records[ rec ] = _records[ rec ] + " " + tstring::dble2str(1.0 - (snp_tab[loc] * inv2N) ); // we report 'p' (1-q)
 
         rec++;
       }
     }
   }
-
-
-  delete [] snp_tab;
 
   if(pop->getCurrentGeneration() == pop->getGenerations() ) { //have we reached the last generation?
 

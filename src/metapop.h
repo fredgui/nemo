@@ -471,7 +471,6 @@ class Patch
   void          set_KMal                  (unsigned int k) {_KMal = k;}
   void          set_isExtinct             (bool status)    {_isExtinct = status;}
   void          set_age                   (unsigned int a) {_age = a;}
-//  void          set_growth_rate           (double r)       {_r = r;}
   ///@}
   ///@name Getters
   ///@{
@@ -480,7 +479,6 @@ class Patch
   unsigned int  get_K                     (sex_t SEX)      {return (SEX ? _KFem : _KMal);}
   unsigned int  get_KFem                  ()               {return _KFem;}
   unsigned int  get_KMal                  ()               {return _KMal;}
-//  double        get_growth_rate           ()               {return _r;}
   bool          get_isExtinct             ()               {return _isExtinct;}
   unsigned int  get_age                   ()               {return _age;}
   bool          isEmpty                   ()               {return (size(ALL) == 0);}
