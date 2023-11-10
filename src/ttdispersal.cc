@@ -303,7 +303,7 @@ void TTDispersal::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-void TTDispersal::inherit (TTrait* mother, TTrait* father)
+void TTDispersal::inherit (const TTrait* mother, const TTrait* father)
 {
 //  if(mother->get_type() != _type || father->get_type() != _type)
 //	fatal("TTDispersal::inherit::wrong parent's trait type \n");

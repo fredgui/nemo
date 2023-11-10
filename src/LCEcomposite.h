@@ -55,6 +55,9 @@ class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Dis
   /**Patch-specific growth rates.*/
   double *_growthRates;
     
+  /**Recorder of original patch sizes used to compute future sizes depending on growth rate model.*/
+  TMatrix _NatT0;
+
 protected: //so that the derived class can use these function pointers
   Individual*  (LCE_Breed_Disperse::* _make_offspring)(sex_t SEX, Patch* patch, unsigned int LocalPatch);
   unsigned int (LCE_Breed_Disperse::* _get_numFemOffspring)(Patch* patch);
@@ -163,18 +166,20 @@ public:
       return stochasticLogisticGrowth(patch, SEX);
     }
   }
-  /**The number of offspring produced is equal to the carrying capacity multiplied by the mean fecundity
+  /**The number of offspring produced is equal to the current number of breeders multiplied by the mean fecundity
      of the focal patch.*/
   unsigned int fixedFecundityGrowth (Patch* patch, sex_t SEX)
   {
-    return patch->get_K(SEX)*LCE_Breed_base::getMeanFecundity(patch->getID());
+    return patch->size(SEX,ADULTS)*LCE_Breed_base::getMeanFecundity(patch->getID());
   }
   /**The number of offspring produced is a random number drawn from a Poisson distribution with mean
-   equal to the carrying capacity multiplied by the mean fecundity of the focal patch.*/
+   equal to the current number of breeders multiplied by the mean fecundity of the focal patch.*/
   unsigned int stochasticFecundityGrowth (Patch* patch, sex_t SEX)
   {
-    return RAND::Uniform(patch->get_K(SEX)*LCE_Breed_base::getMeanFecundity(patch->getID()));
+    return RAND::Uniform(patch->size(SEX,ADULTS)*LCE_Breed_base::getMeanFecundity(patch->getID()));
   }
+  /**Exponential growth using current patch size as basis to calculate future sizes, set once the function is first called.*/
+  unsigned int exponentialGrowth (Patch* patch, sex_t SEX);
   ///@}
   
   ///@name Mating Functions
@@ -241,6 +246,8 @@ public:
   void do_breed_selection_WrightFisher_1sex (Patch* patch, unsigned int patchID, unsigned int *cntr);
 
   void setReproScaledFitness_sum (sex_t SEX, valarray< double > &survival, unsigned int numReproFem, Patch* patch);
+  gsl_ran_discrete_t* setReproScaledFitness_gsl (sex_t SEX, unsigned int numReproInd, Patch* patch);
+
   ///@name Implementations
   ///@{
 //  virtual void init (Metapop* popPtr);
@@ -279,7 +286,7 @@ public:
   void breed_selection_disperse(int* counter);
   void breed_selection_disperse_propagule(int* counter);
   
-  void do_breed (sex_t SEX, unsigned int size, int* counter, Patch* patch, unsigned int patchNbr);
+  void do_breed (sex_t SEX, unsigned int size, int* counter, Patch* patch, unsigned int patchID);
     
   ///@name Implementations
   ///@{

@@ -37,8 +37,8 @@ unsigned int TT_BDMI::_diploGenotCoding[2][2] = {{0,1},{1,2}}; //single locus fi
 // cstor
 // ----------------------------------------------------------------------------------------
 TProtoBDMI::TProtoBDMI() : 
-_type("dmi"), _isHaploid(1), _nb_locus(0), _mut_rate(0), _recomb_rate(0), _init_freq(0),
-_isInitSet(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0),
+_type("dmi"), _isHaploid(1), _num_locus(0), _mut_rate(0), _genomic_mut_rate(0), _recomb_rate(0),
+_init_freq(0), _isInitSet(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0),
 _genoTable(0), _writer(0), _stater(0)
 {
   set_paramset("dmi", false, this);
@@ -60,10 +60,10 @@ _genoTable(0), _writer(0), _stater(0)
 // copy cstor
 // ----------------------------------------------------------------------------------------
 TProtoBDMI::TProtoBDMI(const TProtoBDMI& TP) : 
-_type("dmi"), _isHaploid(TP._isHaploid), _nb_locus(TP._nb_locus), _mut_rate(TP._mut_rate),
-_recomb_rate(TP._recomb_rate), _init_freq(0), _isInitSet(0), _inherit_func_ptr(TP._inherit_func_ptr),
-_mutation_func_ptr(TP._mutation_func_ptr), _viability_func_ptr(TP._viability_func_ptr),
-_genoTable(0), _writer(0), _stater(0)
+_type("dmi"), _isHaploid(TP._isHaploid), _num_locus(TP._num_locus), _mut_rate(TP._mut_rate),
+_genomic_mut_rate(TP._genomic_mut_rate), _recomb_rate(TP._recomb_rate), _init_freq(0), _isInitSet(0),
+_inherit_func_ptr(TP._inherit_func_ptr), _mutation_func_ptr(TP._mutation_func_ptr),
+_viability_func_ptr(TP._viability_func_ptr), _genoTable(0), _writer(0), _stater(0)
 {
   _paramSet = new ParamSet( *TP._paramSet );
   
@@ -87,7 +87,7 @@ TProtoBDMI::~TProtoBDMI()
 // ----------------------------------------------------------------------------------------
 bool TProtoBDMI::setParameters ()
 {
-  _nb_locus = (unsigned int)get_parameter_value("dmi_loci");
+  _num_locus = (unsigned int)get_parameter_value("dmi_loci");
   _mut_rate = get_parameter_value("dmi_mutation_rate");
   
   if(get_parameter("dmi_is_haploid")->isSet())
@@ -95,7 +95,7 @@ bool TProtoBDMI::setParameters ()
   else 
     _isHaploid = 0; //diploid by default
   
-  _genomic_mut_rate = _nb_locus * _mut_rate * (_isHaploid ? 1 : 2);
+  _genomic_mut_rate = _num_locus * _mut_rate * (_isHaploid ? 1 : 2);
   
   if(_isHaploid){
     _inherit_func_ptr =   &TT_BDMI::inherit_haplo;
@@ -126,7 +126,7 @@ bool TProtoBDMI::setParameters ()
   
 #ifdef _DEBUG_
   message("::TProtoBDMI::\nFitness table:\n");
-  showGenoTable(_nb_locus/2);
+  showGenoTable(_num_locus/2);
 #endif
 
  return TTProtoWithMap::setGeneticMapParameters ("dmi");
@@ -181,7 +181,7 @@ TTrait* TProtoBDMI::hatch ()
 {
   TT_BDMI* chick = new TT_BDMI();
   
-  chick->set_nb_locus(_nb_locus);
+  chick->set_num_locus(_num_locus);
   chick->set_mut_rate(_mut_rate);
   chick->set_geno_rate(_genomic_mut_rate);
   chick->set_isHaploid(_isHaploid);
@@ -196,7 +196,7 @@ TTrait* TProtoBDMI::hatch ()
 // ----------------------------------------------------------------------------------------
 void TProtoBDMI::set_init_freq (double* val, unsigned int size)
 {
-  assert(size == _nb_locus);
+  assert(size == _num_locus);
   
   if(_init_freq) delete [] _init_freq;
   
@@ -232,8 +232,8 @@ void TProtoBDMI::showGenoTable (unsigned int nrows)
 inline void TProtoBDMI::inherit (sex_t SEX, bitstring* seq, bitstring** parent)
 {
   
-  register unsigned int nbRec, prevLoc = 0, chrm_bloc;
-  register bool flipper;
+  unsigned int nbRec, prevLoc = 0, chrm_bloc;
+  bool flipper;
   
   vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
   vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
@@ -274,10 +274,10 @@ bool TProtoBDMI::retrieve_data (BinaryStorageBuffer* reader)
 
   reader->read(&dummy_int, sizeof(int));
 
-  if(dummy_int != _nb_locus) {
+  if(dummy_int != _num_locus) {
     warning("DMI mutation trait::locus number in binary source file differs from parameter value!\n\
- >>>> adjusting locus number to match source population: %i set to %i\n", _nb_locus, dummy_int);
-    _nb_locus = dummy_int;
+ >>>> adjusting locus number to match source population: %i set to %i\n", _num_locus, dummy_int);
+    _num_locus = dummy_int;
   }
   reader->read(&_isHaploid, sizeof(bool));
 
@@ -291,7 +291,7 @@ bool TProtoBDMI::retrieve_data (BinaryStorageBuffer* reader)
 }
 
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             TT_BDMI/
 
@@ -303,7 +303,7 @@ TT_BDMI& TT_BDMI::operator=(const TTrait& T)
   const TT_BDMI& TD = dynamic_cast<const TT_BDMI&> (T);
   if(this != &TD) {
     
-    _nb_locus = TD._nb_locus;
+    _num_locus = TD._num_locus;
 //    _mut_rate = TD._mut_rate;
 //    _recomb_rate = TD._recomb_rate;
 //    _genomic_mut_rate = TD._genomic_mut_rate;
@@ -332,7 +332,7 @@ bool TT_BDMI::operator==(const TTrait& T)
   
   const TT_BDMI& TD = dynamic_cast<const TT_BDMI&> (T);
   if(this != &TD) {
-    if(_nb_locus != TD._nb_locus) return false;
+    if(_num_locus != TD._num_locus) return false;
     if(_isHaploid != TD._isHaploid) return false;
   }
   return true;
@@ -350,7 +350,7 @@ bool TT_BDMI::operator!=(const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-double TT_BDMI::get_allele_value (int loc, int all)
+double TT_BDMI::get_allele_value (int loc, int all) const
 {
   if(_isHaploid)
 	  return _myProto->getGenoFitnessHaplo(loc, all);
@@ -374,8 +374,8 @@ void TT_BDMI::init ()
   if(_sequence[0] != NULL) fatal("TT_BDMI::init::_sequence[0] is not NULL !\n"); 
   if(!_isHaploid && _sequence[1] != NULL) fatal("TT_BDMI::init::_sequence[1] is not NULL !\n");
   
-  _sequence[0] = new bitstring(_nb_locus);
-  if(!_isHaploid) _sequence[1] = new bitstring(_nb_locus);
+  _sequence[0] = new bitstring(_num_locus);
+  if(!_isHaploid) _sequence[1] = new bitstring(_num_locus);
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -402,18 +402,18 @@ void TT_BDMI::set_sequence(bitstring** seq)
 // ----------------------------------------------------------------------------------------
 void TT_BDMI::init_sequence ()
 {
-  if(_sequence[0] == NULL) _sequence[0] = new bitstring(_nb_locus);
+  if(_sequence[0] == NULL) _sequence[0] = new bitstring(_num_locus);
   
   _sequence[0]->reset();  //sets all bits to 0
   
   if(!_isHaploid){
-    if(_sequence[1] == NULL) _sequence[1] = new bitstring(_nb_locus);
+    if(_sequence[1] == NULL) _sequence[1] = new bitstring(_num_locus);
     _sequence[1]->reset();
   }
 
   if(_myProto->isInitSet()) {
 
-    for(unsigned int i = 0; i < _nb_locus; i++) {
+    for(unsigned int i = 0; i < _num_locus; i++) {
       if( RAND::Uniform() < _myProto->get_init_freq(i) ) 
         _sequence[0]->set(i);
       
@@ -427,7 +427,7 @@ void TT_BDMI::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // inherit_diplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
+void TT_BDMI::inherit_diplo (const TTrait* mother, const TTrait* father)
 {
   bitstring** mother_seq = (bitstring**)mother->get_sequence();
   bitstring** father_seq = (bitstring**)father->get_sequence();
@@ -438,7 +438,7 @@ void TT_BDMI::inherit_diplo (TTrait* mother, TTrait* father)
 // ----------------------------------------------------------------------------------------
 // inherit_haplo
 // ----------------------------------------------------------------------------------------
-void TT_BDMI::inherit_haplo (TTrait* mother, TTrait* father)
+void TT_BDMI::inherit_haplo (const TTrait* mother, const TTrait* father)
 {
   bitstring* gamete[2];
   gamete[0] = (bitstring*)(mother->get_sequence()[0]);
@@ -458,7 +458,7 @@ void TT_BDMI::mutate_haplo ()
   
   while(NbMut != 0) {  
     
-    _sequence[0]->flip(  RAND::Uniform( _nb_locus ) );
+    _sequence[0]->flip(  RAND::Uniform( _num_locus ) );
     
     NbMut--;
   }
@@ -474,7 +474,7 @@ void TT_BDMI::mutate_diplo ()
   
   while(NbMut != 0) {  
     
-    _sequence[ RAND::RandBool() ]->flip(  RAND::Uniform( _nb_locus ) );
+    _sequence[ RAND::RandBool() ]->flip(  RAND::Uniform( _num_locus ) );
     
     NbMut--;
   }
@@ -484,10 +484,10 @@ void TT_BDMI::mutate_diplo ()
 // ----------------------------------------------------------------------------------------
 double TT_BDMI::viability_haplo ( )
 {
-  unsigned int npair = _nb_locus/2;
+  unsigned int npair = _num_locus/2;
   double viab = 1;
   
-  for (unsigned int pair = 0, i = 0; pair < npair && i < _nb_locus; ++pair) {
+  for (unsigned int pair = 0, i = 0; pair < npair && i < _num_locus; ++pair) {
     viab *= 1 + _myProto->getGenoFitnessHaplo( pair , 
                           _haploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[0])[i+1] ]);
     i += 2;
@@ -499,7 +499,7 @@ double TT_BDMI::viability_haplo ( )
 // ----------------------------------------------------------------------------------------
 double TT_BDMI::viability_diplo ( )
 {
-  unsigned int npair = _nb_locus/2;
+  unsigned int npair = _num_locus/2;
   double viab = 1;
 //cout << "\nTT_BDMI::viability_diplo\n";
 //  cout << "  sequence[0].size(): "<<(*_sequence[0]).size()
@@ -507,7 +507,7 @@ double TT_BDMI::viability_diplo ( )
 //  cout << "  sequence[1].size(): "<<(*_sequence[1]).size()
 //  << "  sequence[1].nb_words(): "<<(*_sequence[1]).nb_words()<<endl;
   
-  for (unsigned int pair = 0, i = 0; pair < npair && i < _nb_locus; ++pair) {
+  for (unsigned int pair = 0, i = 0; pair < npair && i < _num_locus; ++pair) {
     viab *= 1 + _myProto->getGenoFitnessDiplo( pair , //locus number
             _diploGenotCoding[ (*_sequence[0])[i] ][ (*_sequence[1])[i] ], //first locus
             _diploGenotCoding[ (*_sequence[0])[i+1] ][ (*_sequence[1])[i+1] ]); //second locus
@@ -523,19 +523,19 @@ void TT_BDMI::show_up ()
   set_value();
   std::cout<<"\n   Trait type: dmi"
   <<"\n        value: "<<*(double*)getValue()
-  <<"\n     num loci: "<<_nb_locus
+  <<"\n     num loci: "<<_num_locus
   <<"\nfitness table: "<<endl;
-  _myProto->showGenoTable(_nb_locus/2);
+  _myProto->showGenoTable(_num_locus/2);
   
   cout<<"\n     sequence: "<<endl;
   cout<<"0: ";
-  for(unsigned int i = 0; i < _nb_locus && i < 64; i++)
+  for(unsigned int i = 0; i < _num_locus && i < 64; i++)
     cout<<(unsigned int)(*_sequence[0])[i];
   cout<<endl;
   
   if(!_isHaploid) {
     cout<<"1: ";
-    for(unsigned int i = 0; i < _nb_locus && i < 64; i++)
+    for(unsigned int i = 0; i < _num_locus && i < 64; i++)
       cout<<(unsigned int)(*_sequence[1])[i];
   }
   cout<<endl;
@@ -577,7 +577,7 @@ bool TT_BDMI::retrieve_data  (BinaryStorageBuffer* reader)
 
   return true;
 }
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             TTBDMI_FH/
 
@@ -603,7 +603,7 @@ void TTBDMI_FH::FHwrite ()
   
   FILE<<"pop ";
   
-  for(int i = 0; i < _FHLinkedTrait->get_nb_locus(); i++)
+  for(int i = 0; i < _FHLinkedTrait->get_num_locus(); i++)
     FILE<<"loc"<<i+1<<" ";
   
   FILE<<"age sex ped origin"<<endl;
@@ -641,7 +641,7 @@ void TTBDMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
     ind = patch->get(SEX, AGE, j);
     seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
     
-    for(int k = 0; k < _FHLinkedTrait->get_nb_locus(); ++k)
+    for(int k = 0; k < _FHLinkedTrait->get_num_locus(); ++k)
       FH<<(int)((*seq[0])[k])<<" ";
     
     FH << (AGE == OFFSx ? OFFSPRG : ADULTS) << " " << SEX << " " 
@@ -662,7 +662,7 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
     ind = patch->get(SEX, AGE, j);
     seq = (bitstring**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
     
-    for(int k = 0; k < _FHLinkedTrait->get_nb_locus(); ++k)
+    for(int k = 0; k < _FHLinkedTrait->get_num_locus(); ++k)
       FH<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
     
     FH << (AGE == OFFSx ? OFFSPRG : ADULTS) << " " << SEX << " " 
@@ -748,7 +748,7 @@ void TTBDMI_SH::setOffsprgStats ()
 void TTBDMI_SH::setStats(age_idx agex, void(TTBDMI_SH::* cntFunc)(Patch*,sex_t,age_idx,double**,double**))
 {
   unsigned int i, nb_ind = 0, nb_patch = 0;
-  unsigned int nb_locus = _SHLinkedTrait->get_nb_locus();
+  unsigned int nb_locus = _SHLinkedTrait->get_num_locus();
   unsigned int num_pair;
   unsigned int psize=0;
   unsigned int npatch=_pop->getPatchNbr();
@@ -845,7 +845,7 @@ void TTBDMI_SH::setStats(age_idx agex, void(TTBDMI_SH::* cntFunc)(Patch*,sex_t,a
 void TTBDMI_SH::countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
 {
   TT_BDMI* trait;
-  unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_nb_locus()/2;
+  unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_num_locus()/2;
   
   for(unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
     
@@ -870,7 +870,7 @@ void TTBDMI_SH::countAllele_haplo (Patch *patch, sex_t SEX, age_idx AGE, double 
 void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double **frqTab, double **icpTab)
 {
   TT_BDMI* trait;
-  unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_nb_locus()/2;
+  unsigned int l, a1, a2, num_pair = _SHLinkedTrait->get_num_locus()/2;
   
   for(unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
     
@@ -890,14 +890,14 @@ void TTBDMI_SH::countAllele_diplo (Patch *patch, sex_t SEX, age_idx AGE, double 
   }
 }
 
-// ------------------------------------------------------------------------------
+// ----------------------------------------------------------------------------------------
 
 //                             LCE_Init_BDMI/
 
 // ----------------------------------------------------------------------------------------
 // LCE_Init_BDMI
 // ----------------------------------------------------------------------------------------
-LCE_Init_BDMI::LCE_Init_BDMI ( ) : LifeCycleEvent("dmi_init","dmi")
+LCE_Init_BDMI::LCE_Init_BDMI ( ) : LifeCycleEvent("dmi_init","dmi"), _nLocus(0)
 {
   add_parameter("dmi_init_freq", MAT, true, false, 0, 0, 0);
   add_parameter("dmi_init_patch", MAT, false, false, 0, 0, 0);
@@ -914,7 +914,7 @@ bool LCE_Init_BDMI::setParameters ( )
   TProtoBDMI* proto = dynamic_cast<TProtoBDMI*> ( _popPtr->getTraitPrototype("dmi") );
   bool isPatchSpecific = false;
   
-  _nLocus = proto->get_nb_locus();
+  _nLocus = proto->get_num_locus();
   
   _paramSet->getMatrix("dmi_init_freq", &freq_mat);
   

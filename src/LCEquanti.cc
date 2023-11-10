@@ -54,8 +54,10 @@ bool LCE_QuantiInit::setParameters ( )
   // setting default values
   unsigned int patchNbr = _popPtr->getPatchNbr();
   _QuantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
-  _nTraits = _QuantiProto -> get_nb_traits();
-  _nLoci   = _QuantiProto->get_nb_locus();
+  
+  _nTraits = _QuantiProto -> get_num_traits();
+  _nLoci   = _QuantiProto->get_num_locus();
+
   _doByAlleleFreq = false;
   _doByTraitValue = false;
   
@@ -64,8 +66,8 @@ bool LCE_QuantiInit::setParameters ( )
   
     if(!get_parameter("quanti_init_trait_values")->isMatrix()) {
       fatal("\"quanti_init_trait_values\" accepts only a matrix as argument.\n");
-      return false;
     }
+
     _paramSet->getMatrix("quanti_init_trait_values", &pat_mat);
   
     _doByTraitValue = setSpatialMatrix("quanti_init_trait_values", "num of quanti traits", &pat_mat, &_init_values, _nTraits, patchNbr);
@@ -74,9 +76,9 @@ bool LCE_QuantiInit::setParameters ( )
   
   if(_paramSet->isSet("quanti_init_freq")) {
     
-    if (_QuantiProto->get_allele_model() > 2) {
-      error("allelic model of quanti trait incompatible with initialization by allele frequency.\n");
-      error("allelic model must be di-allelic instead of continuous.\n");
+    if (_QuantiProto->get_allele_model() > 1) {
+      error("quanti_init::allelic model of quanti trait incompatible with initialization by allele frequency.\n");
+      error("quanti_init::allelic model must be di-allelic instead of continuous.\n");
       return false;
     }
     _paramSet->getMatrix("quanti_init_freq", &pat_mat);
@@ -86,13 +88,13 @@ bool LCE_QuantiInit::setParameters ( )
   }
   
   if (_doByTraitValue && _doByAlleleFreq) {
-    warning("LCE_QuantiInit:: trying to init quanti traits both by trait values and allele frequencies.");
-    warning("LCE_QuantiInit:: forcing initialization by allele frequencies.\n");
+    warning("quanti_init::trying to initialize quanti traits both by trait values and allele frequencies.");
+    warning("quanti_init::forcing initialization by allele frequencies.\n");
     _doByTraitValue = false;
   }
   
   if (!_doByAlleleFreq && !_doByTraitValue) {
-    error("either \"quanti_init_trait_values\" or \"quanti_init_freq\" are missing for LCE quanti_init\n");
+    error("quanti_init::either \"quanti_init_trait_values\" or \"quanti_init_freq\" are missing.\n");
   }
   
   return (_doByTraitValue || _doByAlleleFreq);
@@ -126,38 +128,36 @@ void LCE_QuantiInit::execute ( )
   }
   
   if (_doByAlleleFreq) {
-    
+
     if(values) delete [] values;
-    
+
     values = new double[_nLoci];
-    
-    double **allele_val = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") )->get_allele_values();
-    
+
+    const TMatrix allele_val = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") )->get_diallele_values();
+
     for (unsigned int i = 0; i < patchNbr ; i++) { 
-      
+
       _init_freq.getRowView(i, _nLoci, values);  
-      
+
       init_allele_freq(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values, allele_val);
       init_allele_freq(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values, allele_val);
       init_allele_freq(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values, allele_val);
       init_allele_freq(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, values, allele_val);
     }
   }
-  
+
   if(values) delete [] values;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_trait_value
 // ----------------------------------------------------------------------------------------
-void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values)
+void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size, unsigned int deme,
+    double *values)
 { 
-  Individual* ind;
-  TTQuanti* trait;
+  TTrait* trait;
 
   for (unsigned int i = 0; i < size ; i++) {
-    ind = _popPtr->get(SEX, age, i, deme);
-    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-//    trait->set_init_value(values);
+    trait = _popPtr->get(SEX, age, i, deme)->getTrait(_LCELinkedTraitIndex);
     trait->init_sequence(); // this function reads the init values from the trait prototype
     trait->set_value();
   }
@@ -166,7 +166,8 @@ void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size,
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_allele_freq
 // ----------------------------------------------------------------------------------------
-void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme, double *values, double **all_val)
+void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme,
+    double *values, const TMatrix& all_val)
 { 
   if(!size) return;
   
@@ -176,7 +177,7 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   unsigned int *ind_A = 0, *ind_a = 0;
   
   for(unsigned a = 0; a < 2; a++) {
-    for(unsigned l = 0; l < _nLoci; l++) {
+    for(unsigned l = 0; l < _nLoci; ++l) {
 
       num_A = (unsigned int)(size * values[l]);
       num_a = size - num_A;
@@ -189,12 +190,12 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
       for (unsigned int i = 0; i < num_A ; i++) {
         ind = _popPtr->get(SEX, age, ind_A[i], deme);
         trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, all_val[l][0]);
+        trait->set_allele_value(l, a, all_val.get(l,0));
       }
       for (unsigned int i = 0; i < num_a ; i++) {
         ind = _popPtr->get(SEX, age, ind_a[i], deme);
         trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, all_val[l][1]);
+        trait->set_allele_value(l, a, all_val.get(l,1));
       }
       
       delete [] ind_A;
@@ -203,9 +204,9 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   }
   
   for (unsigned int i = 0; i < size; ++i) {
-    ind = _popPtr->get(SEX, age, i, deme);
-    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-    trait->set_value();
+    _popPtr->get(SEX, age, i, deme)->setTraitValue(_LCELinkedTraitIndex);
+//    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
+//    trait->set_value();
   }
   
 }
@@ -231,8 +232,8 @@ LCE_QuantiModifier::LCE_QuantiModifier ( ) : LifeCycleEvent("quanti_modifier","q
   add_parameter("quanti_modifier_at_age", STR, true, false, 0, 0, updater);
   add_parameter("quanti_modifier_is_permanent", BOOL, false, false, 0, 0, updater);
 
-  add_parameter("quanti_modifier_target", STR, false, false, 0, 0, updater);  // what to affect
-  add_parameter("quanti_modifier_values", MAT, false, false, 0, 0, updater); // how to affect target
+//  add_parameter("quanti_modifier_target", STR, false, false, 0, 0, updater);  // what to affect
+//  add_parameter("quanti_modifier_values", MAT, false, false, 0, 0, updater); // how to affect target
 
  }
 // ----------------------------------------------------------------------------------------
@@ -352,7 +353,7 @@ void LCE_QuantiModifier::setVefromVa(Patch* patch, age_idx AGE)
 
   // set Ve to match h2 given computed value of Va
   // Vg has been set during the process, its value is accessible via the stater's interface
-  for(unsigned int j = 0; j < _QuantiProto->get_nb_traits(); ++j) {
+  for(unsigned int j = 0; j < _QuantiProto->get_num_traits(); ++j) {
 
 //    cout << Va[j] <<"/"<< Va[j]/_h2[j] - _QuantiProto->get_stater()->getVg(j) <<" ";
 
@@ -561,7 +562,7 @@ void LCE_Breed_Quanti::setVefromVa(Patch* patch, age_idx AGE)
     _QuantiProto->set_trait_value_func_ptr(true);
 
     // set Ve to match h2 given computed value of Va
-    for(unsigned int j = 0; j < _QuantiProto->get_nb_traits(); ++j) {
+    for(unsigned int j = 0; j < _QuantiProto->get_num_traits(); ++j) {
 
 //      cout << Va[j] <<"/"<< Va[j] * (1 - _h2[j])/_h2[j] <<" ";
 

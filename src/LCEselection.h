@@ -275,6 +275,9 @@ public:
     @param p the focal patch index*/
   void   doViabilitySelection   (sex_t SEX, age_idx AGE, Patch* patch, unsigned int p);
   
+  /**Check is rate of change in local optima has been set and must be applied.*/
+  void   checkChangeLocalOptima();
+
   ///@name Implementations
   ///@{
   virtual bool setParameters ();

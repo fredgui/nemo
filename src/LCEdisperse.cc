@@ -76,8 +76,8 @@ void LCE_Disperse_base::addParameters (string prefix, ParamUpdaterBase* updater)
   add_parameter(prefix + "_connectivity_matrix",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_reduced_matrix",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_connectivity_matrix_fem",MAT,false,false,0,0,updater);
-  add_parameter(prefix + "_reduced_matrix_fem",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_connectivity_matrix_mal",MAT,false,false,0,0,updater);
+  add_parameter(prefix + "_reduced_matrix_fem",MAT,false,false,0,0,updater);
   add_parameter(prefix + "_reduced_matrix_mal",MAT,false,false,0,0,updater);
 
   add_parameter(prefix + "_by_number", BOOL,false,false,0,0,0);
@@ -1467,18 +1467,15 @@ void LCE_Disperse_ConstDisp::MigratePatch_AbsorbingBorder (sex_t SEX, unsigned i
 //                             LCE_SeedDisp/
 
 // ----------------------------------------------------------------------------------------
-LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disp","")
+LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disperse","")
 {
   ParamUpdater<LCE_SeedDisp> * updater =
       new ParamUpdater<LCE_SeedDisp> (&LCE_SeedDisp::setParameters);
 
-  //  cout << "calling LCE_SeedDisp()\n";
+  set_event_name("seed_disperse"); //this resets the paramset, erases the params added by LCE_Disperse_ConstDisp
 
-  set_event_name("seed_disp"); //this resets the paramset, erases the params added by LCE_Disperse_ConstDisp
+  addParameters("seed_disperse", updater);
 
-  addParameters("seed_disp", updater);
-
-  //  get_paramset()->show_up();
 }
 // ----------------------------------------------------------------------------------------
 
@@ -1486,8 +1483,8 @@ LCE_SeedDisp::LCE_SeedDisp () : LifeCycleEvent ("seed_disp","")
 
 // ----------------------------------------------------------------------------------------
 LCE_Disperse_EvolDisp::LCE_Disperse_EvolDisp ()
-: LifeCycleEvent("disperse_evoldisp",""), _fem_cost(-1.0), _mal_cost(-1.0),
-  _fdisp_trait_link(0), _mdisp_trait_link(0)
+: LifeCycleEvent("disperse_evoldisp",""), _fem_cost(-1.0), _mal_cost(-1.0), _fixed_disp_rate(0),
+  getAimedPatch(0), exec(0), _fdisp_trait_link(0), _mdisp_trait_link(0)
 {
   ParamUpdater<LCE_Disperse_EvolDisp> * updater =
       new ParamUpdater<LCE_Disperse_EvolDisp> (&LCE_Disperse_EvolDisp::setParameters);

@@ -3,8 +3,8 @@
 *  @file LCEbreed.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2023 Frederic Guillaume
+*   guillaume.fred@gmail.com
 *
 *   This file is part of Nemo
 *
@@ -103,9 +103,16 @@ bool LCE_Breed_base::setMatingSystem ()
   //by default, the population is not kept at constant size, ie not Wright-Fisher
   PopModelFuncPtr = &LCE_Breed_base::NonWrightFisherPopulation;
 
-  if(get_parameter("mating_isWrightFisher")->isSet())
+  if(get_parameter("mating_isWrightFisher")->isSet()) {
+
     PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation;
 
+    // check if LCE aging is part of the life cycle and complain
+    if( SIMenv::MainSim->get_LCE("aging")->get_parameter("aging")->isSet() )
+      warning("the \"aging\" LCE is not compatible with \"mating_isWrightFisher\"\n\
+>>>> \"aging\" will empty the population and may cause extinction!\n\
+>>>> Remove \"aging\" form the life cycle if you want a Wright-Fisher population\n");
+  }
 
   switch(_mating_system) {
     //random mating:
@@ -506,7 +513,7 @@ void LCE_Breed_base::WrightFisherPopulation ()
   Individual* father = 0;
   Individual* NewOffsprg = 0;
   unsigned int indexOfMother = 0;
-  unsigned int size = 0;
+  unsigned int num_fem = 0, num_offsprg = 0;
 
 #ifdef _DEBUG_
   message("LCE_Breed::execute::WrightFisherPopulation::");
@@ -518,13 +525,17 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
     if( !checkMatingCondition(patch) ) continue;
 
-    size = patch->size(FEM, ADLTx);
+    num_fem = patch->size(FEM, ADLTx);
 
     for(unsigned int s = 0; s < 2; ++s) {  //filling male and female offspring containers
       //-----------------------------------------------------------------------
-      for(unsigned int c = 0; c < patch->get_K(sex_t(s)); ++c)
+      num_offsprg = patch->get_K(sex_t(s));
+
+      patch->resize(sex_t(s), OFFSx, num_offsprg);
+
+      for(unsigned int c = 0; c < num_offsprg; ++c)
       {
-        indexOfMother = RAND::Uniform(size);
+        indexOfMother = RAND::Uniform(num_fem);
 
         mother = patch->get(FEM, ADLTx, indexOfMother );
 
@@ -534,13 +545,18 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
         NewOffsprg->setSex(sex_t(s));
 
-        patch->add(sex_t(s), OFFSx, NewOffsprg);
+        patch->set(sex_t(s), OFFSx, c, NewOffsprg);
       }//END FOR ind
     } //END FOR sex
+
+    // we do the generation change here directly
+     patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
+     patch->swap(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
+     patch->swap(MAL, OFFSx, ADLTx);
   } //END FOR patch
 
 #ifdef _DEBUG_
-  message("done, new offsprg nb: %i \n",_popPtr->size( OFFSPRG ));
+  message("done, new patch size: %i \n",_popPtr->size());
 #endif
 }
 

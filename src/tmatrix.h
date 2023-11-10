@@ -106,28 +106,46 @@ public:
       error("TMatrix::set overflow!\n"); 
   }
 
+  /**Sets all elements at row i to value val**/
+  void set_row (unsigned int i, double val) {
+    if( i < _rows)
+      for(unsigned int j = 0, stride = i*_cols; j < _cols; ++j)
+        _val[stride + j] = val;
+    else
+      error("TMatrix::set overflow!\n");
+  }
+
+  /**Sets element at column i to value val**/
+  void set_col (unsigned int i, double val) {
+    if( i < _cols)
+      for(unsigned int j = 0; j < _rows; ++j)
+        _val[j*_cols + i] = val;
+    else
+      error("TMatrix::set overflow!\n");
+  }
   /**Assigns a value to all element of the matrix.*/
   void assign (double val)
   {
     for(unsigned int i = 0; i < _length; ++i) _val[i] = val;
   }
 
-  /**Re-allocate the existing matrix with assigned rows and cols dimensions**/
+  /**Re-allocate the existing matrix with assigned rows and cols dimensions and all elements to 0.**/
   void reset (unsigned int rows, unsigned int cols) {
-    if(_val != NULL) delete [] _val;
     _length = rows * cols;
+    if(_length == 0) error("TMatrix::attempt to reset a matrix with size = 0!\n");
+    if(_val != NULL) delete [] _val;
     _val = new double [_length];
     memset(_val, 0, _length*sizeof(double));
     _rows = rows; _cols = cols;
   }
 
-  /**Reset the existing matrix to the new dimensions and copies the value to all elements**/
+  /**Reset the existing matrix to the new dimensions and copies the value to all elements.**/
   void reset (unsigned int rows, unsigned int cols, double value) {
     reset(rows, cols);
     assign(value);
   }
 
-  /**Reset the existing matrix to the new dimensions and copies the array**/
+  /**Reset the existing matrix to the new dimensions and copies the array, which has to be of the same total length.**/
   void reset (unsigned int rows, unsigned int cols, double* array) {
     reset(rows, cols);
     memcpy(_val, array, _length * sizeof(double));
@@ -144,7 +162,7 @@ public:
   }
   
   /**@brief Accessor to element at row i and column j**/
-  double get (unsigned int i, unsigned int j) {
+  double get (unsigned int i, unsigned int j) const {
     if( !((i+1)*(j+1) > _length) )
       return _val[i*_cols + j];
     else
@@ -281,7 +299,7 @@ public:
   
   void show_up()
   {
-    message("TMatrix dimensions: rows = %i, columns = %i\n",_rows,_cols);
+    message("TMatrix dimensions: \nrows = %i, columns = %i, length = %i\n",_rows,_cols, _length);
     for(unsigned int i = 0; i < _rows; i++) {
       for(unsigned int j = 0; j < _cols; j++)
         message("%.3f ",_val[i*_cols + j]);

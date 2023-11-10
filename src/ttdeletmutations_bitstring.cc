@@ -50,8 +50,8 @@
 TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring () 
 : _nb_locus(0), _fitness_model(0), _mutation_model(0), _dominance_model(1), 
 _fitness_scaling_factor(1), _init_freq(0),_mut_rate(0), _back_mutation_rate(0), _strength(0),
-_dominance(0), _continuous_effects(0), _viability_func_ptr(0), _inherit_func_ptr(0), _stats(0),
-_writer(0), _reader(0), _effects(0)
+_dominance(0), _dist_p1(0), _dist_p2(0), _continuous_effects(0), _viability_func_ptr(0),
+_set_effects_func(0), _inherit_func_ptr(0), _stats(0), _writer(0), _reader(0), _effects(0)
 {
   set_paramset("delet", false, this);
   
@@ -91,9 +91,10 @@ TProtoDeletMutations_bitstring::TProtoDeletMutations_bitstring (const TProtoDele
 : _nb_locus(T._nb_locus), _fitness_model(T._fitness_model), _mutation_model(T._mutation_model),
 _dominance_model(T._dominance_model),_fitness_scaling_factor(T._fitness_scaling_factor), 
 _init_freq(T._init_freq), _mut_rate(T._mut_rate), _back_mutation_rate(T._back_mutation_rate),
-_strength(T._strength), _dominance(T._dominance),_continuous_effects(T._continuous_effects),
-_viability_func_ptr(T._viability_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0),
-_writer(0), _reader(0), _effects(0)
+_strength(T._strength), _dominance(T._dominance), _dist_p1(T._dist_p1), _dist_p2(T._dist_p2),
+_continuous_effects(T._continuous_effects), _viability_func_ptr(T._viability_func_ptr),
+_inherit_func_ptr(T._inherit_func_ptr), _set_effects_func(T._set_effects_func),
+_stats(0), _writer(0), _reader(0), _effects(0)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }
@@ -162,10 +163,10 @@ the forward mutation rate!\n");
   
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
-  
-    _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
 
-    return TTProtoWithMap::setGeneticMapParameters ("delet");
+  _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
+
+  return TTProtoWithMap::setGeneticMapParameters ("delet");
 }
 // ----------------------------------------------------------------------------------------
 // setSelectionParameters
@@ -409,48 +410,80 @@ inline void TProtoDeletMutations_bitstring::inherit_free (sex_t SEX, bitstring* 
 // ----------------------------------------------------------------------------------------
 inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* seq, bitstring** parent)
 {
-  
-  register unsigned int nbRec, prevLoc = 0, chrm_bloc;
-  register bool flipper;
-  
-  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-  
-  nbRec = recTable.size();
-  
-  //  cout << "\nTProtoDeletMutations_bitstring::inherit_low -- "<<nbRec<<" recombination events\n";
-  
-  for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
-    
-    flipper = firstRecPos[c];
-    
-    chrm_bloc = stride + _numLociPerChrmsm[c]; //number of loci considered so far
-    
-    prevLoc = stride; //stride is the first locus of a chromosome
-    
-    //do recombination chromosome-wise
-    for(; recTable[rec] < chrm_bloc && rec < nbRec; rec++) {
-      
-      //      cout << " -- copy from "<<prevLoc<<" to "<<recTable[rec]<<" (side="<<flipper<<")"<<endl;
-      
-      seq->copy( *parent[flipper], prevLoc, recTable[rec]);
-      
-      //      memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
-      
-      prevLoc = recTable[rec];
-      
-      flipper = !flipper;
-    }
-    
-    //    cout << " -- copy from "<<prevLoc<<" to "<<chrm_bloc<<" (side="<<flipper<<")"<<endl;
-    //copy what's left between the last x-over point and the end of the chrmsme
-    seq->copy( *parent[flipper], prevLoc, chrm_bloc);
-    
-    //    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
-    
-    stride += _numLociPerChrmsm[c];
-    
+  unsigned int prevLoc = 0, cEnd = 0;
+
+  //the table containing the loci at which x-overs happen
+  vector< pair<unsigned int, unsigned int> > recTable = _map.reduceJunctions(SEX, _mapIndex);
+
+  //number of x-overs
+  unsigned int nbRec = recTable.size();
+
+#ifdef _REC_DEBUG_
+  cout << "TProtoDeletMutations_bitstring::inherit_low; nb Rec = "<<nbRec - 1<<endl;
+  cout << "   --sex = "<<SEX<<"\n";
+#endif
+
+  unsigned int num_copied = 0;
+
+  vector< pair<unsigned int, unsigned int> >::const_iterator xover = recTable.begin();
+
+  while(xover != recTable.end()) {
+
+#ifdef _REC_DEBUG_
+    cout<< "   copy seq from "<<prevLoc<<" to "<<xover->first
+        <<" ("<<(xover->first - prevLoc)<<" loc) ("
+        <<(xover->first - prevLoc)*_sizeofLocusType
+        <<"B) on side "<<xover->second<<std::endl;
+#endif
+
+    seq->copy( *parent[ xover->second ], prevLoc, xover->first);
+
+    prevLoc = xover->first;
+
+    xover++;
   }
+  
+//  unsigned int nbRec, prevLoc = 0, chrm_bloc;
+//  bool flipper;
+//
+//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
+//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
+//
+//  nbRec = recTable.size();
+//
+//  //  cout << "\nTProtoDeletMutations_bitstring::inherit_low -- "<<nbRec<<" recombination events\n";
+//
+//  for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
+//
+//    flipper = firstRecPos[c];
+//
+//    chrm_bloc = stride + _numLociPerChrmsm[c]; //number of loci considered so far
+//
+//    prevLoc = stride; //stride is the first locus of a chromosome
+//
+//    //do recombination chromosome-wise
+//    for(; recTable[rec] < chrm_bloc && rec < nbRec; rec++) {
+//
+//      //      cout << " -- copy from "<<prevLoc<<" to "<<recTable[rec]<<" (side="<<flipper<<")"<<endl;
+//
+//      seq->copy( *parent[flipper], prevLoc, recTable[rec]);
+//
+//      //      memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
+//
+//      prevLoc = recTable[rec];
+//
+//      flipper = !flipper;
+//    }
+//
+//    //    cout << " -- copy from "<<prevLoc<<" to "<<chrm_bloc<<" (side="<<flipper<<")"<<endl;
+//    //copy what's left between the last x-over point and the end of the chrmsme
+//    seq->copy( *parent[flipper], prevLoc, chrm_bloc);
+//
+//    //    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
+//
+//    stride += _numLociPerChrmsm[c];
+//
+//  }
   //  cout << "parent chromosomes:\n --0:";
   //  for(unsigned int i = 0; i < _nb_locus; ++i)
   //    cout << (*parent[0])[i];
@@ -677,7 +710,7 @@ void TTDeletMutations_bitstring::set_sequence(bitstring** seq)
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-double TTDeletMutations_bitstring::get_allele_value (int loc, int all)      
+double TTDeletMutations_bitstring::get_allele_value (int loc, int all)  const
 {
   if((*sequence[all])[loc]) {
     if(get_hmz_atLocus(loc)) return _myProto->get_effect(1, loc);
@@ -746,7 +779,7 @@ void TTDeletMutations_bitstring::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-void TTDeletMutations_bitstring::inherit (TTrait* mother, TTrait* father)
+void TTDeletMutations_bitstring::inherit (const TTrait* mother, const TTrait* father)
 {
   bitstring** mother_seq = (bitstring**)mother->get_sequence();
   bitstring** father_seq = (bitstring**)father->get_sequence();
@@ -789,7 +822,7 @@ void TTDeletMutations_bitstring::mutate_redraw ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::mutate_noredraw ()
 {
-  register unsigned int NbMut, mut_locus, mut_chrom;
+  unsigned int NbMut, mut_locus, mut_chrom;
   
   NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
 
@@ -826,7 +859,7 @@ void TTDeletMutations_bitstring::mutate_noredraw ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::mutate_noredraw_noBackMutation ()
 {
-  register unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
+  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mut_rate);
 
   while(NbMut != 0) {
 

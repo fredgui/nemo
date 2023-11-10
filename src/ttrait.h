@@ -58,7 +58,7 @@ public:
    * @param mother the mother's trait
    * @param father the father's trait
    **/
-  virtual   void            inherit (TTrait* mother, TTrait* father) = 0;
+  virtual   void            inherit (const TTrait* mother, const TTrait* father) = 0;
   /** Mutation procedure, perform mutations on the genes sequence. **/
   virtual   void            mutate () = 0;
   /** Called to set the phenotypic to a particular value or to give context-dependant value(s) to the trait.
@@ -75,7 +75,7 @@ public:
    * @param loc locus position in the sequence
    * @param all which allele we want to read the value from
    **/
-  virtual   double          get_allele_value (int loc, int all) = 0;
+  virtual   double          get_allele_value (int loc, int all) const = 0;
   /** Called to change the allelic value at a particular locus
     * @param locus the targeted locus
     * @param alele the targeted allele

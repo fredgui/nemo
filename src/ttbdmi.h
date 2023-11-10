@@ -52,7 +52,7 @@ class TProtoBDMI : public TTProtoWithMap {
   trait_t _type;
   
   bool _isHaploid;
-  unsigned int _nb_locus;
+  unsigned int _num_locus;
   double _mut_rate;
   double _genomic_mut_rate;
   double _recomb_rate;
@@ -60,7 +60,7 @@ class TProtoBDMI : public TTProtoWithMap {
   bool    _isInitSet;
   static unsigned int _diploGenotTableCoding[3][3];
   
-  void   (TT_BDMI::* _inherit_func_ptr)  (TTrait*, TTrait*);
+  void   (TT_BDMI::* _inherit_func_ptr)  (const TTrait*, const TTrait*);
   void   (TT_BDMI::* _mutation_func_ptr) (void);
   double (TT_BDMI::* _viability_func_ptr) (void);
 
@@ -74,7 +74,7 @@ public:
   TProtoBDMI(const TProtoBDMI& TP);
   virtual ~TProtoBDMI();
   
-  int             get_nb_locus     ( )  {return _nb_locus;}
+  int             get_num_locus     ( )  {return _num_locus;}
   double          get_mut_rate     ( )  {return _mut_rate;}
   bool            isHaploid        ( )  {return _isHaploid;}
   void            set_init_freq    (double* val, unsigned int size);
@@ -114,7 +114,7 @@ public:
   //implements StorageComponent
   virtual   void            store_data    (BinaryStorageBuffer* saver)
   {
-    saver->store(&_nb_locus, sizeof(int));
+    saver->store(&_num_locus, sizeof(int));
     saver->store(&_isHaploid, sizeof(bool));
   }
   virtual   bool            retrieve_data (BinaryStorageBuffer* reader);
@@ -141,12 +141,12 @@ class TT_BDMI : public TTrait {
   
   bool _isHaploid;
   
-  unsigned int _nb_locus;
+  unsigned int _num_locus;
   double _mut_rate;
   double _genomic_mut_rate;
   double _recomb_rate;
   
-  void   (TT_BDMI::* _inherit_func_ptr)   (TTrait*, TTrait*);
+  void   (TT_BDMI::* _inherit_func_ptr)   (const TTrait*, const TTrait*);
   void   (TT_BDMI::* _mutation_func_ptr)  (void);
   double (TT_BDMI::* _viability_func_ptr) (void);
   
@@ -158,12 +158,12 @@ class TT_BDMI : public TTrait {
 public:
   //cstor & dstor
   TT_BDMI()
-  : _myProto(0), _phenotype(0), _isHaploid(0), _nb_locus(0), _mut_rate(0), _genomic_mut_rate(0),
+  : _myProto(0), _phenotype(0), _isHaploid(0), _num_locus(0), _mut_rate(0), _genomic_mut_rate(0),
   _recomb_rate(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0)
   {_sequence[0] = _sequence[1] = NULL;}
   
   TT_BDMI(const TT_BDMI& T)
-  : _myProto(T._myProto), _phenotype(0), _isHaploid(T._isHaploid), _nb_locus(T._nb_locus),
+  : _myProto(T._myProto), _phenotype(0), _isHaploid(T._isHaploid), _num_locus(T._num_locus),
   _mut_rate(T._mut_rate), _genomic_mut_rate(T._genomic_mut_rate), _recomb_rate(T._recomb_rate), 
   _inherit_func_ptr(T._inherit_func_ptr), _mutation_func_ptr(T._mutation_func_ptr),
   _viability_func_ptr(T._viability_func_ptr)
@@ -173,12 +173,12 @@ public:
   
   ///@name Setters:
   ///@{
-  void            set_nb_locus                  (int val)               {_nb_locus = val;}
+  void            set_num_locus                  (int val)               {_num_locus = val;}
   void            set_mut_rate                  (double val)            {_mut_rate = val;}
   void            set_geno_rate                 (double val)            {_genomic_mut_rate = val;}
   void            set_recomb_rate               (double val)            {_recomb_rate = val;}
   void            set_isHaploid                 (bool val)              {_isHaploid = val;}
-  void            set_inherit_func_ptr          (void(TT_BDMI::* theFunc)(TTrait*, TTrait*)) 
+  void            set_inherit_func_ptr          (void(TT_BDMI::* theFunc)(const TTrait*, const TTrait*))
                                                                         {_inherit_func_ptr = theFunc;}
   void            set_mutation_func_ptr         (void (TT_BDMI::* theFunc) (void))
                                                                         {_mutation_func_ptr = theFunc;}
@@ -191,8 +191,8 @@ public:
   void            set_sequence                  (bitstring** seq);
   
   //inheritance routines:
-  void            inherit_haplo                 (TTrait* mother, TTrait* father);
-  void            inherit_diplo                 (TTrait* mother, TTrait* father);
+  void            inherit_haplo                 (const TTrait* mother, const TTrait* father);
+  void            inherit_diplo                 (const TTrait* mother, const TTrait* father);
   
   //mutation routines:
   void            mutate_haplo                  ( );
@@ -210,7 +210,7 @@ public:
   virtual   void            init ();
   virtual   void            init_sequence ();
   virtual   void            reset ();
-  virtual   void            inherit (TTrait* mother, TTrait* father){(this->* _inherit_func_ptr) (mother, father);}
+  virtual   void            inherit (const TTrait* mother, const TTrait* father){(this->* _inherit_func_ptr) (mother, father);}
   virtual   void            mutate       () {(this->*_mutation_func_ptr)();}
   virtual   void*           set_trait    (void* value) {return NULL;}
   virtual   void            set_sequence (void** seq) {}
@@ -218,7 +218,7 @@ public:
   virtual   void*           getValue     () const {return (void*)&_phenotype;}
   virtual   trait_t         get_type     () const {return _myProto->get_type();}
   virtual   void**          get_sequence () const {return (void**)&_sequence[0];}
-  virtual   double          get_allele_value   (int loc, int all);
+  virtual   double          get_allele_value   (int loc, int all) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
   virtual   void            show_up  ();
 

@@ -461,7 +461,9 @@ class Patch
     _capacities[MAL][i] = 0;
     _capacities[FEM][i] = 0;}
   }
+
   ~Patch();
+
   Patch*        init                      (unsigned int nbfem, unsigned int nbmal, unsigned int id);
   ///@name Setters
   ///@{
@@ -471,7 +473,6 @@ class Patch
   void          set_KMal                  (unsigned int k) {_KMal = k;}
   void          set_isExtinct             (bool status)    {_isExtinct = status;}
   void          set_age                   (unsigned int a) {_age = a;}
-//  void          set_growth_rate           (double r)       {_r = r;}
   ///@}
   ///@name Getters
   ///@{
@@ -480,7 +481,6 @@ class Patch
   unsigned int  get_K                     (sex_t SEX)      {return (SEX ? _KFem : _KMal);}
   unsigned int  get_KFem                  ()               {return _KFem;}
   unsigned int  get_KMal                  ()               {return _KMal;}
-//  double        get_growth_rate           ()               {return _r;}
   bool          get_isExtinct             ()               {return _isExtinct;}
   unsigned int  get_age                   ()               {return _age;}
   bool          isEmpty                   ()               {return (size(ALL) == 0);}
@@ -548,22 +548,35 @@ class Patch
     */
   void         add        (sex_t SEX, age_idx AGE, Individual* ind)
   {
-    
     if( _sizes[SEX][AGE] + 1 > _capacities[SEX][AGE] ) {
       _containers[SEX][AGE].resize( _capacities[SEX][AGE] + (_K + 1) );
       _capacities[SEX][AGE] += (_K + 1); //the +1 is here to avoid seg faults when K=0
     }
-    
     _containers[SEX][AGE][ _sizes[SEX][AGE]++ ] = ind;
   }
   
   /**Assigns a new container of given size for the sex and age class passed, sets all values to NULL.*/
-  void         assign     (sex_t SEX, age_idx AGE, unsigned int n)
+  void         assign     (sex_t SEX, age_idx AGE, size_t n)
   { _containers[SEX][AGE].assign(n,0);
    _sizes[SEX][AGE] = 0;
    _capacities[SEX][AGE] = n;
   }
   
+  /**Reserves a certain range of values that are assigned to 0 in a given container. Container's size is
+     set to the new size, thus add() will not fill from [0] but from [size]. the new_size first elements
+     of the container ARE NOT reset to NULL. It is best to use set() to then fill the patch from [0] -> [new_size-1]
+     @param SEX the sex class of the individual
+     @param AGE the index of the age class
+     @param new_size the new size of the container
+   */
+  void        resize     (sex_t SEX, age_idx AGE, size_t new_size)
+  {
+    if( new_size > _capacities[SEX][AGE] ) {
+      _containers[SEX][AGE].resize( new_size );
+      _capacities[SEX][AGE] = new_size;
+    }
+    _sizes[SEX][AGE] = new_size;
+  }
   /**Removes the individual sitting at the given index in the appropriate container.
     @param SEX the sex class of the individual
     @param AGE the index of the age class
@@ -601,7 +614,7 @@ class Patch
   
   /**Copies all elements in the 'from' age-class container to the 'to' age-class container of the same sex.
     The previous elements of the 'to' container are overwritten, it is thus worth considering using flush()
-    before swaping to avoid memory leaks! The size of the 'from' container is set to 0.
+    before swaping to avoid memory leaks! After the call to swap(), the size of the 'from' container is set to 0.
     @param SEX the sex class of the individual
     @param from the original age class of the individual
     @param to the destination age class of the individual
@@ -663,8 +676,8 @@ class Patch
     
     for(unsigned int i = 0; i < _nb_age_class; i++) {
       if( (mask & AGE) != 0) {
-        flush(MAL, static_cast<age_idx>(i), pop);
-        flush(FEM, static_cast<age_idx>(i), pop);
+        flush(MAL, age_idx(i), pop);
+        flush(FEM, age_idx(i), pop);
       }
       mask <<= 1;
     }
@@ -674,8 +687,8 @@ class Patch
   void         flush      (Metapop* pop)
   {
     for(unsigned int i = 0; i < _nb_age_class; i++) {
-      flush(MAL, static_cast<age_idx>(i), pop);
-      flush(FEM, static_cast<age_idx>(i), pop);
+      flush(MAL, age_idx(i), pop);
+      flush(FEM, age_idx(i), pop);
     }
   }
   

@@ -86,7 +86,7 @@ public:
   virtual void    init                 ( )                 { _sequence[0] = 0.0; _sequence[1] = 0.0; }
   virtual void    init_sequence        ( );
   virtual void    reset                ( )                 {init();}
-  virtual void    inherit              (TTrait* mother, TTrait* father);
+  virtual void    inherit              (const TTrait* mother, const TTrait* father);
   virtual void    mutate               ( );
   virtual trait_t get_type             ( ) const           {return (_gender == FEM ? FDISP : MDISP);}
   virtual void    set_value            ( )                 {_phenotype = (_sequence[0] + _sequence[1])/2.0;}
@@ -94,7 +94,7 @@ public:
   virtual void*   getValue             ( ) const           {return (void*)&_phenotype;}
   /** @return NULL, here the _sequence is not a dble ptr. **/
   virtual void**  get_sequence         ( ) const           {return 0;}
-  virtual double  get_allele_value     (int loc, int all)  {return ( !(all<2) ? 0 : _sequence[all] );}
+  virtual double  get_allele_value     (int loc, int all) const {return ( !(all<2) ? 0 : _sequence[all] );}
   virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
     {assert(allele < 2); _sequence[allele] = value;}
   virtual void    set_sequence         (void** seq)        { }

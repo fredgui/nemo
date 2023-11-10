@@ -170,9 +170,8 @@ void ParamsParser::parse()
 // ----------------------------------------------------------------------------------------
 void ParamsParser::getArguments (string& arg_str, vector< string >& arg_vect)
 {
-  istringstream IN, BLOCK;
-  string arg, block_elmnt;
-  vector<string> block_args;
+  istringstream IN;
+  string arg;
   int dummy_line = 0;
   char c;
   
@@ -213,6 +212,8 @@ void ParamsParser::getBlockArgument (istream& IN, char& start_c, string& arg)
     case '(': e = ')';
       break;
     case '[': e = ']';
+      break;
+    case '\"': e = '\"';
       break;
     default:
       break;
@@ -596,8 +597,9 @@ string ParamsParser::rep (const string& argstr)
       }
     }
   }
-  // remove last separator
-  out = tstring::removeLastCharOf(out, ',');
+  // remove last separator, only if more than one element was concatenated
+  if(sep == ",")
+    out = tstring::removeLastCharOf(out, ',');
 
   return out;
 }
@@ -1023,6 +1025,11 @@ string ParamsParser::rnorm (const string& argstr)
 
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "rnorm", syntax, true);
 
+
+//    auto print = [this](const string& s){cout<<" getMacroArgs:: "<<s<<endl;};
+//
+//    for_each(macro_args.cbegin(), macro_args.cend(), print);
+
   // get and check the number of deviates we need to draw
   if(!tstring::isanumber(macro_args[0]))
     fatal("rnorm(): first argument must be a positive integer in: rnorm(%s)\n", argstr.c_str());
@@ -1070,7 +1077,6 @@ string ParamsParser::rnorm (const string& argstr)
 
   // compute the random deviates
   string out;
-
   auto draw = [mean, sd](){return tstring::dble2str(mean + RAND::Gaussian(sd));};
 
   for(unsigned int i = 0; i < num_deviates -1; ++i)

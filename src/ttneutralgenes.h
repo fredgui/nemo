@@ -64,7 +64,7 @@ private:
   unsigned int _2L; //genome size (ploidy*num_locus)
   unsigned short _init_model;
   void (TTNeutralGenes::* _mutate_func_ptr) (void);
-  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, unsigned char**);
+  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
 
   //_sequence:
   unsigned char** _sequence; // ordered as [ploidy][locus]
@@ -88,9 +88,9 @@ public:
     
   ///@name Accessors
   ///@{
-  unsigned int    get_ploidy           ( )					           {return _ploidy;}
-  unsigned int    get_locus_num        ( )                     {return _locus_num;}
-  unsigned int    get_allele_num       ( )                     {return _allele_num;}
+  unsigned int    get_ploidy           ( )				const        {return _ploidy;}
+  unsigned int    get_locus_num        ( )        const        {return _locus_num;}
+  unsigned int    get_allele_num       ( )        const        {return _allele_num;}
   
   void            set_proto          (TProtoNeutralGenes* proto) {_myProto = proto;}
   void            set_locus_num        (int value)             {_locus_num = value;}
@@ -102,7 +102,7 @@ public:
   void            set_init_model       (unsigned short val)    {_init_model = val;}
   void            set_mut_func_ptr     (void(TTNeutralGenes::* theFunc)(void))
   {_mutate_func_ptr = theFunc;}
-  void            set_inherit_func_ptr (void(TProtoNeutralGenes::* theFunc)(sex_t, unsigned char*, unsigned char**))
+  void            set_inherit_func_ptr (void(TProtoNeutralGenes::* theFunc)(sex_t, unsigned char*, const unsigned char**))
   {_inherit_func_ptr = theFunc;}
   void            set_allele           (unsigned int loc, unsigned int al, unsigned char val) {_sequence[al][loc] = val;}
   ///@}
@@ -126,7 +126,7 @@ public:
   virtual void    reset                ( );
   virtual void*   set_trait            (void* value)           {return NULL;}
   inline virtual void**  get_sequence  ( )  const              {return (void**)_sequence;}
-  virtual double  get_allele_value     (int loc, int all)  
+  virtual double  get_allele_value     (int loc, int all)  const
     {return ( !(loc<(int)_locus_num) || !(all<(int)_ploidy) ? 0 : (double)_sequence[all][loc]);}
   virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
     {assert(locus < _locus_num && allele < 2); _sequence[allele][locus] = (unsigned char)value;}
@@ -134,7 +134,7 @@ public:
   inline virtual trait_t get_type      ( )  const              {return _type;}
   virtual void    set_value            ( )                     { }
   virtual void*   getValue             ( )	const              {return 0;}
-  virtual void    inherit              (TTrait* mother, TTrait* father);
+  virtual void    inherit              (const TTrait* mother, const TTrait* father);
   virtual void    mutate               ( )                      {(this->*_mutate_func_ptr) ();}
   virtual void    show_up              ( );
   virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes(*this);}
@@ -172,7 +172,7 @@ private:
   unsigned short _init_model;
   double _recomb_rate;
   void (TTNeutralGenes::* _mutate_func_ptr) (void);
-  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, unsigned char**);
+  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
   
   vector< TTNeutralGenesFH* > _writers;
   TTNeutralGenesSH* _stats;
@@ -192,8 +192,8 @@ public:
   
   TTNeutralGenesSH* get_stater () {return _stats;}
 
-  void    inherit_low                  (sex_t SEX, unsigned char* seq, unsigned char** parent);
-  void    inherit_free                 (sex_t SEX, unsigned char* seq, unsigned char** parent);
+  void    inherit_low                  (sex_t SEX, unsigned char* seq, const unsigned char** parent);
+  void    inherit_free                 (sex_t SEX, unsigned char* seq, const unsigned char** parent);
 
   //implementation of TraitPrototype:
   virtual void                     init  (){}
