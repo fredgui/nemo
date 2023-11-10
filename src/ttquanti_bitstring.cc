@@ -266,6 +266,16 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block (sex_t SE
 
 }
 // ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  _sequence[SEX][at] = orig[at];
+}
+// ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
@@ -410,6 +420,21 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_block (sex_t 
 
   _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
 
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  size_t pos = _myProto->get_locus_start_pos(at);
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i)
+    _sequence[SEX][pos] = orig[pos++];
+
+//  _sequence[SEX].copy(orig, start_pos, start_pos + _myProto->get_num_traits());
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -567,6 +592,20 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_block (sex_t S
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
   _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
+
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  size_t pos = _myProto->get_locus_start_pos(at);
+
+  for(unsigned int i = 0; i < _myProto->get_locus_PD(at); ++i)
+    _sequence[SEX][pos] = orig[pos++];
 
 }
 // ----------------------------------------------------------------------------------------

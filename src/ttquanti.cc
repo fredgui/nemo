@@ -245,7 +245,7 @@ bool TProtoQuanti::setParameters()
     _diallele_datatype = "byte";
 
   if(_allele_model <= 2)
-    _sizeofLocusType = sizeof(unsigned char); // only used for "byte" datatype.
+    _sizeofLocusType = sizeof(unsigned char); // only used for "byte" datatype; i.e. di-allelic loci
   else
     _sizeofLocusType = sizeof(double);
 
@@ -2498,14 +2498,15 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_free (sex_t SEX, TTQuanti* ind, const TTQuanti* parent)
 {
-  assert(_all_chooser);
+//  assert(_all_chooser);
 
-  for(unsigned int i = 0; i < _num_locus; ++i)
-    _all_chooser[i] = RAND::RandBool();
+//  for(unsigned int i = 0; i < _num_locus; ++i)
+//    _all_chooser[i] = RAND::RandBool();
 
   // copy the information for one locus at a time
   for(unsigned int i = 0; i < _num_locus; ++i)
-    ind->copy_sequence_block(SEX, _all_chooser[i], i, i+1, parent);
+//    ind->copy_sequence_block(SEX, _all_chooser[i], i, i+1, parent);
+    ind->copy_sequence_1locus(SEX, RAND::RandBool(), i, parent);
 
   // note that more than one value may be copied at a time because of pleiotropy
 }
@@ -3385,10 +3386,22 @@ inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, un
 
   assert(to_locus >= from_locus);
 
-  size_t block_size = (to_locus - from_locus) * _myProto->get_num_traits() * _myProto->get_locus_byte_size();
+  size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  double *seq = _sequence[SEX];
+  unsigned int from_pos = at * _myProto->get_num_traits();
+
+  memcpy(&seq[from_pos], &orig[from_pos], _myProto->get_locus_byte_size());
 }
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::init_sequence
@@ -3529,10 +3542,10 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
 
   for (unsigned int i = from; i < to; ++i) {
 
-    size += _myProto->get_locus_PD(i);
+    size += _myProto->get_locus_PD(i);  // count number of allelic values to copy
 
   }
-  return size * _myProto->get_locus_byte_size();
+  return size * _myProto->get_size_locus_type(); // multiply with number of bytes used to store allele values
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -3540,7 +3553,7 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
 inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
-  double *orig = (double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[chromosome];
   double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
@@ -3548,6 +3561,19 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, uns
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  double *seq = _sequence[SEX];
+  unsigned int from_pos = _myProto->get_locus_start_pos(at);
+  size_t size = _myProto->get_locus_PD(at) * _myProto->get_size_locus_type();
+
+  memcpy(&seq[from_pos], &orig[from_pos], size);
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -3690,17 +3716,28 @@ inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
+inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+    unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
 
-  double *orig = (double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[chromosome];
   double *seq = _sequence[SEX];
 
   size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
 
   memcpy(&seq[from_locus], &orig[from_locus], block_size);
 
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const double *orig = (const double*)parent->get_sequence()[chromosome];
+
+  _sequence[SEX][at] = orig[at];
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -4046,6 +4083,16 @@ inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigne
 
 }
 // ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+
+  _sequence[SEX][at] = orig[at];
+}
+// ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti_diallelic_no_pleio::init_sequence ()
@@ -4189,9 +4236,21 @@ inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsig
   unsigned char* seq = _sequence[SEX];
   unsigned int from_pos = from_locus * _myProto->get_num_traits();
 
-  size_t block_size = (to_locus - from_locus) * _myProto->get_num_traits() * _myProto->get_locus_byte_size();
+  size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  unsigned char *seq = _sequence[SEX];
+  unsigned int from_pos = at * _myProto->get_num_traits();
+
+  memcpy(&seq[from_pos], &orig[from_pos], _myProto->get_locus_byte_size());
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -4326,15 +4385,15 @@ inline double TTQuanti_diallelic_var_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
-  unsigned int size = 0;
+  size_t size = 0;
   assert(to > from);
 
   for (unsigned int i = from; i < to; ++i) {
 
-    size += _myProto->get_locus_PD(i);
+    size += _myProto->get_locus_PD(i) * _myProto->get_size_locus_type(); //multiply PD by size in byte of a locus
 
   }
-  return size; //number of values to read in the sequence, each one is a bit
+  return size; //number of values to read in the sequence, each one is a byte
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -4351,6 +4410,20 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsign
   size_t block_size = get_sequence_block_size(from_locus, to_locus);
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
+
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  unsigned char *seq = _sequence[SEX];
+  unsigned int from_pos = _myProto->get_locus_start_pos(at);
+  size_t size = _myProto->get_locus_PD(at) * _myProto->get_size_locus_type();
+
+  memcpy(&seq[from_pos], &orig[from_pos], size);
 
 }
 // ----------------------------------------------------------------------------------------

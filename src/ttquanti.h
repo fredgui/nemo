@@ -80,6 +80,8 @@ public:
   virtual double            get_full_genotype     (unsigned int trait) = 0;
   virtual void              copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_pos,
                                                    unsigned int to_pos, const TTQuanti *parent) = 0;
+  virtual void              copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent) = 0;
   virtual void              mutate_add            (unsigned int position, unsigned int allele, double value) = 0;
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value) = 0;
 
@@ -181,7 +183,10 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+                                                 unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -207,7 +212,10 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -234,7 +242,10 @@ public:
   //TTQuanti implementation:
   virtual double          get_additive_genotype (const unsigned int trait) const;
   virtual double          get_dominant_genotype (const unsigned int trait) const;
-  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -258,7 +269,10 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+  virtual void            copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -329,7 +343,10 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -353,7 +370,10 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 // ------------------------------------------------------------------------------
 /**
@@ -379,7 +399,11 @@ public:
   //TTQuanti implementation:
   virtual double get_additive_genotype (const unsigned int trait) const;
   virtual double get_dominant_genotype (const unsigned int trait) const;
-  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent);
+  virtual void   copy_sequence_block   (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+      unsigned int to_locus, const TTQuanti *parent);
+
+  virtual void   copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
+                                                   const TTQuanti *parent);
 };
 
 
@@ -401,7 +425,8 @@ public:
   unsigned int              get_num_locus()                     {return _num_locus;}
   unsigned int              get_pleiotropy_type()               {return _pleio_type;}
   unsigned int              get_seq_length ()                   {return _seq_length;}
-  size_t                    get_locus_byte_size()               {return _sizeofLocusType;}
+  size_t                    get_size_locus_type()               {return _sizeofLocusType;}
+  size_t                    get_locus_byte_size()               {return _locusByteSize;}
   vector<double>            get_env_var ()                      {return _eVariance;}
   vector<double>            get_heritability ()                 {return _h2;}
   unsigned int              get_h2_setTime   ()                 {return _h2_setTime;}
