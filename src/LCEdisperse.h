@@ -166,7 +166,7 @@ class LCE_SeedDisp : public LCE_Disperse_ConstDisp {
 public:
   LCE_SeedDisp ();
   virtual ~LCE_SeedDisp(){}
-  virtual bool setParameters () {return LCE_Disperse_ConstDisp::setParameters("seed_disp");}
+  virtual bool setParameters () {return LCE_Disperse_ConstDisp::setParameters("seed_disperse");}
   virtual LifeCycleEvent* clone () {return new LCE_SeedDisp();}
 };
 
