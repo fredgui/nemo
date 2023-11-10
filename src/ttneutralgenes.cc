@@ -314,7 +314,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 void TProtoNeutralGenes::loadStatServices  (StatServices* loader)
 {
   //allocate the stat handler
-  if(_stats != NULL) delete _stats;
+  if(_stats) delete _stats;
 
   // this makes sure that the trait index is reset correctly between simulations
   _stats = new TTNeutralGenesSH(this);

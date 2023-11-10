@@ -420,6 +420,7 @@ bool SimRunner::run ( )
 
       while(trait != _currentTraits.end()) {
         message("%s",trait->first.c_str());
+        message("(%i)", _thePop->getTraitIndex(trait->first.c_str()));
         trait++;
         if(trait != _currentTraits.end()) message(", ");
       }

@@ -2042,29 +2042,29 @@ bool TProtoQuanti::setDominanceParameters ()
   message("quant::setting dominance parameters\n");
 #endif
 
-  if(get_parameter("quanti_dominance_model")->isSet())
-  {
-
-    _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
-    // note that the bounds for the model values are set and checked by construction of the parameters
+   if(get_parameter("quanti_dominance_model")->isSet())
+   {
 
 
-    // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
-    if( !get_parameter("quanti_dominance_mean")->isSet() )
-    {
+     _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
+     // note that the bounds for the model values are set and checked by construction of the parameters
 
-      return error("the dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
+     // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
+     if( !get_parameter("quanti_dominance_mean")->isSet() )
+     {
 
-    } else {
-      //// set dominance effects at random -----------------------------------------------
+       return error("the dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
 
-      // one row per trait, one column per locus; trait x locus matrix
-      _dominance_effects.reset(_num_traits, _num_locus);
+     } else {
+       //// set dominance effects at random -----------------------------------------------
 
-      if(get_parameter("quanti_dominance_mean")->isMatrix())
-      {
+       // one row per trait, one column per locus; trait x locus matrix
+       _dominance_effects.reset(_num_traits, _num_locus);
 
-        get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
+       if(get_parameter("quanti_dominance_mean")->isMatrix())
+       {
+
+         get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
 
         _dominance_effects.copy_recycle(tmp_mat);
 
@@ -3157,12 +3157,12 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 void TProtoQuanti::loadStatServices  (StatServices* loader)
 {
   //allocate the stat handler
-  if(_stats == NULL)
-    _stats = new TTQuantiSH(this);
+  if(_stats)
+    delete _stats; // this will reset internal state for the new simulation, safest solution
 
-  if(_stats != NULL) {
-    loader->attach(_stats);
-  }
+  _stats = new TTQuantiSH(this);
+
+  loader->attach(_stats);
 }
 
 // ----------------------------------------------------------------------------------------
@@ -4589,6 +4589,8 @@ void TTQuantiSH::resetPtrs ( )
 void TTQuantiSH::init()
 {
   StatHandlerBase::init();
+
+  _SHLinkedTraitIndex = _pop->getTraitIndex(_SHLinkedTrait->get_type());
 
   _eVar = (!_SHLinkedTrait->get_env_var().empty() || !_SHLinkedTrait->get_heritability().empty());
 
