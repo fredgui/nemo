@@ -461,7 +461,9 @@ class Patch
     _capacities[MAL][i] = 0;
     _capacities[FEM][i] = 0;}
   }
+
   ~Patch();
+
   Patch*        init                      (unsigned int nbfem, unsigned int nbmal, unsigned int id);
   ///@name Setters
   ///@{
