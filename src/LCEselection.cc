@@ -738,9 +738,9 @@ double LCE_Selection_base::getFitnessUnivariateQuadratic ( Individual* ind, unsi
   
   diff = _phe[0] - _local_optima->get(patch, 0);
   
-  res2 = diff*diff / _selection_variance[patch];
+  res2 = 1 - diff*diff / _selection_variance[patch];
   
-  return 1 - res2;
+  return (res2 < 0 ? 0 : res2);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::getFitnessUnivariateGaussian
