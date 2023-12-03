@@ -91,6 +91,10 @@ protected:
   /**Fitness counters, one for each pedigree class.*/
   double _fitness[5], _survival[5], _ind_cntr[5]; 
 
+  /**Linear selection parameters*/
+   TMatrix _linear_selection_strength, _linear_selection_offset;
+   vector<double> _mean_trait_value;
+
   ///@name Quantitative traits parameters
   ///@{
   
@@ -130,6 +134,7 @@ protected:
   /**Pointer to the function used to change the local phenotypic optima or its rate of change.
    May point to LCE_Selection_base::changeLocalOptima or LCE_Selection_base::set_std_rate_of_change.*/
   void (LCE_Selection_base::* _setNewLocalOptima) (void);
+
   ///@}
   
   LCE_SelectionSH* _stater;
@@ -206,6 +211,9 @@ public:
   /**Quadratic fitness surface, approximates the Gaussian model for weak selection and/or small deviation from the optimum.*/
   double getFitnessUnivariateQuadratic ( Individual* ind, unsigned int patch, unsigned int trait);
 
+  /**Returns the fitness of an individual following a Linear selection model with a single trait under selection.*/
+   double getFitnessUnivariateLinear (Individual* offsprg, unsigned int patch, unsigned int trait);
+
   /**Returns the fitness of an individual following the Gaussian selection model with one trait under selection.*/
   double getFitnessMultivariateGaussian (Individual* offsprg, unsigned int patch, unsigned int trait);
   
@@ -261,6 +269,12 @@ public:
    @param p the focal patch index*/
   void   setScalingFactorMaxGlobal (age_idx age, unsigned int p);
   
+  /**Sets the fitness scaling factor as the mean trait value in the patch to compute the
+   * fitness value in the linear selection model.
+   @param age the age-class index
+   @param p the focal patch index*/
+  void   setScalingFactorForLinearSelection (age_idx age, unsigned int p);
+
   /**Resets the fitness scaling factor equal to one.
     @param age the age-class index
     @param p the focal patch index*/

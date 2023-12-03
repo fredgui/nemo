@@ -41,6 +41,7 @@
 #include <sstream>
 #include <string>
 #include <assert.h>
+#include <vector>
 #include "output.h"
 
 using namespace std;
@@ -103,7 +104,7 @@ public:
     if( i*j < _length)
       _val[i*_cols + j] = val;
     else
-      error("TMatrix::set overflow!\n"); 
+      error("TMatrix::set overflow, i*j > length!\n");
   }
 
   /**Sets all elements at row i to value val**/
@@ -112,7 +113,20 @@ public:
       for(unsigned int j = 0, stride = i*_cols; j < _cols; ++j)
         _val[stride + j] = val;
     else
-      error("TMatrix::set overflow!\n");
+      error("TMatrix::set_row overflow, i > num rows!\n");
+  }
+
+  /**Sets elements at row i to values stored in vector vec**/
+  void set_row (unsigned int i, vector<double> vec) {
+
+    if(vec.size() < _cols)
+      fatal("TMatrix::set_row copy from vector too small to fit\n");
+
+    if( i < _rows)
+      for(unsigned int j = 0, stride = i*_cols; j < _cols; ++j)
+        _val[stride + j] = vec[j];
+    else
+      error("TMatrix::set_row overflow, i > num rows!\n");
   }
 
   /**Sets element at column i to value val**/
@@ -121,8 +135,22 @@ public:
       for(unsigned int j = 0; j < _rows; ++j)
         _val[j*_cols + i] = val;
     else
-      error("TMatrix::set overflow!\n");
+      error("TMatrix::set_col overflow, i > num cols!\n");
   }
+
+  /**Sets element at column i to values stored in vector vec**/
+  void set_col (unsigned int i, vector<double> vec) {
+
+    if(vec.size() < _rows)
+      fatal("TMatrix::set_col copy from vector too small to fit\n");
+
+    if( i < _cols)
+      for(unsigned int j = 0; j < _rows; ++j)
+        _val[j*_cols + i] = vec[j];
+    else
+      error("TMatrix::set_col overflow, i > num cols!\n");
+  }
+
   /**Assigns a value to all element of the matrix.*/
   void assign (double val)
   {

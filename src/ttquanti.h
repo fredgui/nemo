@@ -37,7 +37,7 @@
 #include "stathandler.h"
 #include "metapop.h"
 #include "datatable.h"
-#include "bitstring.h"
+
 #ifdef HAS_GSL
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_matrix.h>
@@ -163,17 +163,11 @@ protected:
 class TTQuanti_continuous_full_pleio : public TTQuanti_continuous{
 
 public:
-  TTQuanti_continuous_full_pleio() : TTQuanti_continuous() {
-//    message("CONSTRUCTOR::TTQuanti_continuous_full_pleio::CONSTRUCTOR\n");
-}
+  TTQuanti_continuous_full_pleio() : TTQuanti_continuous() {}
 
-  TTQuanti_continuous_full_pleio(const TTQuanti_continuous_full_pleio& TT) : TTQuanti_continuous(TT) {
-//    message("COPY CONSTRUCTOR::TTQuanti_continuous_full_pleio::COPY CONSTRUCTOR\n");
-  }
+  TTQuanti_continuous_full_pleio(const TTQuanti_continuous_full_pleio& TT) : TTQuanti_continuous(TT) {}
 
-  virtual ~TTQuanti_continuous_full_pleio() {
-//    message("DESTRUCTOR::TTQuanti_continuous_full_pleio::DESTRUCTOR\n");
-  }
+  virtual ~TTQuanti_continuous_full_pleio() {}
 
   //TTtrait implementation:
   virtual void            init_sequence ();
@@ -225,12 +219,9 @@ public:
 class TTQuanti_continuous_no_pleio : public TTQuanti_continuous {
 
 public:
-  TTQuanti_continuous_no_pleio() : TTQuanti_continuous() {
-//    message("CONSTRUCTOR::TTQuanti_continuous_no_pleio::CONSTRUCTOR\n");
-  }
+  TTQuanti_continuous_no_pleio() : TTQuanti_continuous() {}
 
   TTQuanti_continuous_no_pleio(const TTQuanti_continuous_no_pleio& TT) : TTQuanti_continuous(TT) {}
-//  {message("COPY CONSTRUCTOR::TTQuanti_continuous_no_pleio::COPY CONSTRUCTOR\n");}
 
   virtual ~TTQuanti_continuous_no_pleio() {}
 
@@ -407,7 +398,6 @@ public:
 };
 
 
-
 // ------------------------------------------------------------------------------
 /**
 *  TProtoQuanti
@@ -423,6 +413,7 @@ public:
   
   unsigned int              get_num_traits()                    {return _num_traits;}
   unsigned int              get_num_locus()                     {return _num_locus;}
+  unsigned int              get_num_locus (unsigned int trait)  {return _trait_table[trait].size();}
   unsigned int              get_pleiotropy_type()               {return _pleio_type;}
   unsigned int              get_seq_length ()                   {return _seq_length;}
   size_t                    get_size_locus_type()               {return _sizeofLocusType;}
@@ -444,7 +435,6 @@ public:
   TMatrix*                  get_pleio_matrix ()                 {return &_pleio_matx;}
   unsigned int              get_locus_seq_pos (unsigned int loc, unsigned int trait)
                                                                 {return _trait_table[trait][loc];}
-  unsigned int              get_num_locus (unsigned int trait)  {return _trait_table[trait].size();}
   unsigned int              get_locus_ID  (unsigned int locus, unsigned int trait)
                                                                 {return _trait_locus_table[trait][locus];}
   unsigned int              get_locus_PD        (unsigned int locus)  {return _locus_table[locus][1];}
@@ -477,7 +467,18 @@ public:
 
   double                    get_phenotypic_value                 (const TTQuanti* ind, const unsigned int trait) {
      return (this->*_set_trait_value_func_ptr)(ind, trait);
-   }
+  }
+
+  // epistasis
+  double                    get_epistatic_mean                   () {return _epistatic_mean;}
+  double                    get_epistatic_variance               () {return _epistatic_variance;}
+  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
+  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
+  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
+  unsigned int              get_num_epi_coefs                    () {return _num_epi_coefs;}
+  bool                      do_epistasis                         () {return _epistasis;}
+  const vector< double >&   get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
+  const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
 
   // Parameter setters
   bool                      setHeritabilityParams             ();
@@ -491,6 +492,7 @@ public:
   void                      setTraitAndLocusTables_no_pleio   (TMatrix& mat);
   bool                      setMutationCorrelation            ();
   bool                      setDominanceParameters            ();
+  bool                      setEpistasisParameters            ();
 
   bool                      setDiallelicMutationModel         ();
 
@@ -612,6 +614,7 @@ private:
   unsigned int _pleio_type;
 
   //variable pleiotropy
+
   /**Pleiotropy matrix provided in input (num locu X num trait). Gene (row)-trait (column) connectivity matrix. */
   TMatrix                        _pleio_matx;
 
@@ -626,7 +629,20 @@ private:
    *  Allelic values at a locus are contiguous in the sequence. */
   vector< vector<unsigned int> > _locus_table;
 
+
+  // epistasis
+
+  unsigned int _num_epi_coefs;
+  double _epistatic_mean, _epistatic_variance, _epistatic_prop_large,
+          _epistatic_large_mean, _epistatic_large_variance;
+  bool _epistasis;
+  vector< double > _epistatic_coefs_matrix;
+  TMatrix _epistatic_coefs_indices;
+
+
+
   // function pointers
+
   /**Pointer to inheritance functions: either inherit_free() (r=0.5), or inherit_low() (r<0.5).*/
   void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, TTQuanti*, const TTQuanti*);
 
@@ -641,11 +657,14 @@ private:
 
   /**Pointer to either dominance_h() or dominance_k() function computing the genotypic value with dominance.*/
   double  (TProtoQuanti::* _getGenotypeWithDominance) (double, double, double);
+
+
   /**Pointer to either set_trait_value_VE() or set_trait_value_noVE() to compute phenotypic values.
    * Will call function to compute genotype values stored in _set_genotype_func_ptr.
    */
-
   double  (TProtoQuanti::* _set_trait_value_func_ptr) (const TTQuanti*, const unsigned int);
+
+
   /**Pointer to functions get_genotype_value_additive() or get_genotype_value_dominance() computing
    * the genotypic value of a trait as function of allele effect.
    */

@@ -35,6 +35,7 @@
 #include <utility>
 #include "ttquanti.h"
 #include "ttquanti_bitstring.h"
+#include "ttquanti_epistasis.h"
 #include "filehandler.h"
 #include "output.h"
 #include "Uniform.h"
@@ -96,7 +97,14 @@ TProtoQuanti::TProtoQuanti() :
         _stats(0),
         _writer(0),
         _reader(0),
-        _freqExtractor(0)
+        _freqExtractor(0),
+        _epistasis(false),
+        _epistatic_mean(0),
+        _epistatic_variance(0),
+        _epistatic_prop_large(0),
+        _epistatic_large_mean(0),
+        _epistatic_large_variance(0),
+        _num_epi_coefs(0)
 {
   set_paramset("quantitative_trait", false, this);
 
@@ -130,6 +138,14 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_dominance_mean", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_sd", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_effects", DBL, false, false, 0, 0, 0);
+
+  // epistasis
+  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
+  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
+  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
+  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
+  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
+  add_parameter("quanti_epistatic_coefs", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("quanti");
@@ -316,16 +332,62 @@ bool TProtoQuanti::setParameters()
 #endif
 
   //---------------------------------------------------------------------------------------
-  // trait-dpt parameters:
+  // ENVIRONMENTAL VARIANCE AND HERITABILITY
 
+  // check and set environmental variance and heritability parameters:
   if( !setHeritabilityParams()) return false;
 
+  // setting the pointer to the phenotype setter function
+  // called in TProtoQuanti::get_phenotypic_value, itself called by TTQuanti::set_value()
+  if(_eVariance.size() != 0 ) {
+
+    _set_trait_value_func_ptr = &TProtoQuanti::set_trait_value_VE;
+
+  } else { // no environmental effect
+
+    _set_trait_value_func_ptr = &TProtoQuanti::set_trait_value_noVE;
+
+  }
+
+  //---------------------------------------------------------------------------------------
+  // INITIAL TRAIT VALUES
   if( !setInitialValuesParams()) return false;
 
   //---------------------------------------------------------------------------------------
   // COMPUTING GENOTYPE VALUES: ADDITVITY and DOMINANCE
 
   if( !setDominanceParameters() ) return false;
+
+  //---------------------------------------------------------------------------------------
+  // EPISTASIS
+  if( !setEpistasisParameters() ) return false;
+
+  //---------------------------------------------------------------------------------------
+  // set pointers to genotype value setter
+
+  // set pointer to dominance case by default
+  // will be reset to additive case if no dominance is selected (model 0)
+  // epistasis is hidden in the additive and dominance value setter of the "epistatic" classes
+  // epistasis is thus allowed on top of dominance
+
+  _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
+
+  switch( _dominance_model) {
+
+  case 0: // no dominance, reset pointers to additive case
+    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
+    _getGenotypeWithDominance = 0;
+    break;
+
+  case 1:  // h dominance model
+    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_h;
+    break;
+
+  case 2: // k dominance model
+    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
+
+    break;
+  }
 
   //---------------------------------------------------------------------------------------
   // GENETIC MAP AND INHERIT FUNCTION POINTER
@@ -407,13 +469,7 @@ The values will be recycled among traits.", tmp_mat.ncols(), _num_traits);
 
     }
 
-    _set_trait_value_func_ptr = &TProtoQuanti::set_trait_value_VE;
-
-  } else { // no environmental effect
-
-    _set_trait_value_func_ptr = &TProtoQuanti::set_trait_value_noVE;
-
-  }
+  } // END if env variance
 
 #ifdef _DEBUG_
   if(_eVariance.size() > 0) {
@@ -477,7 +533,7 @@ The values will be recycled among traits.", tmp_mat.ncols(), _num_traits);
       }
 
     }
-  }
+  } //END IF isSet heritability
 
   _h2_setTime = 0;
   if(get_parameter("quanti_heritability_setTime")->isSet()){
@@ -2032,7 +2088,7 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
  #endif
 
 }// ----------------------------------------------------------------------------------------
-// setMutationParameters
+// setDominanceParameters
 // -----------------------------------------------------------------------------------------
 bool TProtoQuanti::setDominanceParameters ()
 {
@@ -2128,29 +2184,6 @@ bool TProtoQuanti::setDominanceParameters ()
   }
 
 
-  // set default pointers to dominance case
-  // will be reset below if no dominance is selected
-
-  _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
-
-  switch( _dominance_model) {
-
-  case 0: // no dominance, reset pointers to additive case
-    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
-    _getGenotypeWithDominance = 0;
-    break;
-
-  case 1:  // h dominance model
-    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_h;
-    break;
-
-  case 2: // k dominance model
-    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
-
-    break;
-  }
-
-
 #ifdef _DEBUG_
   message("quant::dominance model set to \"%s\"\n", (_dominance_model == 0 ? " no" : _dominance_model == 1 ? "0-h" : "1-k"));
   if(_dominance_model) {
@@ -2162,6 +2195,114 @@ bool TProtoQuanti::setDominanceParameters ()
   }
   message("\n");
 #endif
+
+  return true;
+}
+
+// ----------------------------------------------------------------------------------------
+// TProtoQuanti::setupEpistasis
+// ----------------------------------------------------------------------------------------
+bool TProtoQuanti::setEpistasisParameters()
+{
+
+  _epistasis = false;
+
+  if(get_parameter("quanti_epistatic_mean")->isSet()) {
+    _epistatic_mean = get_parameter_value("quanti_epistatic_mean");
+    _epistasis = true;
+  }
+  else
+    _epistatic_mean = 0;
+
+  if(get_parameter("quanti_epistatic_variance")->isSet()) {
+    _epistatic_variance = sqrt(get_parameter_value("quanti_epistatic_variance"));
+    _epistasis = true;
+  }
+  else
+    _epistatic_variance = 0;
+
+  if(get_parameter("quanti_epistatic_prop_large")->isSet())
+    _epistatic_prop_large = get_parameter_value("quanti_epistatic_prop_large");
+  else
+    _epistatic_prop_large = 0;
+
+  if(get_parameter("quanti_epistatic_large_mean")->isSet())
+    _epistatic_large_mean = get_parameter_value("quanti_epistatic_large_mean");
+  else
+    _epistatic_large_mean = 0;
+
+  if(get_parameter("quanti_epistatic_large_variance")->isSet())
+    _epistatic_large_variance = sqrt(get_parameter_value("quanti_epistatic_large_variance"));
+  else
+    _epistatic_large_variance = 0;
+
+  if(get_parameter("quanti_epistatic_coefs")->isSet())
+    _epistasis = true;
+
+  if (!_epistasis)  return true; // exit normally, there is no epistasis to deal with
+
+  // set epistatic coefficients:
+  if(get_parameter("quanti_epistatic_coefs")->isSet()) {
+
+    TMatrix readEpiCoefs;
+    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
+
+    if(readEpiCoefs.nrows() > 1)
+      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
+
+    unsigned int num_interact = _numLoci*(_numLoci-1)/2.0; //num of pairwise interactions
+
+    if(readEpiCoefs.ncols() != num_interact){
+
+      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\" "
+          "must equal the total number of pairwise locus interactions (%i for %i loci).\n", num_interact, _numLoci);
+
+    } else {
+
+      for (unsigned int i = 0; i < readEpiCoefs.ncols(); i++)
+        _epistatic_coefs_matrix[i] = readEpiCoefs.get(0,i);
+
+      _num_epi_coefs = _epistatic_coefs_matrix.size();
+    }
+
+
+  }
+  else {
+
+    _num_epi_coefs = nChooseK(_num_locus, 2);
+    _epistatic_coefs_matrix = vector<double>(_num_epi_coefs, 0.0);
+
+    for (unsigned int i = 0; i < _num_epi_coefs; i++)
+      _epistatic_coefs_matrix[i] = _epistatic_mean + RAND::Gaussian(_epistatic_variance);
+  }
+
+  if (_epistatic_large_mean || _epistatic_large_variance) {
+    unsigned int quantiLargeNum = (unsigned int) floor(_epistatic_prop_large * _num_epi_coefs);
+    for (unsigned int i = 0; i < quantiLargeNum; i++) {
+      unsigned int randLoc = RAND::Uniform(_num_epi_coefs);
+      _epistatic_coefs_matrix[randLoc] = _epistatic_large_mean + RAND::Gaussian(_epistatic_large_variance);
+    }
+  }
+
+  //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
+  //  and has dimensions nbCoefs x 2
+  _epistatic_coefs_indices = nChooseKVec(_num_locus, 2);
+
+  if(!get_parameter("quanti_epistatic_coefs")->isSet()) {
+    //  Record the epistatic coefficients
+    ostringstream coefs;
+    coefs << "{{";
+
+    for (unsigned int i = 0; i < _num_epi_coefs-1; i++)
+      coefs << _epistatic_coefs_matrix[i] << ", ";
+    coefs << _epistatic_coefs_matrix[_num_epi_coefs-1];
+
+    coefs << "}}";
+
+    Param* coefsParam = get_parameter("quanti_epistatic_coefs");
+    coefsParam->setArg(coefs.str());
+    coefsParam->setIsSet(true);
+  }
 
   return true;
 }
