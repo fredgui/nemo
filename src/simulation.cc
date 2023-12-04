@@ -345,7 +345,7 @@ void SimRunner::init_random_seed ()
 bool SimRunner::run ( int ARGC, char **ARGV )
 {  
   //initialize the MPI environment:  
-  _myenv = new MPIenv( ARGC, ARGV, _my_mpi_manager );    
+  _myenv = new MPIenv( &ARGC, &ARGV, _my_mpi_manager );
   
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {

@@ -48,7 +48,7 @@ class StatServices;
 class MPImanager {
 
  public:
-    MPImanager() {}
+    MPImanager():buf_dbl(0),buf_int(0),buf_stride(0),size(0) {}
     virtual ~MPImanager() {}
     virtual unsigned int init( StatServices* StatManager ) = 0;
     virtual void finish( StatServices* StatManager, unsigned int *_gen, unsigned int _repl );
@@ -57,7 +57,8 @@ class MPImanager {
  protected:
     double **buf_dbl; //receives stat records from each worker
     unsigned int **buf_int; //is [2][size]: replicate [0] and generation [1] done by each worker
-    unsigned int buf_stride, size; //size = worker count
+    unsigned int buf_stride;
+    int size; //size = worker count
 
 };
 
@@ -84,7 +85,7 @@ class MPImaster : public MPImanager {
     void iterate( SimRunner *_sim, StatServices* StatManager, unsigned int *_gen, unsigned int *_repl );
 
  private:
-    MPI::Request *_request;
+    MPI_Request *_request;
     std::vector< unsigned int > worker_job; //records the current replicate done by worker i
     unsigned int waitWorker();
     unsigned int assign( const unsigned int job, const unsigned int worker );
@@ -121,17 +122,17 @@ class MPIworker : public MPImanager {
 class MPIenv {
 
  public:
-    MPIenv( int &argc, char **&argv, MPImanager *&_p );
+    MPIenv( int *argc, char ***argv, MPImanager *&_p );
     static void  abort( int i );
     static void  finish( MPImanager *p ); 
-    bool         isMaster() const   { return (rank==0); }
-    unsigned int workerCount() const { return size-1; }
-    unsigned int workerRank() const  { return rank; }
-    std::string  hostName() const   { return host; }
+    bool         isMaster() const    { return (rank==0); }
+    int          workerCount() const { return size-1; }
+    int          workerRank() const  { return rank; }
+    std::string  hostName() const    { return host; }
 
  private:
-    unsigned int size;
-    unsigned int rank;
+    int size;
+    int rank;
     std::string  host;
 
 };

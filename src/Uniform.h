@@ -810,6 +810,39 @@ public:
     delete [] seq;
   }
 
+  /**Calling the GSL ran_discrete function.*/
+  static inline size_t Discrete (const gsl_ran_discrete_t *g)
+  {
+#if defined(HAS_GSL) && !defined(HAS_SPRNG)
+    return gsl_ran_discrete(r, g);
+#else
+    /* GSL code here, modified to call our Uniform() */
+    size_t c=0;
+    double u,f;
+    u = Uniform();
+
+#if KNUTH_CONVENTION
+    c = (u*(g->K));
+#else
+    u *= g->K;
+    c = u;
+    u -= c;
+#endif
+
+    f = (g->F)[c];
+    /* fprintf(stderr,"c,f,u: %d %.4f %f\n",c,f,u); */
+    if (f == 1.0) return c;
+
+    if (u < f) {
+        return c;
+    }
+    else {
+        return (g->A)[c];
+    }
+
+#endif
+  }
+
 };
 
 #endif

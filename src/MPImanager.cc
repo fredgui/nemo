@@ -37,19 +37,30 @@ MPIenv *_myenv  = 0;
 
 /*********************************************************************/
 
-MPIenv::MPIenv( int &argc, char **&argv, MPImanager *&_p )  
+MPIenv::MPIenv( int *argc, char ***argv, MPImanager *&_p )
 {
 #ifdef USE_MPI
-  MPI::Init( argc, argv );
-  size = MPI::COMM_WORLD.Get_size();
-  rank = MPI::COMM_WORLD.Get_rank();
+  MPI_Init( argc, argv );
+
+//  size = MPI::COMM_WORLD.Get_size();
+//  rank = MPI::COMM_WORLD.Get_rank();
+
+  size = MPI_Comm_size(MPI_COMM_WORLD, &size);
+  rank = MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+
   int lhost;
-  char *thost = new char[100];
-  MPI::Get_processor_name(thost, lhost);
+//  char *thost = new char[100];
+  char thost[MPI_MAX_PROCESSOR_NAME];
+
+  //  MPI::Get_processor_name(thost, lhost);
+  MPI_Get_processor_name(thost, &lhost);
+
   host = std::string( thost, lhost );
-  delete[] thost;
+//  delete[] thost;
+
   if ( rank == 0 ) _p = new MPImaster(size-1);
   else             _p = new MPIworker();
+
 #else
   size = 1;
   rank = 0;
@@ -60,7 +71,8 @@ MPIenv::MPIenv( int &argc, char **&argv, MPImanager *&_p )
 void MPIenv::abort( int i ) 
 {
 #ifdef USE_MPI
-  MPI::COMM_WORLD.Abort(i);
+//  MPI::COMM_WORLD.Abort(i);
+  MPI_Abort(MPI_COMM_WORLD, i);
 #endif
   exit(i);
 }
@@ -69,7 +81,7 @@ void MPIenv::finish( MPImanager *p )
 {
 #ifdef USE_MPI
   delete p;
-  MPI::Finalize();
+  MPI_Finalize();
 #endif
 }
 
@@ -108,14 +120,14 @@ void MPImanager::finish( StatServices *StatManager, unsigned int *_gen, unsigned
   delete[] buf_int[1];
   delete[] buf_int;
 //  if (BinaryDataSaver::PID > 0) waitpid(BinaryDataSaver::PID,NULL,0);
-  MPI::COMM_WORLD.Barrier(); 
+  MPI_Barrier(MPI_COMM_WORLD);
 }
 /*********************************************************************/
 /*                       M P I _ m a s t e r                         */
 /*********************************************************************/
 MPImaster::MPImaster( const unsigned int count )
 {
-  _request = new MPI::Request[count];
+  _request = new MPI_Request[count];
 }
 //---------------------------------------------------------------------
 // MPImaster::init
@@ -143,8 +155,12 @@ unsigned int MPImaster::init( StatServices *StatManager )
   //--- Each worker is already doing a replicate
   for ( int i = 1; i <= size; i++ ) {
     worker_job[i-1] = i;
-    _request[i-1] = MPI::COMM_WORLD.Irecv( buf_dbl[i-1], buf_stride, 
-                                          MPI::DOUBLE, i, 0 );
+//    _request[i-1] = MPI::COMM_WORLD.Irecv( buf_dbl[i-1], buf_stride,
+//                                          MPI::DOUBLE, i, 0 );
+
+    MPI_Irecv(buf_dbl[i - 1], buf_stride, MPI_DOUBLE, i, 0,
+        MPI_COMM_WORLD, &_request[i - 1]);
+
   }
 #ifdef DEBUG_MPI
   message("MPI.Master: init done\n");
@@ -165,32 +181,43 @@ void MPImaster::finish ( StatServices *StatManager, unsigned int *_gen, unsigned
   //--- First, send last replicate to all worker so they exit the replicate loop
   for ( unsigned int worker = 1; worker <= size; worker++, _buf2++ ) {
     *_buf2 = _repl;
-    MPI::COMM_WORLD.Isend( _buf2, 1, MPI::UNSIGNED, worker, 0 );
+//    MPI::COMM_WORLD.Isend( _buf2, 1, MPI::UNSIGNED, worker, 0 );
+    MPI_Isend(_buf2, 1, MPI_UNSIGNED, worker, 0, MPI_COMM_WORLD, &_request[worker - 1]);
   }
   
   unsigned int num_stats = StatManager->getNumStats() + 2;
   unsigned int num_rec, done;
   
   //--- Second, wait for all pending communications, and fill the stat containers
-  while ( !MPI::Request::Testall( size, _request ) ) {
+//  while ( !MPI::Request::Testall( size, _request ) ) {
+  while (!MPI_Testall(size, _request, 0, MPI_STATUSES_IGNORE)) {
     
-    int reqindx = MPI::Request::Waitany( size, _request );
-    
-    if ( reqindx == MPI::UNDEFINED ) MPIenv::abort(102); 
-    
-    MPI::COMM_WORLD.Recv( &buf_int[0][reqindx], 1, MPI::UNSIGNED, reqindx+1, 1 );
-    
+//    int reqindx = MPI::Request::Waitany( size, _request );
+//
+//    if ( reqindx == MPI::UNDEFINED ) MPIenv::abort(102);
+//
+//    MPI::COMM_WORLD.Recv( &buf_int[0][reqindx], 1, MPI::UNSIGNED, reqindx+1, 1 );
+
+    int reqindx;
+    MPI_Waitany(size, _request, &reqindx, MPI_STATUS_IGNORE);
+
+    if (reqindx == MPI_UNDEFINED)
+      MPIenv::abort(102);
+
+    MPI_Recv(&buf_int[0][reqindx], 1, MPI_UNSIGNED, reqindx + 1, 1,
+        MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
     num_rec = buf_int[0][reqindx];
     done = worker_job[reqindx];
-    
+
     for(unsigned int i = 0, pos = 0; i < num_rec && pos < buf_stride; ++i) {
       StatManager->copyGenerationStatValues(done, i, &buf_dbl[reqindx][pos], num_stats);
       pos += num_stats;
     }
-    
+
     if(StatManager->getNumOccurrences(done) != num_rec)
       fatal("while recording Worker[%i] stats into Master; container size don't match (%i != %i)\n", reqindx+1, StatManager->getNumOccurrences(done), num_rec);
-    
+
     
 //    *_gen = buf_int[0][reqindx];
 //    unsigned int done = worker_job[reqindx], pos = 0, 
@@ -230,16 +257,18 @@ unsigned int MPImaster::waitWorker()
 #ifdef DEBUG_MPI
   message("MPI.Master.waitWorker: Waiting\n" );
 #endif
-  int next = MPI::Request::Waitany( size, _request );
-  
-  if ( next == MPI::UNDEFINED ) {
+  int next; // = MPI::Request::Waitany( size, _request );
+  MPI_Waitany(size, _request, &next, MPI_STATUS_IGNORE);
+
+  if ( next == MPI_UNDEFINED ) {
       error("MPImaster::waitWorker: MPI::UNDEFINED was returned, aborting\n");
       MPIenv::abort(101); //no more active request
   }
   ++next; //this is the rank, not the index
   
   //receive num of stat records done by worker 'next', recorded in buf_int
-  MPI::COMM_WORLD.Recv( &buf_int[0][next-1], 1, MPI::UNSIGNED, next, 1 );
+//  MPI::COMM_WORLD.Recv( &buf_int[0][next-1], 1, MPI::UNSIGNED, next, 1 );
+  MPI_Recv(&buf_int[0][next - 1], 1, MPI_UNSIGNED, next, 1, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
   
 #ifdef DEBUG_MPI
   message("MPI.Master.waitworker: Got worker %i\n", next);
@@ -261,7 +290,8 @@ unsigned int MPImaster::assign( const unsigned int job, const unsigned int worke
   
   buf_int[1][indx] = job; //new replicate assigned to worker
   //send new relicate number to worker
-  MPI::COMM_WORLD.Send( &buf_int[1][indx], 1, MPI::UNSIGNED, worker, 0 );
+//  MPI::COMM_WORLD.Send( &buf_int[1][indx], 1, MPI::UNSIGNED, worker, 0 );
+  MPI_Send(&buf_int[1][indx], 1, MPI_UNSIGNED, worker, 0, MPI_COMM_WORLD);
   
   unsigned int done = worker_job[indx]; //replicate that just finished
   
@@ -286,11 +316,7 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
   //wait for a worker to finish its replicate
   //waiting on pending requests for buf_dbl
   unsigned int worker = waitWorker();
-  
-  //get the generation at which the worker finished, 
-  //and assign it to SimRunner::_current_generation (???is private!!!)
-  //*_gen = buf_int[0][worker-1];
-  
+
   //assign a new replicate to the worker
   unsigned int done = assign( *_repl, worker );
   
@@ -313,9 +339,12 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
           worker, StatManager->getNumOccurrences(done), num_rec);
   
   //issue a new non-blocking request for next replicate done by this worker
-  _request[worker-1] = MPI::COMM_WORLD.Irecv( buf_dbl[worker-1], buf_stride,
-                                             MPI::DOUBLE, worker, 0 );
-  
+//  _request[worker-1] = MPI::COMM_WORLD.Irecv( buf_dbl[worker-1], buf_stride,
+//                                             MPI::DOUBLE, worker, 0 );
+//  _request[worker - 1] =
+  MPI_Irecv(buf_dbl[worker - 1], buf_stride, MPI_DOUBLE,
+      worker, 0, MPI_COMM_WORLD, &_request[worker - 1]);
+
   
  #ifdef DEBUG_MPI
   message("MPI.Master.iterate: replicate %i assigned, incrementing counter\n",*_repl);
@@ -325,7 +354,7 @@ void MPImaster::iterate( SimRunner *_sim, StatServices *StatManager,
   ++(*_repl);
 }
 /*********************************************************************/
-/*                         M P I _ s l a v e                         */
+/*                         M P I _ w o r k e r                       */
 /*********************************************************************/
 unsigned int MPIworker::init( StatServices *StatManager )
 {
@@ -387,8 +416,9 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
   
   //record and send the number of stat records saved in the buffer
   buf_int[0][0] = num_rec; 
-  MPI::COMM_WORLD.Isend( buf_int[0], 1, MPI::UNSIGNED, 0, 1 );
-  
+//  MPI::COMM_WORLD.Isend( buf_int[0], 1, MPI::UNSIGNED, 0, 1 );
+  MPI_Send(buf_int[0], 1, MPI_UNSIGNED, 0, 1, MPI_COMM_WORLD);
+
   size_t memsize = num_stats*sizeof(double);
   
   for(unsigned int i = 0, pos = 0; i < num_rec && pos < buf_stride; ++i) {
@@ -397,7 +427,8 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
   }
   
   //--- Send stats to Master
-  MPI::COMM_WORLD.Send( buf_dbl[0], buf_stride, MPI::DOUBLE, 0, 0 );
+//  MPI::COMM_WORLD.Send( buf_dbl[0], buf_stride, MPI::DOUBLE, 0, 0 );
+  MPI_Send(buf_dbl[0], buf_stride, MPI_DOUBLE, 0, 0, MPI_COMM_WORLD);
 
 #ifdef DEBUG_MPI
   message("MPI.Worker[%i]:finished collecting and sending stats for repl %i\n",
@@ -405,7 +436,8 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
 #endif
 
   //--- Receive next job
-  MPI::COMM_WORLD.Recv( buf_int[1], 1, MPI::UNSIGNED, 0, 0 );
+//  MPI::COMM_WORLD.Recv( buf_int[1], 1, MPI::UNSIGNED, 0, 0 );
+  MPI_Recv(buf_int[1], 1, MPI_UNSIGNED, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
 
   *_repl = buf_int[1][0];
 }
