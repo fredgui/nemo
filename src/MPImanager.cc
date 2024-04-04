@@ -425,8 +425,6 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
   //print some output:
   strftime(t_buff,10,"%H:%M:%S",localtime(&t));
 
-  cout<<"MPI.Worker["<<_myenv->workerRank()<<"]: time is "<<t_buff<<endl;
-
   //--- Start a cycle
   _sim->setForFirstGeneration();
   _sim->Cycle(t_buff);
