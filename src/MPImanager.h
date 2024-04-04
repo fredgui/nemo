@@ -3,8 +3,8 @@
 *  @file MPImanager.h
 *  Nemo2
 *
-*  Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*  Copyright (C) 2006-2023 Jacques Rougemont, Frederic Guillaume
+*   guillaume.fred@gmail.com
 *
 *   This file is part of Nemo
 *
@@ -48,17 +48,17 @@ class StatServices;
 class MPImanager {
 
  public:
-    MPImanager():buf_dbl(0),buf_int(0),buf_stride(0),size(0) {}
+    MPImanager():buf_dbl(0),buf_int(0),buf_stride(0),num_worker(0) {}
     virtual ~MPImanager() {}
     virtual unsigned int init( StatServices* StatManager ) = 0;
     virtual void finish( StatServices* StatManager, unsigned int *_gen, unsigned int _repl );
     virtual void iterate( SimRunner *_sim, StatServices* StatManager, unsigned int *_gen, unsigned int *_repl ) = 0;
 
  protected:
-    double **buf_dbl; //receives stat records from each worker
-    unsigned int **buf_int; //is [2][size]: replicate [0] and generation [1] done by each worker
-    unsigned int buf_stride;
-    int size; //size = worker count
+    double       **buf_dbl; //receives stat records from each worker [num_worker][buf_stride]
+    unsigned int **buf_int; //is [2][num_worker]: how many records [0] and which replicate [1] done by each worker
+    unsigned int buf_stride;//number of stat recorders x number of generations recorded
+    int num_worker;         //worker count
 
 };
 

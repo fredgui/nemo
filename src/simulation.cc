@@ -343,10 +343,16 @@ void SimRunner::init_random_seed ()
 // run
 // ----------------------------------------------------------------------------------------
 bool SimRunner::run ( int ARGC, char **ARGV )
-{  
+{
+
   //initialize the MPI environment:  
   _myenv = new MPIenv( &ARGC, &ARGV, _my_mpi_manager );
   
+
+  // initialize the random number generator with default seed
+  // it will be reinitialized later with user-provided seed, if any
+  RAND::init(time(0));
+
   //--------------------------------------------------------------------
   if(_myenv->isMaster()) {
 
@@ -618,6 +624,7 @@ void SimRunner::setForFirstGeneration()
   
   //build metapopulation for the current replicate (build first generation)
   _thePop->setPopulation(_currentReplicate, _replicates);  
+
 }
 // ----------------------------------------------------------------------------------------
 // Cycle

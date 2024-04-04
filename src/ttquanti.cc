@@ -2293,7 +2293,7 @@ void TProtoQuanti::set_init_values (const double *values, unsigned int nval)
 {
   assert(nval == _num_traits);
 
-  if(!_init_value) _init_value = new double[_num_traits];
+  if(!_init_value) _init_value = new double[_num_traits]; //potential for memory leak!! @TODO remove allocation of _init_value
 
   for(unsigned int i = 0; i < nval; ++i)
     _init_value[i] = values[i];
