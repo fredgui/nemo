@@ -213,10 +213,14 @@ bool Param::parseArgument (string& arg)
   _multiArgs.clear();
   
 //  cout<< "Param::parseArgument: " << endl;
-
+//
+//  cout<<"  argument string: "<<arg<<endl;
   
   for(unsigned int i = 0; i < args.size(); ++i) {
     
+    // removing any leading white spaces (' ', '\t')
+    args[i] = tstring::removeLeadingWhiteSpace(args[i]);
+
 //    cout << args[i] << endl;
 
     // check for specifiers:
@@ -252,14 +256,15 @@ bool Param::parseArgument (string& arg)
   else
     _hasMultipleArgs = false;
   
+
   // deal with temporal arguments:
   if(_temporalArgs.size() != 0) {
     
-    //cout << "temporal arg values:\n";
-    //    for(map< unsigned int , string >::iterator iter = _temporalArgs.begin();
-    //        iter != _temporalArgs.end();
-    //        iter++)
-    //        cout << iter->first <<" "<< iter->second << endl;
+//    cout << "temporal arg values:\n";
+//    for(map< unsigned int , string >::iterator iter = _temporalArgs.begin();
+//        iter != _temporalArgs.end();
+//        iter++)
+//      cout << iter->first <<" "<< iter->second << endl;
     
     if(_myUpdater != 0) {
       
