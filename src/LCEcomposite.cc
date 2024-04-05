@@ -789,7 +789,7 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
   unsigned int size_offspring;
 
   gsl_ran_discrete_t* lookup_females = setReproScaledFitness_gsl(FEM, size_parent[FEM], patch);
-  gsl_ran_discrete_t* lookup_males = setReproScaledFitness_gsl(MAL, size_parent[MAL], patch);
+  gsl_ran_discrete_t* lookup_males   = setReproScaledFitness_gsl(MAL, size_parent[MAL], patch);
 
   for(unsigned int s = 0; s < 2; ++s) {
 
@@ -801,9 +801,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
 
     for(unsigned int i = 0; i < size_offspring; ++i)
     {
-      MotherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+      MotherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
-      FatherPtr = patch->get(MAL, ADLTx, gsl_ran_discrete(RAND::r, lookup_males) );
+      FatherPtr = patch->get(MAL, ADLTx, RAND::Discrete(lookup_males) ); // gsl_ran_discrete(RAND::r, lookup_males) );
 
       NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
 
@@ -851,9 +851,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, un
   //make offspring by pairing mothers and fathers
   for(unsigned int i = 0; i < size_offspring; ++i)
   {
-    MotherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+    MotherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
-    FatherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+    FatherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
     NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
 

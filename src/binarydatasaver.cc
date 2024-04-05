@@ -443,9 +443,9 @@ void BinaryDataSaver::printOffsetTable()
 // ----------------------------------------------------------------------------------------
 void BinaryDataSaver::finish ()
 {
-  bool doComp = (_comp_cmd.size() > 0), doTar = (_tar_cmd.size() > 0),
-  first = (_popPtr->getCurrentReplicate()
-           == max((unsigned)1,_myenv->workerRank()));
+  bool doComp = (_comp_cmd.size() > 0),
+      doTar = (_tar_cmd.size() > 0),
+      first = (_popPtr->getCurrentReplicate() == max(1,_myenv->workerRank()));
 
   if (!(doComp || doTar)) return;
 

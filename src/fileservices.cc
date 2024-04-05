@@ -369,7 +369,7 @@ string& FileServices::getFirstReplicateFileName ()
 
   rpl.fill('0');
   rpl.width( (int)log10((double)_popPtr->getReplicates()) + 1);
-  rpl<< max( (unsigned)1, _myenv->workerRank() );
+  rpl<< max( 1, _myenv->workerRank() );
 
   _rep_filename = _basename + "_" + rpl.str();
 
