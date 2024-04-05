@@ -205,6 +205,10 @@ bool Param::set (string arg, string& errmsg)
 bool Param::parseArgument (string& arg)
 {/**Parse an argument string enclosed in '( )', might hold temporal or multiple values.*/
 
+  // do some string clean-up:
+  arg = tstring::replaceChar(arg, '\t', ' ');
+  arg = tstring::replaceChar(arg, '\n', ' ');
+  // remove the enclosing parentheses:
   arg = tstring::removeEnclosingChar(arg, '(', ')');
   
   vector< string > args = tstring::splitExcludeEnclosedDelimiters(arg); //split with default delimiter = ','
@@ -213,10 +217,14 @@ bool Param::parseArgument (string& arg)
   _multiArgs.clear();
   
 //  cout<< "Param::parseArgument: " << endl;
-
+//
+//  cout<<"  argument string: "<<arg<<endl;
   
   for(unsigned int i = 0; i < args.size(); ++i) {
     
+    // removing any leading white spaces (' ', '\t')
+    args[i] = tstring::removeLeadingWhiteSpace(args[i]);
+
 //    cout << args[i] << endl;
 
     // check for specifiers:
@@ -252,14 +260,15 @@ bool Param::parseArgument (string& arg)
   else
     _hasMultipleArgs = false;
   
+
   // deal with temporal arguments:
   if(_temporalArgs.size() != 0) {
     
-    //cout << "temporal arg values:\n";
-    //    for(map< unsigned int , string >::iterator iter = _temporalArgs.begin();
-    //        iter != _temporalArgs.end();
-    //        iter++)
-    //        cout << iter->first <<" "<< iter->second << endl;
+//    cout << "temporal arg values:\n";
+//    for(map< unsigned int , string >::iterator iter = _temporalArgs.begin();
+//        iter != _temporalArgs.end();
+//        iter++)
+//      cout << iter->first <<" "<< iter->second << endl;
     
     if(_myUpdater != 0) {
       
@@ -297,6 +306,8 @@ bool Param::parseTemporalArgument (const string& arg)
   
   unsigned int gen = tstring::str2uint(tstring::removeFirstCharOf(tstring::removeFirstCharOf(args[0], '@'), 'g'));
   
+  // remove extra white space characters introduced between delimiter and argument value:
+  args[1] = tstring::removeLeadingWhiteSpace(args[1]);
   args[1] = checkArgumentForExpansion(args[1]);
   
   _temporalArgs[gen] = args[1];
