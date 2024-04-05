@@ -205,6 +205,10 @@ bool Param::set (string arg, string& errmsg)
 bool Param::parseArgument (string& arg)
 {/**Parse an argument string enclosed in '( )', might hold temporal or multiple values.*/
 
+  // do some string clean-up:
+  arg = tstring::replaceChar(arg, '\t', ' ');
+  arg = tstring::replaceChar(arg, '\n', ' ');
+  // remove the enclosing parentheses:
   arg = tstring::removeEnclosingChar(arg, '(', ')');
   
   vector< string > args = tstring::splitExcludeEnclosedDelimiters(arg); //split with default delimiter = ','
@@ -302,6 +306,8 @@ bool Param::parseTemporalArgument (const string& arg)
   
   unsigned int gen = tstring::str2uint(tstring::removeFirstCharOf(tstring::removeFirstCharOf(args[0], '@'), 'g'));
   
+  // remove extra white space characters introduced between delimiter and argument value:
+  args[1] = tstring::removeLeadingWhiteSpace(args[1]);
   args[1] = checkArgumentForExpansion(args[1]);
   
   _temporalArgs[gen] = args[1];
