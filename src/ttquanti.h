@@ -469,16 +469,6 @@ public:
      return (this->*_set_trait_value_func_ptr)(ind, trait);
   }
 
-  // epistasis
-  double                    get_epistatic_mean                   () {return _epistatic_mean;}
-  double                    get_epistatic_variance               () {return _epistatic_variance;}
-  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
-  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
-  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
-  unsigned int              get_num_epi_coefs                    () {return _num_epi_coefs;}
-  bool                      do_epistasis                         () {return _epistasis;}
-  const vector< double >&   get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
-  const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
 
   // Parameter setters
   bool                      setHeritabilityParams             ();
@@ -492,7 +482,6 @@ public:
   void                      setTraitAndLocusTables_no_pleio   (TMatrix& mat);
   bool                      setMutationCorrelation            ();
   bool                      setDominanceParameters            ();
-  bool                      setEpistasisParameters            ();
 
   bool                      setDiallelicMutationModel         ();
 
@@ -628,17 +617,6 @@ private:
    *  second column counts the number of alleles = pleiotropic degree.
    *  Allelic values at a locus are contiguous in the sequence. */
   vector< vector<unsigned int> > _locus_table;
-
-
-  // epistasis
-
-  unsigned int _num_epi_coefs;
-  double _epistatic_mean, _epistatic_variance, _epistatic_prop_large,
-          _epistatic_large_mean, _epistatic_large_variance;
-  bool _epistasis;
-  vector< double > _epistatic_coefs_matrix;
-  TMatrix _epistatic_coefs_indices;
-
 
 
   // function pointers
@@ -803,5 +781,21 @@ public:
   virtual void FHread (string& filename) {}
 };
 
+// ------------------------------------------------------------------------------
+/**
+ *  TTQOhtaStats
+ */
+// ------------------------------------------------------------------------------
+class TTQOhtaStats : public TraitFileHandler<TProtoQuanti> {
+
+  vector< vector< int > > _pairwiseCombs;
+
+public:
+  TTQOhtaStats(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".ohta") {}
+
+  virtual ~TTQOhtaStats () {}
+  virtual void FHwrite ();
+  virtual void FHread (string& filename) {}
+};
 #endif
 

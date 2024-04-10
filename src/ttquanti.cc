@@ -97,14 +97,7 @@ TProtoQuanti::TProtoQuanti() :
         _stats(0),
         _writer(0),
         _reader(0),
-        _freqExtractor(0),
-        _epistasis(false),
-        _epistatic_mean(0),
-        _epistatic_variance(0),
-        _epistatic_prop_large(0),
-        _epistatic_large_mean(0),
-        _epistatic_large_variance(0),
-        _num_epi_coefs(0)
+        _freqExtractor(0)
 {
   set_paramset("quantitative_trait", false, this);
 
@@ -138,14 +131,6 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_dominance_mean", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_sd", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_effects", DBL, false, false, 0, 0, 0);
-
-  // epistasis
-  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_coefs", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("quanti");
@@ -357,10 +342,6 @@ bool TProtoQuanti::setParameters()
   // COMPUTING GENOTYPE VALUES: ADDITVITY and DOMINANCE
 
   if( !setDominanceParameters() ) return false;
-
-  //---------------------------------------------------------------------------------------
-  // EPISTASIS
-  if( !setEpistasisParameters() ) return false;
 
   //---------------------------------------------------------------------------------------
   // set pointers to genotype value setter
@@ -2199,113 +2180,6 @@ bool TProtoQuanti::setDominanceParameters ()
   return true;
 }
 
-// ----------------------------------------------------------------------------------------
-// TProtoQuanti::setupEpistasis
-// ----------------------------------------------------------------------------------------
-bool TProtoQuanti::setEpistasisParameters()
-{
-
-  _epistasis = false;
-
-  if(get_parameter("quanti_epistatic_mean")->isSet()) {
-    _epistatic_mean = get_parameter_value("quanti_epistatic_mean");
-    _epistasis = true;
-  }
-  else
-    _epistatic_mean = 0;
-
-  if(get_parameter("quanti_epistatic_variance")->isSet()) {
-    _epistatic_variance = sqrt(get_parameter_value("quanti_epistatic_variance"));
-    _epistasis = true;
-  }
-  else
-    _epistatic_variance = 0;
-
-  if(get_parameter("quanti_epistatic_prop_large")->isSet())
-    _epistatic_prop_large = get_parameter_value("quanti_epistatic_prop_large");
-  else
-    _epistatic_prop_large = 0;
-
-  if(get_parameter("quanti_epistatic_large_mean")->isSet())
-    _epistatic_large_mean = get_parameter_value("quanti_epistatic_large_mean");
-  else
-    _epistatic_large_mean = 0;
-
-  if(get_parameter("quanti_epistatic_large_variance")->isSet())
-    _epistatic_large_variance = sqrt(get_parameter_value("quanti_epistatic_large_variance"));
-  else
-    _epistatic_large_variance = 0;
-
-  if(get_parameter("quanti_epistatic_coefs")->isSet())
-    _epistasis = true;
-
-  if (!_epistasis)  return true; // exit normally, there is no epistasis to deal with
-
-  // set epistatic coefficients:
-  if(get_parameter("quanti_epistatic_coefs")->isSet()) {
-
-    TMatrix readEpiCoefs;
-    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
-
-    if(readEpiCoefs.nrows() > 1)
-      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
-
-    unsigned int num_interact = _numLoci*(_numLoci-1)/2.0; //num of pairwise interactions
-
-    if(readEpiCoefs.ncols() != num_interact){
-
-      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\" "
-          "must equal the total number of pairwise locus interactions (%i for %i loci).\n", num_interact, _numLoci);
-
-    } else {
-
-      for (unsigned int i = 0; i < readEpiCoefs.ncols(); i++)
-        _epistatic_coefs_matrix[i] = readEpiCoefs.get(0,i);
-
-      _num_epi_coefs = _epistatic_coefs_matrix.size();
-    }
-
-
-  }
-  else {
-
-    _num_epi_coefs = nChooseK(_num_locus, 2);
-    _epistatic_coefs_matrix = vector<double>(_num_epi_coefs, 0.0);
-
-    for (unsigned int i = 0; i < _num_epi_coefs; i++)
-      _epistatic_coefs_matrix[i] = _epistatic_mean + RAND::Gaussian(_epistatic_variance);
-  }
-
-  if (_epistatic_large_mean || _epistatic_large_variance) {
-    unsigned int quantiLargeNum = (unsigned int) floor(_epistatic_prop_large * _num_epi_coefs);
-    for (unsigned int i = 0; i < quantiLargeNum; i++) {
-      unsigned int randLoc = RAND::Uniform(_num_epi_coefs);
-      _epistatic_coefs_matrix[randLoc] = _epistatic_large_mean + RAND::Gaussian(_epistatic_large_variance);
-    }
-  }
-
-  //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
-  //  and has dimensions nbCoefs x 2
-  _epistatic_coefs_indices = nChooseKVec(_num_locus, 2);
-
-  if(!get_parameter("quanti_epistatic_coefs")->isSet()) {
-    //  Record the epistatic coefficients
-    ostringstream coefs;
-    coefs << "{{";
-
-    for (unsigned int i = 0; i < _num_epi_coefs-1; i++)
-      coefs << _epistatic_coefs_matrix[i] << ", ";
-    coefs << _epistatic_coefs_matrix[_num_epi_coefs-1];
-
-    coefs << "}}";
-
-    Param* coefsParam = get_parameter("quanti_epistatic_coefs");
-    coefsParam->setArg(coefs.str());
-    coefsParam->setIsSet(true);
-  }
-
-  return true;
-}
 // ----------------------------------------------------------------------------------------
 // set_eVarianceSD
 // ----------------------------------------------------------------------------------------
@@ -6597,4 +6471,307 @@ void TTQFreqExtractor::FHwrite()
 
     FILE.close();
   }
+}
+
+
+// ----------------------------------------------------------------------------------------
+// TTOhtaStats::FHwrite
+// ----------------------------------------------------------------------------------------
+void TTQOhtaStats::FHwrite()
+{
+  Metapop* pop = get_pop_ptr();
+  int patchNbr = pop->getPatchNbr();
+  unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
+  unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
+
+  //  Output Ohta stats :
+  //    Only if pop alive
+  //    Only for diallelic mutation models
+  //    Only for a single trait
+  //    Only for multi-population scenarios
+  if ((!pop->isAlive()) || (_FHLinkedTrait->get_allele_model() > 2)
+        || (nb_trait > 1) || (patchNbr < 2))
+    return;
+
+  if (!_pairwiseCombs.size())
+    _pairwiseCombs = nChooseKVec(nb_locus, 2);
+//  vector< double >* epiCoefs = _FHLinkedTrait->get_epi_coefs();
+
+  ostringstream REC;
+  Individual* ind;
+  Patch* current_patch;
+//  double **snp_allele = _FHLinkedTrait->get_allele_values();
+  vector<double> Dis(_pairwiseCombs.size(), 0.0),
+                 Dst(_pairwiseCombs.size(), 0.0),
+                 Disp(_pairwiseCombs.size(), 0.0),
+                 Dstp(_pairwiseCombs.size(), 0.0);
+  vector< vector<double> > rSquare =  vector< vector<double> > (patchNbr, vector<double>(_pairwiseCombs.size(), 0.0));
+
+  vector<bool> NA(_pairwiseCombs.size(), false);
+  vector<string> Gtypes, Htypes;
+  Gtypes.push_back("A"); Gtypes.push_back("a"); Gtypes.push_back("B"); Gtypes.push_back("b");
+  Htypes.push_back("AB"); Htypes.push_back("aB"); Htypes.push_back("Ab"); Htypes.push_back("ab");
+  int total_size = 0;
+  vector<int> patchSizes(patchNbr, 0);
+
+  for(int patch = 0; patch < patchNbr; patch++) {
+    current_patch = pop->getPatch(patch);
+    patchSizes[patch] = 2 * (current_patch->size(FEM, ADLTx) + current_patch->size(MAL, ADLTx));
+    if(!patchSizes[patch])
+      fatal("TTQOhtaStats::FHwrite() One of the patches is void of adults\n");
+    total_size += patchSizes[patch];
+  }
+
+
+  //  cycling through all pairwise locus combinations
+  for (size_t pcomb = 0; pcomb < _pairwiseCombs.size(); pcomb++) {
+    size_t loc1 = _pairwiseCombs[pcomb][0],
+           loc2 = _pairwiseCombs[pcomb][1];
+
+    double **genes;
+    map< string, double> meanGenoFreqMap;
+    map< string, double> meanHapFreqMap;
+    vector< map< string, double > > genoFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
+    vector< map< string, double > > hapFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
+    string twoLocHap;
+
+    double refLoc1, refLoc2;
+    current_patch = pop->getPatch(0);
+    ind = current_patch->get(FEM, ADLTx, 0);
+    genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    //  reference alleles from the first female adult of the first patch
+    refLoc1 = genes[0][loc1];
+    refLoc2 = genes[0][loc2];
+    //  reference alleles from the quanti_allele_value setting
+//    refLoc1 = snp_allele[loc1][0];
+//    refLoc2 = snp_allele[loc2][0];
+
+    for(int patch = 0; patch < patchNbr; patch++) {
+      current_patch = pop->getPatch(patch);
+
+      //  All adult females in a patch
+      for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
+        ind = current_patch->get(FEM, ADLTx, j);
+        genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        //  Homologous copy 1
+        //  locus 1
+        if (genes[0][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[0][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+
+        //  Homologous copy 2
+        //  locus 1
+        if (genes[1][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[1][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+      } //  All females
+
+      //  All adult males in a patch
+      for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
+        ind = current_patch->get(MAL, ADLTx, j);
+        genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        //  Homologous copy 1
+        //  locus 1
+        if (genes[0][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[0][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+
+        //  Homologous copy 2
+        //  locus 1
+        if (genes[1][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[1][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+      } //  All males
+
+      for (size_t geno = 0; geno < Gtypes.size(); geno++) {
+        genoFreqMap[patch][Gtypes[geno]] /= patchSizes[patch];
+        meanGenoFreqMap[Gtypes[geno]] += genoFreqMap[patch][Gtypes[geno]];
+      }
+
+      for (size_t hap = 0; hap < Htypes.size(); hap++) {
+        hapFreqMap[patch][Htypes[hap]] /= patchSizes[patch];
+        meanHapFreqMap[Htypes[hap]] += hapFreqMap[patch][Htypes[hap]];
+      }
+    } //  All patches
+
+    //  condition valid only for TWO patches! Needs to be extended...
+    if ((genoFreqMap[0]["A"] == genoFreqMap[1]["A"]) || (genoFreqMap[0]["B"] == genoFreqMap[1]["B"]))
+      NA[pcomb] = true;
+
+    if (!NA[pcomb]) {
+      for (size_t geno = 0; geno < Gtypes.size(); geno++)
+        meanGenoFreqMap[Gtypes[geno]] /= patchNbr;
+
+      for (size_t hap = 0; hap < Htypes.size(); hap++)
+        meanHapFreqMap[Htypes[hap]] /= patchNbr;
+
+      for(int patch = 0; patch < patchNbr; patch++) {
+        for (size_t hap = 0; hap < Htypes.size(); hap++) {
+          //  Ohta (1982), Eq. 10
+          Dis[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] -
+                            (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]), 2);
+
+          //  Ohta (1982), Eq. 11
+          Dst[pcomb] += pow((genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) -
+                            (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+
+          //  Ohta (1982), Eq. 12
+          Disp[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] - meanHapFreqMap[Htypes[hap]], 2);
+
+          //  Ohta (1982), Eq. 13
+          Dstp[pcomb] += pow(meanHapFreqMap[Htypes[hap]] -
+                             (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+        }
+
+        double denom = genoFreqMap[patch]["A"] * genoFreqMap[patch]["a"] * genoFreqMap[patch]["B"] * genoFreqMap[patch]["b"];
+        if (denom == 0.0)
+          rSquare[patch][pcomb] = 0;
+        else
+          rSquare[patch][pcomb] = pow(hapFreqMap[patch]["AB"] - genoFreqMap[patch]["A"]*genoFreqMap[patch]["B"], 2)
+                            / denom;
+      }
+
+      //  Ohta (1982), Eq. 10-13
+      Dis[pcomb] /= patchNbr;
+      Dst[pcomb] /= patchNbr;
+      Disp[pcomb] /= patchNbr;
+      Dstp[pcomb] /= patchNbr;
+    }
+
+//    cout << "\nLocus " << loc1+1 << " and locus " << loc2+1 << endl;
+//    cout << "\"A allele\" : " << refLoc1 << "\n\"B allele\" : " << refLoc2 << endl;
+//    for(int patch = 0; patch < patchNbr; patch++) {
+//      cout << "Patch " << patch+1 << endl;
+//      for (size_t geno = 0; geno < Gtypes.size(); geno++)
+//        cout << Gtypes[geno] << " : " << genoFreqMap[patch][Gtypes[geno]] << endl;
+//      for (size_t hap = 0; hap < Htypes.size(); hap++)
+//        cout << Htypes[hap] << " : " << hapFreqMap[patch][Htypes[hap]] << endl;
+//      for (size_t hap = 0; hap < Htypes.size(); hap++)
+//        cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) << endl;
+//    }
+//    cout << "*****************" << endl;
+//    for (size_t geno = 0; geno < Gtypes.size(); geno++)
+//      cout << Gtypes[geno] << " : " << meanGenoFreqMap[Gtypes[geno]] << endl;
+//    for (size_t hap = 0; hap < Htypes.size(); hap++)
+//      cout << Htypes[hap] << " : " << meanHapFreqMap[Htypes[hap]] << endl;
+//    for (size_t hap = 0; hap < Htypes.size(); hap++)
+//      cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]) << endl;
+//    cout << "*****************" << endl;
+
+  } //  All pairwise locus combinations
+
+  string filename = get_filename();
+  ofstream FILE;
+
+  //open file for writing
+  FILE.open(filename.c_str(), ios::out);
+
+  if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
+
+  // currently removing the output of the epistatic effects from the Ohta stat output
+
+//  FILE << "loc1\tloc2\tEij\tDst\tDis\tDstp\tDisp";
+
+  FILE << "loc1\tloc2\tDst\tDis\tDstp\tDisp";
+
+  for(int patch = 0; patch < patchNbr; patch++)
+    FILE << "\tr_" << patch+1;
+  FILE << endl;
+
+//  if (_FHLinkedTrait->do_epistasis()) {
+//    for (size_t pcomb = 0; pcomb < _pairwiseCombs.size(); pcomb++) {
+//      if (!NA[pcomb]) {
+//        FILE << _pairwiseCombs[pcomb][0]+1 << "\t" << _pairwiseCombs[pcomb][1]+1 << "\t"
+////             << (*epiCoefs)[pcomb] << "\t"
+//             << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
+//        for(int patch = 0; patch < patchNbr; patch++)
+//          FILE << "\t" << rSquare[patch][pcomb];
+//        FILE << endl;
+//      }
+//    }
+//  }
+//  else {
+    for (size_t pcomb = 0; pcomb < _pairwiseCombs.size(); pcomb++) {
+      if (!NA[pcomb]) {
+        FILE << _pairwiseCombs[pcomb][0]+1 << "\t" << _pairwiseCombs[pcomb][1]+1 << "\t"
+//             << "0\t"
+             << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
+        for(int patch = 0; patch < patchNbr; patch++)
+          FILE << "\t" << rSquare[patch][pcomb];
+        FILE << endl;
+      }
+    }
+//  }
+
+  FILE.close();
 }
