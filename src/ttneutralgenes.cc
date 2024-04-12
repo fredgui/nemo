@@ -982,9 +982,7 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
     seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
     for(unsigned int k = 0; k < nb_locus; ++k) {
-//      for (unsigned int l = 0; l < ploidy; ++l) {
         FH<<" "<< BASE[ seq[FEM][k] ]<<" "<< BASE[ seq[MAL][k] ];  // the maternally inherited allele comes first
-//      }
     }
 
     FH <<std::endl;
@@ -1001,9 +999,7 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
     seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
     for(unsigned int k = 0; k < nb_locus; ++k) {
-//      for (unsigned int l = 0; l < ploidy; ++l) {
       FH<<" "<< BASE[ seq[FEM][k] ]<<" "<< BASE[ seq[MAL][k] ];  // the maternally inherited allele comes first
-//      }
     }
 
     FH<<std::endl;
