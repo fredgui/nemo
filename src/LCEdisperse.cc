@@ -377,8 +377,8 @@ void LCE_Disperse_base::swapPostDisp ( )
 
   for(unsigned int i = 0; i < _npatch; i++) {
     patch = _popPtr->getPatch(i);
-    patch->swap(FEM, PDISPx, OFFSx);
-    patch->swap(MAL, PDISPx, OFFSx);
+    patch->move(FEM, PDISPx, OFFSx);
+    patch->move(MAL, PDISPx, OFFSx);
   }
 }
 // ----------------------------------------------------------------------------------------

@@ -2397,15 +2397,15 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
   //the table containing the loci at which x-overs happen
   vector< pair<unsigned int, unsigned int> > recTable = _map.reduceJunctions(SEX, _mapIndex);
 
-  //number of x-overs
-  unsigned int nbRec = recTable.size();
 
 #ifdef _REC_DEBUG_
+  //number of x-overs
+  unsigned int nbRec = recTable.size();
   cout << "TProtoQuanti::inherit_low; nb Rec = "<<nbRec - 1<<endl;
   cout << "   --sex = "<<SEX<<"\n";
 #endif
 
-  unsigned int num_copied = 0;
+//  unsigned int num_copied = 0;
 
   vector< pair<unsigned int, unsigned int> >::const_iterator xover = recTable.begin();
 
@@ -3377,10 +3377,10 @@ double TTQuanti_continuous_full_pleio::get_dominant_genotype (const unsigned int
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
   double *seq = _sequence[SEX];
   unsigned int from_pos = from_locus * _myProto->get_num_traits();
 
@@ -3394,10 +3394,10 @@ inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, un
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
   double *seq = _sequence[SEX];
   unsigned int from_pos = at * _myProto->get_num_traits();
 
@@ -3550,10 +3550,10 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
   double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
@@ -3565,10 +3565,10 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, uns
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
   double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(at);
   size_t size = _myProto->get_locus_PD(at) * _myProto->get_size_locus_type();
@@ -3716,12 +3716,12 @@ inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
 
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
   double *seq = _sequence[SEX];
 
   size_t block_size = (to_locus - from_locus) * _myProto->get_locus_byte_size();
@@ -3732,10 +3732,10 @@ inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const double *orig = (const double*)parent->get_sequence()[chromosome];
+  const double *orig = (const double*)parent->get_sequence()[strand];
 
   _sequence[SEX][at] = orig[at];
 }
@@ -4069,10 +4069,10 @@ inline double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
-  const unsigned char *orig = (const unsigned char*)(parent->get_sequence()[chromosome]);
+  const unsigned char *orig = (const unsigned char*)(parent->get_sequence()[strand]);
   unsigned char *seq = _sequence[SEX];
 
   assert(to_locus >= from_locus);
@@ -4085,10 +4085,10 @@ inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
 
   _sequence[SEX][at] = orig[at];
 }
@@ -4227,12 +4227,12 @@ inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
 
-  const unsigned char* orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  const unsigned char* orig = (const unsigned char*)parent->get_sequence()[strand];
   unsigned char* seq = _sequence[SEX];
   unsigned int from_pos = from_locus * _myProto->get_num_traits();
 
@@ -4243,10 +4243,10 @@ inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsig
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
   unsigned char *seq = _sequence[SEX];
   unsigned int from_pos = at * _myProto->get_num_traits();
 
@@ -4398,12 +4398,12 @@ inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsig
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
 
-  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
   unsigned char *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
@@ -4415,10 +4415,10 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+inline void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
-  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
+  const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
   unsigned char *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(at);
   size_t size = _myProto->get_locus_PD(at) * _myProto->get_size_locus_type();
@@ -5934,7 +5934,7 @@ void TTQuantiFH::write_PLINK ()
   unsigned int patchNbr = _pop->getPatchNbr();
   Patch* current_patch;
 
-  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".ped";
+  std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + "-quanti.ped";
 
   // the PED file -------------------------------------------------------------------------
   ofstream PED (filename.c_str(), ios::out);
@@ -5949,11 +5949,12 @@ void TTQuantiFH::write_PLINK ()
 
     current_patch = _pop->getPatch(i);
 
+    if( _pop->getCurrentAge() & ADULTS)
+      print_PLINK_PED(PED, ADLTx, current_patch);
+
     if( _pop->getCurrentAge() & OFFSPRG)
       print_PLINK_PED(PED, OFFSx, current_patch);
 
-    if( _pop->getCurrentAge() & ADULTS)
-      print_PLINK_PED(PED, ADLTx, current_patch);
   }
 
   PED.close();
@@ -5963,7 +5964,7 @@ void TTQuantiFH::write_PLINK ()
 
   if(_FHLinkedTrait->get_num_traits() > 1) {
 
-    filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".fam";
+    filename = get_path() + this->get_service()->getGenerationReplicateFileName() + "-quanti.fam";
 
     ofstream FAM (filename.c_str(), ios::out);
 
@@ -5977,11 +5978,11 @@ void TTQuantiFH::write_PLINK ()
 
       current_patch = _pop->getPatch(i);
 
-      if( _pop->getCurrentAge() & OFFSPRG)
-        print_PLINK_FAM(FAM, OFFSx, current_patch);
-
       if( _pop->getCurrentAge() & ADULTS)
         print_PLINK_FAM(FAM, ADLTx, current_patch);
+
+      if( _pop->getCurrentAge() & OFFSPRG)
+        print_PLINK_FAM(FAM, OFFSx, current_patch);
     }
 
     FAM.close();
@@ -5991,7 +5992,7 @@ void TTQuantiFH::write_PLINK ()
   // !! careful here with pleiotropy, same locus will be registered for each trait it affects
   // output for pleiotropic locis has not be tested with PLINK
 
-  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
+  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + "-quanti.map";
 
   ofstream MAP (filename.c_str(), ios::out);
 
@@ -6018,9 +6019,9 @@ void TTQuantiFH::write_PLINK ()
         LOCUS = _FHLinkedTrait->get_locus_ID(l, k);
 
         // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
-        MAP <<map[ LOCUS ][FEM]+1
+        MAP <<map[ LOCUS ][0]+1
             <<" T"<<k+1<<"loc"<< LOCUS + 1 <<" "
-            <<map[LOCUS][MAL]<<" "<< LOCUS + 1 <<endl;
+            <<map[LOCUS][1]<<" "<< LOCUS + 1 <<endl;
 
       }
     }
@@ -6362,7 +6363,6 @@ void TTQFreqExtractor::FHwrite()
     //create header
     _records.push_back("pop trait locus allele g" + tstring::int2str(pop->getCurrentGeneration()));
 
-    rec = 1;
     for(int i = 0; i < patchNbr; i++)
       for(unsigned int k = 0; k < nb_trait; k++) {
         for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k); l++) {
@@ -6401,7 +6401,9 @@ void TTQFreqExtractor::FHwrite()
 
     current_patch = pop->getPatch(i);
 
-    // cycle trhough whole population
+    snp_tab.assign(seqLength, 0.0);
+
+    // cycle through whole population
     for(unsigned int s = 0; s < 2; ++s) {
 
       for(unsigned int j = 0, size = current_patch->size(sex_t(s), ADLTx); j < size; ++j) {
@@ -6418,7 +6420,7 @@ void TTQFreqExtractor::FHwrite()
       }
     }
 
-    double inv2N = 1.0 / (2*current_patch->size(ADLTx));
+    double inv2N = 1.0 / double(2*current_patch->size(ADLTx));
 
     //calculate and record frequencies
     for(unsigned int k = 0; k < nb_trait; k++) {
