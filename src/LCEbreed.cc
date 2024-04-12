@@ -551,8 +551,8 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
     // we do the generation change here directly
      patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
-     patch->swap(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
-     patch->swap(MAL, OFFSx, ADLTx);
+     patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
+     patch->move(MAL, OFFSx, ADLTx);
   } //END FOR patch
 
 #ifdef _DEBUG_

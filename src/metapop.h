@@ -619,7 +619,7 @@ class Patch
     @param from the original age class of the individual
     @param to the destination age class of the individual
   */
-  void         swap       (sex_t SEX, age_idx from, age_idx to)
+  void         move      (sex_t SEX, age_idx from, age_idx to)
   {
     if( _sizes[SEX][from] > _capacities[SEX][to] ) {
       _containers[SEX][to].resize( _sizes[SEX][from] );
@@ -632,7 +632,33 @@ class Patch
     _sizes[SEX][to] = _sizes[SEX][from];
     clear(SEX, from);
   }
+
+  /**Swaps elements between two containers, 'from' age-class container and the 'to' age-class container of the same sex.
+    No elements are overwritten.
+    @param SEX the sex class of the individual
+    @param from the original age class of the individual
+    @param to the destination age class of the individual
+  */
+  void         swap_new      (sex_t SEX, age_idx from, age_idx to)
+  {
+    deque<Individual*> temp(_containers[SEX][to].begin(), _containers[SEX][to].end());
+
+    if( _sizes[SEX][from] > _capacities[SEX][to] ) {
+      _containers[SEX][to].resize( _sizes[SEX][from] );
+      _capacities[SEX][to] = _sizes[SEX][from];
+    }
     
+    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
+    _sizes[SEX][to] = _containers[SEX][to].size();
+
+    if( _sizes[SEX][to] > _capacities[SEX][from] ) {
+      _capacities[SEX][from] = _sizes[SEX][to];
+    }
+
+    _containers[SEX][from].assign(temp.begin(), temp.end());
+    _sizes[SEX][from] = _containers[SEX][from].size();
+  }
+
   /**Sets the size of the appropriate container to zero.
     \b Note: no memory operation is performed, the capacity of the container is thus not affected.
             The individual pointers are not flushed to the recycling pool, they will be overwritten by

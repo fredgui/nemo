@@ -28,7 +28,7 @@
 #define MINOR_VERSION 4
 #define REVISION 0
 #define RELEASE "a \"quanti multi\""
-#define VERSION_DATE "[05 Apr 2024]"
+#define VERSION_DATE "[11 Apr 2024]"
 
 inline void START_MESSAGE ()
 {
@@ -38,5 +38,5 @@ inline void START_MESSAGE ()
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
     message("\n  https://nemo2.sourceforge.io; nemo-simul@googlegroups.com");
-    message("\n------------------------------------------------\n");
+    message("\n-----------------------------------------------------------\n");
 }
