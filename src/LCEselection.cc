@@ -121,7 +121,6 @@ LCE_Selection_base::~LCE_Selection_base ( )
     if(_gsl_selection_matrix[i]) gsl_matrix_free(_gsl_selection_matrix[i]);
   _gsl_selection_matrix.clear();
   
-  if(_local_optima) delete _local_optima;
   if(_diffs) gsl_vector_free(_diffs);
   if(_res1) gsl_vector_free(_res1);
   if(_stater) delete _stater;

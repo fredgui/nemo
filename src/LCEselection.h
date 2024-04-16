@@ -79,7 +79,6 @@ class LCE_Selection_base : public virtual LifeCycleEvent
   ///@{
 
   double                       _letheq;
-  double                       _base_fitness;
 
   /**Array of pedigree values used in the fixed-selection model.*/
   double                       _Fpedigree[5];
@@ -97,9 +96,11 @@ class LCE_Selection_base : public virtual LifeCycleEvent
   friend class LCE_Breed_Selection;
   
 protected:
-  
-  double _mean_fitness, _max_fitness, _scaling_factor;
-  bool _is_local, _is_absolute;
+
+  double                       _base_fitness;
+  double                       _mean_fitness, _max_fitness, _scaling_factor;
+  bool                         _is_local,
+                               _is_absolute;
 
   /**Fitness counters, one for each pedigree class.*/
   double _fitness[5], _survival[5], _ind_cntr[5]; 
