@@ -32,12 +32,12 @@
 #include <iomanip>
 #include <fstream>
 #include <vector>
+#include <math.h>
+#include "simenv.h"
 #include "ttneutralgenes.h"
 #include "Uniform.h"
 #include "output.h"
 #include "tstring.h"
-#include <math.h>
-#include "bitstring.h"
 #include "utils.h"
 // ----------------------------------------------------------------------------------------
 
@@ -47,7 +47,7 @@
 // cstor
 // ----------------------------------------------------------------------------------------
 TProtoNeutralGenes::TProtoNeutralGenes( ) :_allele_num(0), _locus_num(0), _ploidy(2), _mut_rate(0),
-_mut_model(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0),
+_mut_model(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _ohtaStats(0),
 _stats(0), _type(NTRL)
 {
   set_paramset("neutralgenes", false, this);
@@ -67,6 +67,8 @@ _stats(0), _type(NTRL)
   add_parameter("ntrl_save_freq",      STR, false, false, 0, 0);
   add_parameter("ntrl_output_dir",     STR, false, false, 0, 0);
   add_parameter("ntrl_output_logtime", INT, false, false, 0, 0);
+  add_parameter("ntrl_ohta_output",    BOOL,false,false,0,0);
+  add_parameter("ntrl_ohta_logtime",   INT,false,false,0,0);
 }
 // ----------------------------------------------------------------------------------------
 // cstor
@@ -74,7 +76,8 @@ _stats(0), _type(NTRL)
 TProtoNeutralGenes::TProtoNeutralGenes(const TProtoNeutralGenes& T) 
 : _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
   _mut_model(T._mut_model), _init_model(T._init_model), _recomb_rate(T._recomb_rate),
-  _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0), _type(NTRL)
+  _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _ohtaStats(0),
+  _stats(0), _type(NTRL)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }  
@@ -88,6 +91,7 @@ TProtoNeutralGenes::~TProtoNeutralGenes ()
     delete _writers[i];
   _writers.clear();
 
+  if(_ohtaStats) delete _ohtaStats;
 }
 // ----------------------------------------------------------------------------------------
 // init
@@ -305,6 +309,39 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     loader->attach(writer);
 
     _writers.push_back( writer );
+  }
+
+
+  // Ohta's (1982) D statistics
+  if(get_parameter("ntrl_ohta_output")->isSet()) {
+
+    //  Output Ohta stats :
+    //    Only if pop alive
+    //    Only for diallelic mutation models
+    //    Only for multi-population scenarios
+    if ((_allele_num > 2) || (SIMenv::MainSim->get_pop()->getPatchNbr() < 2)) {
+      fatal("output option \"ntrl_ohta_output\" is only valid for diallelic neutral markers and multiple patches!\n");
+    }
+
+    if(_ohtaStats == NULL) _ohtaStats = new TTNOhtaStats(this);
+
+    Param* param = get_parameter("ntrl_ohta_logtime");
+
+    if(param->isMatrix()) {
+
+      TMatrix temp;
+      param->getMatrix(&temp);
+      _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+
+    } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
+      _ohtaStats->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
+                   0, get_parameter("ntrl_output_dir")->getArg(),this);
+
+    loader->attach(_ohtaStats);
+  }
+  else if(_ohtaStats != NULL) {
+    delete _ohtaStats;
+    _ohtaStats = NULL;
   }
 
 }
@@ -1016,42 +1053,42 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_PLINK_BED (ofstream &BED)
 {
-  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
-  unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
-  unsigned int patchNbr = _pop->getPatchNbr();
-  unsigned int popsize = _pop->size();
-  unsigned int n_blocs = (unsigned int)ceil(popsize / 4.0);
-  Patch* current_patch;
-
-  unsigned char BIN_GENO[4] = {0,1,2,3}; //00: homoz A/0; 01: missing; 10: heteroz; 11: homoz G/1
-
-  unsigned char BIT_MASK = 0x3; //number 3 or '11'
-
-  unsigned char MAGIC[4] = {0x6c,0x1b,0x01,'\0'};
-
-  BED<<MAGIC;
-
-  unsigned char BYTE = 0;
-
-  bitstring DATA(n_blocs * 8); //one bloc is one byte
-
-  for(unsigned int k = 0, pos; k < nb_locus; ++k) {
-
-    DATA.reset();
-
-    pos = 0;
-
-    for (unsigned int i = 0; i < patchNbr; ++i) {
-
-      current_patch = _pop->getPatch(i);
-
-      //        store_BED(FEM, OFFSx, BED, current_patch, DATA, &pos, k);
-      //        store_BED(MAL, OFFSx, BED, current_patch, DATA, &pos, k);
-      //        store_BED(FEM, ADLTx, BED, current_patch, DATA, &pos, k);
-      //        store_BED(MAL, ADLTx, BED, current_patch, DATA, &pos, k);
-    }
-
-  }
+//  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
+//  unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
+//  unsigned int patchNbr = _pop->getPatchNbr();
+//  unsigned int popsize = _pop->size();
+//  unsigned int n_blocs = (unsigned int)ceil(popsize / 4.0);
+//  Patch* current_patch;
+//
+//  unsigned char BIN_GENO[4] = {0,1,2,3}; //00: homoz A/0; 01: missing; 10: heteroz; 11: homoz G/1
+//
+//  unsigned char BIT_MASK = 0x3; //number 3 or '11'
+//
+//  unsigned char MAGIC[4] = {0x6c,0x1b,0x01,'\0'};
+//
+//  BED<<MAGIC;
+//
+//  unsigned char BYTE = 0;
+//
+//  bitstring DATA(n_blocs * 8); //one bloc is one byte
+//
+//  for(unsigned int k = 0, pos; k < nb_locus; ++k) {
+//
+//    DATA.reset();
+//
+//    pos = 0;
+//
+//    for (unsigned int i = 0; i < patchNbr; ++i) {
+//
+//      current_patch = _pop->getPatch(i);
+//
+//      //        store_BED(FEM, OFFSx, BED, current_patch, DATA, &pos, k);
+//      //        store_BED(MAL, OFFSx, BED, current_patch, DATA, &pos, k);
+//      //        store_BED(FEM, ADLTx, BED, current_patch, DATA, &pos, k);
+//      //        store_BED(MAL, ADLTx, BED, current_patch, DATA, &pos, k);
+//    }
+//
+//  }
 }
 
 //void TTNeutralGenesFH::store_BED (sex_t SEX, age_idx age, ofstream &BED, Patch *patch,
@@ -1765,6 +1802,303 @@ void TTNeutralGenesFH::write_varcompWC ()
   delete[]siga;
   delete[]sigb;
 }
+
+
+// ----------------------------------------------------------------------------------------
+// TTNOhtaStats::FHwrite
+// ----------------------------------------------------------------------------------------
+void TTNOhtaStats::FHwrite()
+{
+  Metapop* pop = get_pop_ptr();
+  int patchNbr = pop->getPatchNbr();
+  unsigned int nb_allele = _FHLinkedTrait->get_allele_num();
+  unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
+
+  //  Output Ohta stats :
+  //    Only if pop alive
+  //    Only for diallelic mutation models
+  //    Only for multi-population scenarios
+  if ((!pop->isAlive()) || (nb_allele > 2) || (patchNbr < 2)) {
+    return;
+  }
+
+  _pairwiseCombs.copy(nChooseKVec(nb_locus, 2));
+
+  unsigned int num_comb = _pairwiseCombs.nrows();
+
+  ostringstream REC;
+  Individual* ind;
+  Patch* current_patch;
+  vector<double> Dis(num_comb, 0.0),
+                 Dst(num_comb, 0.0),
+                 Disp(num_comb, 0.0),
+                 Dstp(num_comb, 0.0);
+
+  vector< vector<double> > rSquare =  vector< vector<double> > (patchNbr, vector<double>(num_comb, 0.0));
+
+  vector<bool> NA(num_comb, false);
+  vector<string> Gtypes, Htypes;
+  Gtypes.push_back("A"); Gtypes.push_back("a"); Gtypes.push_back("B"); Gtypes.push_back("b");
+  Htypes.push_back("AB"); Htypes.push_back("aB"); Htypes.push_back("Ab"); Htypes.push_back("ab");
+  int total_size = 0;
+  vector<int> patchSizes(patchNbr, 0);
+
+  for(int patch = 0; patch < patchNbr; patch++) {
+    current_patch = pop->getPatch(patch);
+    patchSizes[patch] = 2 * (current_patch->size(FEM, ADLTx) + current_patch->size(MAL, ADLTx));
+    if(!patchSizes[patch])
+      fatal("TTNOhtaStats::FHwrite() One of the patches is void of adults\n");
+    total_size += patchSizes[patch];
+  }
+
+#ifdef _DEBUG_
+  message("TTNOhtaStats::FHwrite:: computing association stats of %i combinations\n", num_comb);
+  fflush(stdout);
+#endif
+
+  //  cycling through all pairwise locus combinations
+  for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
+
+    size_t loc1 = _pairwiseCombs.get(pcomb,0),
+           loc2 = _pairwiseCombs.get(pcomb,1);
+
+    unsigned char** genes;
+    map< string, double> meanGenoFreqMap;
+    map< string, double> meanHapFreqMap;
+    vector< map< string, double > > genoFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
+    vector< map< string, double > > hapFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
+    string twoLocHap;
+
+    char refLoc1, refLoc2;
+
+    current_patch = pop->getPatch(0);
+
+    ind = current_patch->get(FEM, ADLTx, 0);
+
+    genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+    //  reference alleles from the first female adult of the first patch
+    refLoc1 = genes[0][loc1];
+    refLoc2 = genes[0][loc2];
+
+    for(int patch = 0; patch < patchNbr; patch++) {
+      current_patch = pop->getPatch(patch);
+
+      //  All adult females in a patch
+      for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
+        ind = current_patch->get(FEM, ADLTx, j);
+        genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        //  Homologous copy 1
+        //  locus 1
+        if (genes[0][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[0][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+
+        //  Homologous copy 2
+        //  locus 1
+        if (genes[1][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[1][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+      } //  All females
+
+      //  All adult males in a patch
+      for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
+        ind = current_patch->get(MAL, ADLTx, j);
+        genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+
+        //  Homologous copy 1
+        //  locus 1
+        if (genes[0][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[0][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+
+        //  Homologous copy 2
+        //  locus 1
+        if (genes[1][loc1] == refLoc1) {
+          ++genoFreqMap[patch]["A"];
+          twoLocHap = "A";
+        }
+        else {
+          ++genoFreqMap[patch]["a"];
+          twoLocHap = "a";
+        }
+
+        //  locus 2
+        if (genes[1][loc2] == refLoc2) {
+          ++genoFreqMap[patch]["B"];
+          twoLocHap += "B";
+        }
+        else {
+          ++genoFreqMap[patch]["b"];
+          twoLocHap += "b";
+        }
+
+        ++hapFreqMap[patch][twoLocHap];
+      } //  All males
+
+      for (size_t geno = 0; geno < Gtypes.size(); geno++) {
+        genoFreqMap[patch][Gtypes[geno]] /= patchSizes[patch];
+        meanGenoFreqMap[Gtypes[geno]] += genoFreqMap[patch][Gtypes[geno]];
+      }
+
+      for (size_t hap = 0; hap < Htypes.size(); hap++) {
+        hapFreqMap[patch][Htypes[hap]] /= patchSizes[patch];
+        meanHapFreqMap[Htypes[hap]] += hapFreqMap[patch][Htypes[hap]];
+      }
+    } //  All patches
+
+    //  condition valid only for TWO patches! Needs to be extended...
+    if ((genoFreqMap[0]["A"] == genoFreqMap[1]["A"]) || (genoFreqMap[0]["B"] == genoFreqMap[1]["B"]))
+      NA[pcomb] = true;
+
+    if (!NA[pcomb]) {
+      for (size_t geno = 0; geno < Gtypes.size(); geno++)
+        meanGenoFreqMap[Gtypes[geno]] /= patchNbr;
+
+      for (size_t hap = 0; hap < Htypes.size(); hap++)
+        meanHapFreqMap[Htypes[hap]] /= patchNbr;
+
+      for(int patch = 0; patch < patchNbr; patch++) {
+        for (size_t hap = 0; hap < Htypes.size(); hap++) {
+          //  Ohta (1982), Eq. 10
+          Dis[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] -
+                            (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]), 2);
+
+          //  Ohta (1982), Eq. 11
+          Dst[pcomb] += pow((genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) -
+                            (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+
+          //  Ohta (1982), Eq. 12
+          Disp[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] - meanHapFreqMap[Htypes[hap]], 2);
+
+          //  Ohta (1982), Eq. 13
+          Dstp[pcomb] += pow(meanHapFreqMap[Htypes[hap]] -
+                             (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+        }
+
+        double denom = genoFreqMap[patch]["A"] * genoFreqMap[patch]["a"] * genoFreqMap[patch]["B"] * genoFreqMap[patch]["b"];
+        if (denom == 0.0)
+          rSquare[patch][pcomb] = 0;
+        else
+          rSquare[patch][pcomb] = pow(hapFreqMap[patch]["AB"] - genoFreqMap[patch]["A"]*genoFreqMap[patch]["B"], 2)
+                            / denom;
+      }
+
+      //  Ohta (1982), Eq. 10-13
+      Dis[pcomb] /= patchNbr;
+      Dst[pcomb] /= patchNbr;
+      Disp[pcomb] /= patchNbr;
+      Dstp[pcomb] /= patchNbr;
+
+    }
+
+//    cout << "\nLocus " << loc1+1 << " and locus " << loc2+1 << endl;
+//    cout << "\"A allele\" : " << refLoc1 << "\n\"B allele\" : " << refLoc2 << endl;
+//    for(int patch = 0; patch < patchNbr; patch++) {
+//      cout << "Patch " << patch+1 << endl;
+//      for (size_t geno = 0; geno < Gtypes.size(); geno++)
+//        cout << Gtypes[geno] << " : " << genoFreqMap[patch][Gtypes[geno]] << endl;
+//      for (size_t hap = 0; hap < Htypes.size(); hap++)
+//        cout << Htypes[hap] << " : " << hapFreqMap[patch][Htypes[hap]] << endl;
+//      for (size_t hap = 0; hap < Htypes.size(); hap++)
+//        cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) << endl;
+//    }
+//    cout << "*****************" << endl;
+//    for (size_t geno = 0; geno < Gtypes.size(); geno++)
+//      cout << Gtypes[geno] << " : " << meanGenoFreqMap[Gtypes[geno]] << endl;
+//    for (size_t hap = 0; hap < Htypes.size(); hap++)
+//      cout << Htypes[hap] << " : " << meanHapFreqMap[Htypes[hap]] << endl;
+//    for (size_t hap = 0; hap < Htypes.size(); hap++)
+//      cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]) << endl;
+//    cout << "*****************" << endl;
+
+  } //  All pairwise locus combinations
+
+  string filename = get_filename();
+  ofstream FILE;
+
+  //open file for writing
+  FILE.open(filename.c_str(), ios::out);
+
+  if(!FILE) fatal("Trait neutral could not open output file: \"%s\"\n",filename.c_str());
+
+#ifdef _DEBUG_
+  message("TTNOhtaStats::FHwrite (%s)\n",filename.c_str());
+  fflush(stdout);
+#endif
+
+//  FILE << "loc1\tloc2\tEij\tDst\tDis\tDstp\tDisp";
+  FILE << "loc1\tloc2\tDst\tDis\tDstp\tDisp";
+  for(int patch = 0; patch < patchNbr; patch++)
+    FILE << "\tr_" << patch+1;
+  FILE << endl;
+
+  for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
+    if (!NA[pcomb]) {
+      FILE << _pairwiseCombs.get(pcomb,0)+1 << "\t" << _pairwiseCombs.get(pcomb,1)+1 << "\t"
+//           << "0\t"
+           << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
+      for(int patch = 0; patch < patchNbr; patch++)
+        FILE << "\t" << rSquare[patch][pcomb];
+      FILE << endl;
+    }
+  }
+
+  FILE.close();
+}
+
 
 // ----------------------------------------------------------------------------------------
 
