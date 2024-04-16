@@ -375,6 +375,31 @@ public:
     return s;
   }
   // ----------------------------------------------------------------------------------------
+  // removeLeadingWhiteSpace
+  // ----------------------------------------------------------------------------------------
+  static string removeLeadingWhiteSpace (const string& str)
+  {
+    string out(str);
+
+    while(isspace(out[0]))
+      out.erase(out.begin());
+
+    return out;
+  }
+
+  static string replaceChar (const string& str, const char target, const char replacement)
+  {
+    string out(str);
+    size_t pos = out.find_first_of(target, 0);
+
+    while(pos != string::npos) {
+      out[pos] = replacement;
+      pos = out.find_first_of(target, pos);
+    }
+
+    return out;
+  }
+  // ----------------------------------------------------------------------------------------
   // isanumber
   // ----------------------------------------------------------------------------------------
   /**Check whether the string is a number.*/

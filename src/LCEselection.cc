@@ -1159,18 +1159,18 @@ void LCE_Selection_base::doViabilitySelection (sex_t SEX, age_idx AGE, Patch* pa
 {
   Individual* ind;
   double fitness;
-  unsigned int cat;
+  bool not_survived;
   
   for(unsigned int i = 0; i < patch->size(SEX, AGE); i++) {
   
     ind = patch->get(SEX, AGE, i);
-    cat = ind->getPedigreeClass();
+
     fitness = getFitness( ind, p);
        
-    _fitness[cat] += fitness;
-    _ind_cntr[cat]++;
+    not_survived = ( RAND::Uniform() > fitness );
     
-    if(RAND::Uniform() > fitness ) {
+    if( not_survived ) {
+
       //this individual dies
       patch->remove(SEX, AGE, i);
       
@@ -1179,10 +1179,8 @@ void LCE_Selection_base::doViabilitySelection (sex_t SEX, age_idx AGE, Patch* pa
       i--;
       
     } //else; this individual stays in the patch
-    else {
-      _survival[cat]++;
-    }
 
+    updateFitnessCounters(fitness, ind->getPedigreeClass(), !not_survived);
   }
 }
 // ----------------------------------------------------------------------------------------
@@ -1211,6 +1209,18 @@ void LCE_Selection_base::setMeans       (unsigned int tot_ind)
   }
 
   _mean_fitness /= tot_ind;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::setMeans
+// ----------------------------------------------------------------------------------------
+void LCE_Selection_base::updateFitnessCounters  (double fitness, unsigned int ped_class, bool survived)
+{
+
+  _fitness[ped_class] += fitness;
+  _ind_cntr[ped_class]++;
+
+  if(survived) _survival[ped_class]++;
+
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Selection::set_std_rate_of_change

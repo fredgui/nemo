@@ -37,5 +37,5 @@ inline void START_MESSAGE ()
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
     message("\n  https://nemo2.sourceforge.io; nemo-simul@googlegroups.com");
-    message("\n------------------------------------------------\n");
+    message("\n-----------------------------------------------------------\n");
 }

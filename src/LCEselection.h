@@ -175,6 +175,13 @@ public:
      @param tot_ind count of the total number of individuals produced*/
   void setMeans       (unsigned int tot_ind);
   
+  /**Updates the fitness and survival mean counters.
+   * @param fitness the fitness of an individual
+   * @param ped_class the pedigree class of the individual
+   * @param survived boolean telling whether the individual survived (true) or not (false)
+   */
+  void updateFitnessCounters    (double fitness, unsigned int ped_class, bool survived);
+
   /**Computes the mean fitness of the whole population for a given age class.
     @param age the age-class index*/
   double getMeanFitness         (age_idx age);

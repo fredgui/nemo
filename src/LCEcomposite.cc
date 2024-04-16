@@ -27,6 +27,7 @@
  *  @author fred
  */
 
+#include "simenv.h"
 #include "LCEcomposite.h"
 #include <vector>
 #include <numeric>
@@ -382,19 +383,27 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
   unsigned int SourcePatch = 0;
   Patch* src_patch;
     
-  //this algorithm does not check for the availability of migrants in connected patches
-  //it may thus hang if all connected patches are empty
-  //one work around is to impose a maximum number of trials before it abandons the search
+  //first check if individuals are available in other patches:
+  if(local_patch->size(SEX,ADLTx) == _popPtr->size(SEX, ADLTx)) {
+    
+    //other patches are empty, force philopatry:
+    SourcePatch = LocalPatch;
+    src_patch = local_patch;
+    
+  } else {
 
-  do {
+    // try and catch a flying gamete...
     
-    SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
-    src_patch = _popPtr->getPatchPtr(SourcePatch);
-    
-    
-  } while (src_patch->size( SEX, ADLTx ) == 0);
-  //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
-    
+    do {
+
+      SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
+      src_patch = _popPtr->getPatchPtr(SourcePatch);
+
+
+    } while (src_patch->size( SEX, ADLTx ) == 0);
+    //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
+  }
+
   //set migrant counters for the stats
   if(LocalPatch != SourcePatch) {
     src_patch->nbEmigrant++;
@@ -426,6 +435,21 @@ LCE_Breed_Selection_Disperse::LCE_Breed_Selection_Disperse()
 // ----------------------------------------------------------------------------------------
 bool LCE_Breed_Selection_Disperse::setParameters()
 {
+
+  if(get_parameter("mating_isWrightFisher")->isSet()) {
+
+    warning("parameter \"mating_isWrightFisher\" is meaningless with LCE \"breed_selection_disperse\", unsetting it.\n");
+
+    get_parameter("mating_isWrightFisher")->reset();
+
+    //check if aging was omitted with WF option:
+    if( ! SIMenv::MainSim->get_LCE("aging")->get_parameter("aging")->isSet() ) {
+      return error("the \"aging\" LCE is missing from the life cycle with \"mating_isWrightFisher\" and \"breed_selection_disperse\". \
+LCE \"aging\" is required with LCE \"breed_selection_disperse\" since Wright-Fisher populations are not a thing here.\n");
+    }
+
+  }
+
   if(!LCE_Breed_Disperse::setParameters()) return false;
   if(!LCE_Selection_base::setParameters()) return false;
   if(!LCE_Breed_Selection::setNonSelectedTraitTable()) return false;
@@ -512,7 +536,7 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
       warning("The breed_selection_disperse LCE will stall with zero\n\
               fitness among reproducers. Please check the parameter values\n\
               of your trait(s) under selection: e.g. check the initial trait\n\
-              values or initial allele frequencies, and selection params.\n");
+              values or initial allele frequencies, and the selection parameters.\n");
       abort();
     }
 //-----------------------------------------------------------------------------
@@ -789,7 +813,7 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
   unsigned int size_offspring;
 
   gsl_ran_discrete_t* lookup_females = setReproScaledFitness_gsl(FEM, size_parent[FEM], patch);
-  gsl_ran_discrete_t* lookup_males = setReproScaledFitness_gsl(MAL, size_parent[MAL], patch);
+  gsl_ran_discrete_t* lookup_males   = setReproScaledFitness_gsl(MAL, size_parent[MAL], patch);
 
   for(unsigned int s = 0; s < 2; ++s) {
 
@@ -801,9 +825,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
 
     for(unsigned int i = 0; i < size_offspring; ++i)
     {
-      MotherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+      MotherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
-      FatherPtr = patch->get(MAL, ADLTx, gsl_ran_discrete(RAND::r, lookup_males) );
+      FatherPtr = patch->get(MAL, ADLTx, RAND::Discrete(lookup_males) ); // gsl_ran_discrete(RAND::r, lookup_males) );
 
       NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
 
@@ -816,8 +840,8 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
 
   // we do the generation change here directly
   patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
-  patch->swap(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
-  patch->swap(MAL, OFFSx, ADLTx);
+  patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
+  patch->move(MAL, OFFSx, ADLTx);
 
   gsl_ran_discrete_free(lookup_males);
   gsl_ran_discrete_free(lookup_females);
@@ -825,7 +849,7 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
 }
 
 // ----------------------------------------------------------------------------------------
-// LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex
+// LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex
 // ----------------------------------------------------------------------------------------
 void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, unsigned int patchID,
     unsigned int *cntr)
@@ -851,9 +875,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, un
   //make offspring by pairing mothers and fathers
   for(unsigned int i = 0; i < size_offspring; ++i)
   {
-    MotherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+    MotherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
-    FatherPtr = patch->get(FEM, ADLTx, gsl_ran_discrete(RAND::r, lookup_females) );
+    FatherPtr = patch->get(FEM, ADLTx, RAND::Discrete(lookup_females) ); // gsl_ran_discrete(RAND::r, lookup_females) );
 
     NewOffsprg = makeOffspring( do_breed(MotherPtr, FatherPtr, patchID) );
 
@@ -865,7 +889,7 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, un
 
   // we do the generation change here directly
   patch->flush(ADLTx, _popPtr);
-  patch->swap(FEM, OFFSx, ADLTx);
+  patch->move(FEM, OFFSx, ADLTx);
 
   gsl_ran_discrete_free(lookup_females);
 
@@ -892,8 +916,6 @@ gsl_ran_discrete_t* LCE_Breed_Selection::setReproScaledFitness_gsl (sex_t SEX, u
 {
   _scaling_factor = 1; //we want the raw fitness before re-scaling
 
- // double *fitnessCache = new double[numReproInd];  // may be too costly on the heap, try on the stack?
-
   double fitnessCache[numReproInd];
 
   for(unsigned int i = 0; i < numReproInd; ++i) {
@@ -901,8 +923,6 @@ gsl_ran_discrete_t* LCE_Breed_Selection::setReproScaledFitness_gsl (sex_t SEX, u
   }
 
   gsl_ran_discrete_t* table = gsl_ran_discrete_preproc(numReproInd, fitnessCache);
-
-//  delete [] fitnessCache;
 
   return table;
 }
@@ -922,25 +942,24 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
   //check if the individual survives
   double fitness = getFitness(ind, natalpatch);
   unsigned int cat = ind->getPedigreeClass();
+  bool not_survived = (RAND::Uniform() > fitness);
   
-  _fitness[cat] += fitness;
-  _ind_cntr[cat]++;
-  
-  if( RAND::Uniform() > fitness ) {
+  if( not_survived ) {
+
     //this one dies
     _popPtr->recycle(ind);
     
+    // update realized fecundity counters
     ind->getMother()->addMating(cat);
     if(cat!=4) ind->getFather()->addMating(cat);
     
+    updateFitnessCounters(fitness, ind->getPedigreeClass(), !not_survived);
+
     return NULL;
     
   } else {
     //it survived, we'll return it
-    
-    //update counters
-    _survival[cat]++;
-    
+
     ind->getMother()->DidHaveABaby(cat);
     if(cat!=4) ind->getFather()->DidHaveABaby(cat);
   }
@@ -949,6 +968,8 @@ Individual* LCE_Breed_Selection::makeOffspringWithSelection (Individual* ind,
   for(unsigned int i = 0; i < _nonSelectedTraitIndices.size(); i++)
       ind->createTrait(_nonSelectedTraitIndices[i], LCE_Breed_base::doInheritance(), true);
   
+  updateFitnessCounters(fitness, ind->getPedigreeClass(), !not_survived);
+
   return ind;
 }
 

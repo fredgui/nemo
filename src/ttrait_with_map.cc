@@ -424,6 +424,7 @@ bool TTProtoWithMap::setRecombinationMapFixed ()
       
       _lociMapPositions[stride + j] = _lociMapPositions[stride + k] + step;
       
+//      cout << "chrm "<<i<<" loc "<<j<<" pos: "<<_lociMapPositions[stride + j]<<endl;
     }
     
     stride += _numLociPerChrmsm[i];
@@ -862,6 +863,10 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
      cout << "   _totRecombEventsMean = "<<_totRecombEventsMean<<endl;
 #endif
 
+     if(_totalLength > 9e+8)
+       warning("Your genetic map is larger than %.2fcM with %i elements, you may experience memory allocation problems\
+ as well as problems at runtime.\n",
+           _totalLength*_resolution, _totalLength);
 
     //---- create new slot for the lookup table of that trait
     //     will be allocated and filled in setLookupTable
@@ -902,7 +907,7 @@ bool GeneticMap::getGeneticMap (trait_t trait, double** table, unsigned int tabl
       }
 
       table[i][0] = chr;
-      table[i][1] = _locPositionsPerTrait[idx][i]*_resolution;
+      table[i][1] = _locPositionsPerTrait[idx][i];
 
   }
 
@@ -1009,6 +1014,8 @@ void GeneticMap::setLookupTable(unsigned int idx)
    
   
 #ifdef _DEBUG_
+//  map< trait_t, unsigned int>::iterator ITER = _traits.begin() + idx;
+
   cout << "\nGeneticMap::setLookupTable ("<<idx<<")\n";
   
   cout << "lookup table: [";
