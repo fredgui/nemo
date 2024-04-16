@@ -37,7 +37,7 @@
 #include "stathandler.h"
 #include "metapop.h"
 #include "datatable.h"
-#include "bitstring.h"
+
 #ifdef HAS_GSL
 #include <gsl/gsl_vector.h>
 #include <gsl/gsl_matrix.h>
@@ -47,6 +47,7 @@
 class TTQuantiSH;
 class TTQuantiFH;
 class TTQFreqExtractor;
+class TTQOhtaStats;
 class TProtoQuanti;
 
 // ------------------------------------------------------------------------------
@@ -163,17 +164,11 @@ protected:
 class TTQuanti_continuous_full_pleio : public TTQuanti_continuous{
 
 public:
-  TTQuanti_continuous_full_pleio() : TTQuanti_continuous() {
-//    message("CONSTRUCTOR::TTQuanti_continuous_full_pleio::CONSTRUCTOR\n");
-}
+  TTQuanti_continuous_full_pleio() : TTQuanti_continuous() {}
 
-  TTQuanti_continuous_full_pleio(const TTQuanti_continuous_full_pleio& TT) : TTQuanti_continuous(TT) {
-//    message("COPY CONSTRUCTOR::TTQuanti_continuous_full_pleio::COPY CONSTRUCTOR\n");
-  }
+  TTQuanti_continuous_full_pleio(const TTQuanti_continuous_full_pleio& TT) : TTQuanti_continuous(TT) {}
 
-  virtual ~TTQuanti_continuous_full_pleio() {
-//    message("DESTRUCTOR::TTQuanti_continuous_full_pleio::DESTRUCTOR\n");
-  }
+  virtual ~TTQuanti_continuous_full_pleio() {}
 
   //TTtrait implementation:
   virtual void            init_sequence ();
@@ -225,12 +220,9 @@ public:
 class TTQuanti_continuous_no_pleio : public TTQuanti_continuous {
 
 public:
-  TTQuanti_continuous_no_pleio() : TTQuanti_continuous() {
-//    message("CONSTRUCTOR::TTQuanti_continuous_no_pleio::CONSTRUCTOR\n");
-  }
+  TTQuanti_continuous_no_pleio() : TTQuanti_continuous() {}
 
   TTQuanti_continuous_no_pleio(const TTQuanti_continuous_no_pleio& TT) : TTQuanti_continuous(TT) {}
-//  {message("COPY CONSTRUCTOR::TTQuanti_continuous_no_pleio::COPY CONSTRUCTOR\n");}
 
   virtual ~TTQuanti_continuous_no_pleio() {}
 
@@ -407,7 +399,6 @@ public:
 };
 
 
-
 // ------------------------------------------------------------------------------
 /**
 *  TProtoQuanti
@@ -423,6 +414,7 @@ public:
   
   unsigned int              get_num_traits()                    {return _num_traits;}
   unsigned int              get_num_locus()                     {return _num_locus;}
+  unsigned int              get_num_locus (unsigned int trait)  {return _trait_table[trait].size();}
   unsigned int              get_pleiotropy_type()               {return _pleio_type;}
   unsigned int              get_seq_length ()                   {return _seq_length;}
   size_t                    get_size_locus_type()               {return _sizeofLocusType;}
@@ -438,13 +430,13 @@ public:
   double                    get_seq_diallele_value (unsigned int position, unsigned int allele)
                                     {return _sequence_diallele_values[allele][position];}
   double                    get_init_value (unsigned int i)     {return _init_value[i]; }
+  double                    get_init_variance (unsigned int i)  {return _init_variance.get(0,i);}
   unsigned int              get_doInitMutation ()               {return _doInitMutation;}
   TTQuantiSH*               get_stater  ()                      {return _stats;}
 
   TMatrix*                  get_pleio_matrix ()                 {return &_pleio_matx;}
   unsigned int              get_locus_seq_pos (unsigned int loc, unsigned int trait)
                                                                 {return _trait_table[trait][loc];}
-  unsigned int              get_num_locus (unsigned int trait)  {return _trait_table[trait].size();}
   unsigned int              get_locus_ID  (unsigned int locus, unsigned int trait)
                                                                 {return _trait_locus_table[trait][locus];}
   unsigned int              get_locus_PD        (unsigned int locus)  {return _locus_table[locus][1];}
@@ -477,7 +469,8 @@ public:
 
   double                    get_phenotypic_value                 (const TTQuanti* ind, const unsigned int trait) {
      return (this->*_set_trait_value_func_ptr)(ind, trait);
-   }
+  }
+
 
   // Parameter setters
   bool                      setHeritabilityParams             ();
@@ -541,6 +534,18 @@ public:
   void                      mutate_diallelic_var_pleio            (TTQuanti* ind);
   void                      mutate_diallelic_no_pleio             (TTQuanti* ind);
     
+  // EPISTASIS
+  bool                      setEpistasisParameters               ();
+  double                    get_epistatic_mean                   () {return _epistatic_mean;}
+  double                    get_epistatic_variance               () {return _epistatic_variance;}
+  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
+  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
+  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
+  unsigned int              get_num_epi_coefs                    () {return _num_epi_coefs;}
+  bool                      do_epistasis                         () {return _epistasis;}
+  const vector< double >&   get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
+  const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
+
   //implements TraitPrototype:
   virtual   void            reset ()                            {TTProtoWithMap::reset();}
   virtual   TTQuanti*       hatch ();
@@ -561,7 +566,7 @@ public:
   virtual   bool            retrieve_data ( BinaryStorageBuffer* reader )
     {reader->read(&_seq_length,sizeof(int));return true;}
   
-private:    
+protected:
   
   /**Total number of loci, for all traits*/
   unsigned int    _num_locus;
@@ -570,15 +575,24 @@ private:
   /**Total number of loci, same as _num_locus*/
   unsigned int    _seq_length;
   unsigned int    _allele_model;
-  TMatrix         _allele_value;  // num locus x 2
-  double**        _sequence_diallele_values;
   string          _diallele_datatype;
-  double          *_init_value;   // num traits
-  double          *_phenotypes;   // num traits
-  
+
   //mutations:
   double          _mutation_rate;
   double          _genomic_mutation_rate;
+
+  //Pleiotropy type: 0 = "no pleio", 1 = "full", 2 = "variable"
+  unsigned int    _pleio_type;
+
+private:
+
+  TMatrix         _allele_value;  // num locus x 2
+  double**        _sequence_diallele_values;
+  double          *_init_value;   // num traits
+  TMatrix          _init_variance; // initial variance of each trait
+  double          *_phenotypes;   // num traits
+  
+  //mutations:
   TMatrix         _mutation_correlation;  // 1 x n_locus, one correlation per locus, applied to all trait pairs
   TMatrix         _mutation_sigma;        // n_locus x n_trait, variance per locus, used in the bivariate case, and to initialize the m-matrix
   gsl_matrix      **_gsl_mutation_matrix; // one mutation matrix per locus
@@ -608,10 +622,8 @@ private:
   unsigned int    _h2_setTime;
   bool            _h2_isBroad;
 
-  //Pleiotropy type: 0 = "no pleio", 1 = "full", 2 = "variable"
-  unsigned int _pleio_type;
-
   //variable pleiotropy
+
   /**Pleiotropy matrix provided in input (num locu X num trait). Gene (row)-trait (column) connectivity matrix. */
   TMatrix                        _pleio_matx;
 
@@ -626,7 +638,21 @@ private:
    *  Allelic values at a locus are contiguous in the sequence. */
   vector< vector<unsigned int> > _locus_table;
 
+
+  // EPISTASIS
+  bool                      _epistasis;
+  double                    _epistatic_mean,
+                            _epistatic_variance,
+                            _epistatic_prop_large,
+                            _epistatic_large_mean,
+                            _epistatic_large_variance;
+  unsigned int              _num_epi_coefs;
+  vector< double >          _epistatic_coefs_matrix;
+  TMatrix                   _epistatic_coefs_indices;
+
+
   // function pointers
+
   /**Pointer to inheritance functions: either inherit_free() (r=0.5), or inherit_low() (r<0.5).*/
   void    (TProtoQuanti::* _inherit_fun_ptr)   (sex_t, TTQuanti*, const TTQuanti*);
 
@@ -641,11 +667,14 @@ private:
 
   /**Pointer to either dominance_h() or dominance_k() function computing the genotypic value with dominance.*/
   double  (TProtoQuanti::* _getGenotypeWithDominance) (double, double, double);
+
+
   /**Pointer to either set_trait_value_VE() or set_trait_value_noVE() to compute phenotypic values.
    * Will call function to compute genotype values stored in _set_genotype_func_ptr.
    */
-
   double  (TProtoQuanti::* _set_trait_value_func_ptr) (const TTQuanti*, const unsigned int);
+
+
   /**Pointer to functions get_genotype_value_additive() or get_genotype_value_dominance() computing
    * the genotypic value of a trait as function of allele effect.
    */
@@ -662,6 +691,7 @@ private:
   TTQuantiFH* _writer;
   TTQuantiFH* _reader;
   TTQFreqExtractor* _freqExtractor;
+  TTQOhtaStats*     _ohtaStats;
 };
 
 // ------------------------------------------------------------------------------
@@ -749,9 +779,11 @@ public:
 class TTQuantiFH : public TraitFileHandler<TProtoQuanti> {
 
   string _output_option;
+  bool   _has_genetic_map;
   
 public:
-  TTQuantiFH(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".quanti") {}
+  TTQuantiFH(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".quanti"),
+    _has_genetic_map(0) {}
   virtual ~TTQuantiFH(){}
   
   void setOutputOption (string opt);
@@ -784,5 +816,21 @@ public:
   virtual void FHread (string& filename) {}
 };
 
+// ------------------------------------------------------------------------------
+/**
+ *  TTQOhtaStats
+ */
+// ------------------------------------------------------------------------------
+class TTQOhtaStats : public TraitFileHandler<TProtoQuanti> {
+
+  TMatrix _pairwiseCombs;
+
+public:
+  TTQOhtaStats(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".ohta") {}
+
+  virtual ~TTQOhtaStats () {}
+  virtual void FHwrite ();
+  virtual void FHread (string& filename) {}
+};
 #endif
 

@@ -43,6 +43,7 @@
 class TTNeutralGenesFH;
 class TTNeutralGenesSH;
 class TTNtrlPhenotyperFH;
+class TTNOhtaStats;
 class TProtoNeutralGenes;
 // ----------------------------------------------------------------------------------------
 
@@ -175,6 +176,7 @@ private:
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
   
   vector< TTNeutralGenesFH* > _writers;
+  TTNOhtaStats* _ohtaStats;
   TTNeutralGenesSH* _stats;
   const trait_t _type;
   
@@ -266,6 +268,24 @@ public:
   void set_write_fct( void (TTNeutralGenesFH::* fct_ptr) () ) {write_fct = fct_ptr;}
   
 };
+
+// ------------------------------------------------------------------------------
+/**
+ *  TTNOhtaStats
+ */
+// ------------------------------------------------------------------------------
+class TTNOhtaStats : public TraitFileHandler<TProtoNeutralGenes> {
+
+  TMatrix _pairwiseCombs;
+
+public:
+  TTNOhtaStats(TProtoNeutralGenes* T) : TraitFileHandler<TProtoNeutralGenes>(T,".ohta") {}
+
+  virtual ~TTNOhtaStats () {}
+  virtual void FHwrite ();
+  virtual void FHread (string& filename) {}
+};
+
 
 // ----------------------------------------------------------------------------------------
 

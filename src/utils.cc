@@ -29,6 +29,7 @@
 
 #include "utils.h"
 #include "Uniform.h"
+#include "tmatrix.h"
 #include <string>
 
 // ----------------------------------------------------------------------------------------
@@ -194,18 +195,24 @@ unsigned long nChooseK(int n, int k)
 // ----------------------------------------------------------------------------------------
 // nChooseKVec
 // ----------------------------------------------------------------------------------------
-vector< vector<int> > nChooseKVec(int n, int k)
+TMatrix nChooseKVec(int n, int k)
 {
-  vector< vector<int> > results;
-  vector<int> result(k,0);
+  vector<double> result(k,0);
 
   unsigned long ncombs = nChooseK(n, k);
 
-  for (int x = 0 ; x < ncombs ; x++) {
-    int i = x; int K = k; int N = n;
-    double c = ncombs * K / N;
-    int counter = 0;
-    for (int element = 0; element < n; element++){
+  TMatrix results(ncombs , k);
+
+  int i, K, N, counter;
+  double c;
+
+  for (int x = 0 ; x < ncombs ; ++x) {
+
+    i = x; K = k; N = n;
+    c = ncombs * K / N;
+    counter = 0;
+
+    for (int element = 0; element < n; ++element){
       if (i < c) {
         //take this element, and K-1 from the remaining
         result[counter] = element;
@@ -231,7 +238,7 @@ vector< vector<int> > nChooseKVec(int n, int k)
 //    cout << result[k-1] << " }" << endl;
 
     counter = 0;
-    results.push_back(result);
+    results. set_row(x, result);
   }
   return results;
 }

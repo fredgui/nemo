@@ -56,6 +56,6 @@ extern double my_covariance_no_nan (double *data1, double *data2,
 
 extern unsigned long nChooseK(int n, int k);
 
-extern vector< vector<int> > nChooseKVec(int n, int k);
+extern TMatrix nChooseKVec(int n, int k);
 
 #endif

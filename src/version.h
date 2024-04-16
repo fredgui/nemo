@@ -4,8 +4,7 @@
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2021 Frederic Guillaume
-*   guillaume.fred@gmail.com
+*   Copyright (C) 2006-2024
 *
 *   This file is part of Nemo
 *
@@ -27,8 +26,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
 #define REVISION 0
-#define RELEASE "a \"quanti multi\""
-#define VERSION_DATE "[11 Apr 2024]"
+#define RELEASE "a \"epistatic\" "
+#define VERSION_DATE "[16 Apr 2024]"
 
 inline void START_MESSAGE ()
 {

@@ -641,6 +641,16 @@ void GeneticMap::unregisterTrait (trait_t trait)
   
   _nTrait--;
 }
+
+// ----------------------------------------------------------------------------------
+// checkRegisteredTrait
+// ----------------------------------------------------------------------------------
+bool GeneticMap::checkRegisteredTrait (trait_t trait)
+{
+  map<trait_t, unsigned int>::iterator tIter = _traits.find(trait);
+
+  return ( tIter != _traits.end() );
+}
 // ----------------------------------------------------------------------------------
 // clear
 // ----------------------------------------------------------------------------------

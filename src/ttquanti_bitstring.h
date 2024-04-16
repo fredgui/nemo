@@ -31,6 +31,7 @@
 #define TTQUANTI_BITSTRING_H_
 
 #include "ttquanti.h"
+#include "bitstring.h"
 
 // ------------------------------------------------------------------------------
 /**

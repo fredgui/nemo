@@ -3,8 +3,8 @@
 *  @file LCEselection.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2024 Frederic Guillaume
+*   frederic.guillaume@helsinki.fi
 *
 *   This file is part of Nemo
 *
@@ -52,28 +52,40 @@ class LCE_Selection_base : public virtual LifeCycleEvent
   ///@name Gaussian selection variables
   ///@{
   
-  vector< TMatrix* > _selection_matrix;
-  vector< gsl_matrix* > _gsl_selection_matrix;
-  gsl_vector *_diffs, *_res1;
-  TMatrix *_local_optima;
-  TMatrix _rate_of_change_local_optima;
-  bool _do_change_local_opt, _rate_of_change_is_std;
-  unsigned int _set_std_rate_at_generation;
-  int _std_rate_reference_patch;
+  vector< TMatrix* >           _selection_matrix;
+  vector< gsl_matrix* >        _gsl_selection_matrix;
+  gsl_vector                   *_diffs,
+                               *_res1;
+  TMatrix                      _local_optima;
+  TMatrix                      _rate_of_change_local_optima;
+  bool                         _do_change_local_opt,
+                               _rate_of_change_is_std;
+  unsigned int                 _set_std_rate_at_generation;
+  int                          _std_rate_reference_patch;
+
   /**Array to temporarily hold the phenotypic values of an individual, is never allocated.*/
-  double *_phe;
+  //double *_phe;      // do we need this here?
   
   ///@}
-  
+
+  ///@name Linear selection parameters
+  ///@{
+  TMatrix                      _linear_selection_strength;
+  TMatrix                      _linear_selection_offset;
+  vector<double>               _mean_trait_value;
+  ///@}
+
   ///@name Fixed selection (lethal-equivalents-based) parameters
   ///@{
-  
+
+  double                       _letheq;
+
   /**Array of pedigree values used in the fixed-selection model.*/
-  double _Fpedigree[5];
+  double                       _Fpedigree[5];
   
   /**Absolute fitness values of the five pedigree class for the fixed selection model (lethal equivalents model).
     Fitness is computed as:  _FitnessFixModel[i] = _base_fitness * exp( -_letheq * _Fpedigree[i] ); */
-  double _FitnessFixModel[5];
+  double                       _FitnessFixModel[5];
   
   ///@}
   
@@ -84,10 +96,12 @@ class LCE_Selection_base : public virtual LifeCycleEvent
   friend class LCE_Breed_Selection;
   
 protected:
-  
-  double _letheq, _base_fitness;
-  double _mean_fitness, _max_fitness, _scaling_factor;
-  bool _is_local, _is_absolute;
+
+  double                       _base_fitness;
+  double                       _mean_fitness, _max_fitness, _scaling_factor;
+  bool                         _is_local,
+                               _is_absolute;
+
   /**Fitness counters, one for each pedigree class.*/
   double _fitness[5], _survival[5], _ind_cntr[5]; 
 
@@ -130,6 +144,7 @@ protected:
   /**Pointer to the function used to change the local phenotypic optima or its rate of change.
    May point to LCE_Selection_base::changeLocalOptima or LCE_Selection_base::set_std_rate_of_change.*/
   void (LCE_Selection_base::* _setNewLocalOptima) (void);
+
   ///@}
   
   LCE_SelectionSH* _stater;
@@ -213,6 +228,9 @@ public:
   /**Quadratic fitness surface, approximates the Gaussian model for weak selection and/or small deviation from the optimum.*/
   double getFitnessUnivariateQuadratic ( Individual* ind, unsigned int patch, unsigned int trait);
 
+  /**Returns the fitness of an individual following a Linear selection model with a single trait under selection.*/
+   double getFitnessUnivariateLinear (Individual* offsprg, unsigned int patch, unsigned int trait);
+
   /**Returns the fitness of an individual following the Gaussian selection model with one trait under selection.*/
   double getFitnessMultivariateGaussian (Individual* offsprg, unsigned int patch, unsigned int trait);
   
@@ -268,6 +286,12 @@ public:
    @param p the focal patch index*/
   void   setScalingFactorMaxGlobal (age_idx age, unsigned int p);
   
+  /**Sets the fitness scaling factor as the mean trait value in the patch to compute the
+   * fitness value in the linear selection model.
+   @param age the age-class index
+   @param p the focal patch index*/
+  void   setScalingFactorForLinearSelection (age_idx age, unsigned int p);
+
   /**Resets the fitness scaling factor equal to one.
     @param age the age-class index
     @param p the focal patch index*/

@@ -154,6 +154,11 @@ public:
   
   void unregisterTrait (trait_t trait);
   
+  /**Returns true if trait 'trait' has registered a genetic map, false otherwise
+   * @param trait The trait name to check for in the trait table.
+   */
+  bool checkRegisteredTrait (trait_t trait);
+
 //  void unregisterTrait_at (unsigned int traitIdx);
   
   /** Returns a vector of the loci where crossing-overs take place.*/
