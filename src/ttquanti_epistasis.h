@@ -31,61 +31,6 @@
 
 #include "ttquanti.h"
 
-
-
-// ------------------------------------------------------------------------------
-/**
-*  TProtoQuanti
- */
-// ------------------------------------------------------------------------------
-class TProtoQuantiEpistasis : public TProtoQuanti {
-
-public:
-
-  TProtoQuantiEpistasis                                          ();
-  TProtoQuantiEpistasis                                          (const TProtoQuantiEpistasis& T);
-  virtual ~TProtoQuantiEpistasis                                 ();
-
-  //implements TraitPrototype:
-  virtual void              reset                                () {TTProtoWithMap::reset();}
-  virtual TTQuanti*         hatch                                ();
-  virtual TProtoQuantiEpistasis* clone                           () {return new TProtoQuantiEpistasis(*this);}
-  virtual trait_t           get_type                             () const {return QUANT;}
-
-  //implementation of SimComponent:
-  virtual bool              setParameters                        ();
-  virtual void              loadFileServices                     ( FileServices* loader );
-  virtual void              loadStatServices                     ( StatServices* loader );
-  virtual bool              resetParameterFromSource             (std::string param, SimComponent* cmpt) {return false;}
-
-  // PUBLIC MEMBERS
-  bool                      setEpistasisParameters               ();
-  double                    get_epistatic_mean                   () {return _epistatic_mean;}
-  double                    get_epistatic_variance               () {return _epistatic_variance;}
-  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
-  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
-  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
-  unsigned int              get_num_epi_coefs                    () {return _num_epi_coefs;}
-  bool                      do_epistasis                         () {return _epistasis;}
-  const vector< double >&   get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
-  const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
-
-private:
-
-  // PRIVATE MEMBERS
-  bool                      _epistasis;
-  double                    _epistatic_mean,
-                            _epistatic_variance,
-                            _epistatic_prop_large,
-                            _epistatic_large_mean,
-                            _epistatic_large_variance;
-  unsigned int              _num_epi_coefs;
-  vector< double >          _epistatic_coefs_matrix;
-  TMatrix                   _epistatic_coefs_indices;
-
-
-};
-
 // ------------------------------------------------------------------------------
 /**
 *  TTQuanti_continuous_full_pleio : universal pleiotropy
@@ -93,13 +38,12 @@ private:
 // ------------------------------------------------------------------------------
 class TTQuanti_continuous_full_pleio_epistasis : public TTQuanti_continuous {
 
-  TProtoQuantiEpistasis*  _myEpistProto;
 
 public:
-  TTQuanti_continuous_full_pleio_epistasis() : TTQuanti_continuous(), _myEpistProto(0) {}
+  TTQuanti_continuous_full_pleio_epistasis() : TTQuanti_continuous() {}
 
   TTQuanti_continuous_full_pleio_epistasis(const TTQuanti_continuous_full_pleio_epistasis& TT) :
-    TTQuanti_continuous(TT), _myEpistProto(TT._myEpistProto) {}
+    TTQuanti_continuous(TT) {}
 
   virtual ~TTQuanti_continuous_full_pleio_epistasis() {}
 
@@ -124,13 +68,12 @@ public:
 // ------------------------------------------------------------------------------
 class TTQuanti_diallelic_full_pleio_epistasis : public TTQuanti_diallelic {
 
-  TProtoQuantiEpistasis*  _myEpistProto;
 
 public:
-  TTQuanti_diallelic_full_pleio_epistasis () : TTQuanti_diallelic(), _myEpistProto(0) {}
+  TTQuanti_diallelic_full_pleio_epistasis () : TTQuanti_diallelic() {}
 
   TTQuanti_diallelic_full_pleio_epistasis (const TTQuanti_diallelic_full_pleio_epistasis& TT) :
-    TTQuanti_diallelic(TT), _myEpistProto(TT._myEpistProto) {}
+    TTQuanti_diallelic(TT) {}
 
   virtual ~TTQuanti_diallelic_full_pleio_epistasis () {}
 
@@ -155,13 +98,11 @@ public:
 // ------------------------------------------------------------------------------
 class TTQuanti_continuous_no_pleio_epistasis : public TTQuanti_continuous {
 
-  TProtoQuantiEpistasis*  _myEpistProto;
-
 public:
-  TTQuanti_continuous_no_pleio_epistasis() : TTQuanti_continuous(), _myEpistProto(0) {}
+  TTQuanti_continuous_no_pleio_epistasis() : TTQuanti_continuous() {}
 
   TTQuanti_continuous_no_pleio_epistasis(const TTQuanti_continuous_no_pleio_epistasis& TT) :
-    TTQuanti_continuous(TT), _myEpistProto(TT._myEpistProto) {}
+    TTQuanti_continuous(TT) {}
 
   virtual ~TTQuanti_continuous_no_pleio_epistasis() {}
 
@@ -186,13 +127,11 @@ public:
 // ------------------------------------------------------------------------------
 class TTQuanti_diallelic_no_pleio_epistasis : public TTQuanti_diallelic {
 
-  TProtoQuantiEpistasis*  _myEpistProto;
-
 public:
-  TTQuanti_diallelic_no_pleio_epistasis() : TTQuanti_diallelic(), _myEpistProto(0) {}
+  TTQuanti_diallelic_no_pleio_epistasis() : TTQuanti_diallelic() {}
 
   TTQuanti_diallelic_no_pleio_epistasis(const TTQuanti_diallelic_no_pleio_epistasis& TT) :
-    TTQuanti_diallelic(TT), _myEpistProto(TT._myEpistProto) {}
+    TTQuanti_diallelic(TT) {}
 
   virtual ~TTQuanti_diallelic_no_pleio_epistasis() {}
 

@@ -33,215 +33,9 @@
 #include "Uniform.h"
 #include "utils.h"
 
-// ------------------------------------------------------------------------------
-
-//                             TProtoQuanti
-
-// ----------------------------------------------------------------------------------------
-// cstor
-// ----------------------------------------------------------------------------------------
-TProtoQuantiEpistasis::TProtoQuantiEpistasis() : TProtoQuanti(),
-        _epistasis(false),
-        _epistatic_mean(0),
-        _epistatic_variance(0),
-        _epistatic_prop_large(0),
-        _epistatic_large_mean(0),
-        _epistatic_large_variance(0),
-        _num_epi_coefs(0)
-{
-  // epistasis parameters
-  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_coefs", MAT, false, false, 0, 0, 0);
-}
-// ----------------------------------------------------------------------------------------
-// copy cstor
-// ----------------------------------------------------------------------------------------
-TProtoQuantiEpistasis::TProtoQuantiEpistasis(const TProtoQuantiEpistasis& T) : TProtoQuanti(T),
-        _epistasis(T._epistasis),
-        _epistatic_mean(T._epistatic_mean),
-        _epistatic_variance(T._epistatic_variance),
-        _epistatic_prop_large(T._epistatic_prop_large),
-        _epistatic_large_mean(T._epistatic_large_mean),
-        _epistatic_large_variance(T._epistatic_large_variance),
-        _num_epi_coefs(T._num_epi_coefs)
-{
-  _epistatic_coefs_indices.copy(T._epistatic_coefs_indices);
-  _epistatic_coefs_matrix.assign(T._epistatic_coefs_matrix.begin(), T._epistatic_coefs_matrix.end());
-}
-// ----------------------------------------------------------------------------------------
-// setParameters
-// ----------------------------------------------------------------------------------------
-bool TProtoQuantiEpistasis::setParameters()
-{
-#ifdef _DEBUG_
-  message("Trait quant_epistasis::setting parameters\n");
-#endif
-
-  if( !TProtoQuanti::setParameters() ) return false;
-
-  //---------------------------------------------------------------------------------------
-  // EPISTASIS
-  if( !setEpistasisParameters() ) return false;
-
-  return true;
-}
-// ----------------------------------------------------------------------------------------
-// hatch
-// ----------------------------------------------------------------------------------------
-TTQuanti* TProtoQuantiEpistasis::hatch()
-{
-  TTQuanti* kid;
-
-  if(_pleio_type == 0) { //non-pleiotropic cases
-
-    if(_allele_model <= 2)
-      if(_diallele_datatype == "byte")
-        kid = new TTQuanti_diallelic_no_pleio();
-      else
-        kid = new TTQuanti_diallelic_bitstring_no_pleio();
-    else
-      kid = new TTQuanti_continuous_no_pleio();
-
-  } else if (_pleio_type == 1) { //full-pleiotropic cases
-
-    if(_allele_model <= 2)
-      if(_diallele_datatype == "byte")
-        kid = new TTQuanti_diallelic_full_pleio();
-      else
-        kid = new TTQuanti_diallelic_bitstring_full_pleio();
-    else
-      kid = new TTQuanti_continuous_full_pleio();
-
-  } else {  // variable pleiotropy cases
-
-    if(_allele_model <= 2)
-      if(_diallele_datatype == "byte")
-        kid = new TTQuanti_diallelic_var_pleio();
-      else
-        kid = new TTQuanti_diallelic_bitstring_var_pleio();
-    else
-      kid = new TTQuanti_continuous_var_pleio();
-  }
-
-  kid->set_proto(this);
-
-  return kid;
-}
-// ----------------------------------------------------------------------------------------
-// TProtoQuanti::setEpistasisParameters
-// ----------------------------------------------------------------------------------------
-bool TProtoQuantiEpistasis::setEpistasisParameters()
-{
-
-  _epistasis = false;
-
-  if(get_parameter("quanti_epistatic_mean")->isSet()) {
-    _epistatic_mean = get_parameter_value("quanti_epistatic_mean");
-    _epistasis = true;
-  }
-  else
-    _epistatic_mean = 0;
-
-  if(get_parameter("quanti_epistatic_variance")->isSet()) {
-    _epistatic_variance = sqrt(get_parameter_value("quanti_epistatic_variance"));
-    _epistasis = true;
-  }
-  else
-    _epistatic_variance = 0;
-
-  if(get_parameter("quanti_epistatic_prop_large")->isSet())
-    _epistatic_prop_large = get_parameter_value("quanti_epistatic_prop_large");
-  else
-    _epistatic_prop_large = 0;
-
-  if(get_parameter("quanti_epistatic_large_mean")->isSet())
-    _epistatic_large_mean = get_parameter_value("quanti_epistatic_large_mean");
-  else
-    _epistatic_large_mean = 0;
-
-  if(get_parameter("quanti_epistatic_large_variance")->isSet())
-    _epistatic_large_variance = sqrt(get_parameter_value("quanti_epistatic_large_variance"));
-  else
-    _epistatic_large_variance = 0;
-
-  if(get_parameter("quanti_epistatic_coefs")->isSet())
-    _epistasis = true;
-
-  if (!_epistasis)  return true; // exit normally, there is no epistasis to deal with
-
-  // set epistatic coefficients:
-  if(get_parameter("quanti_epistatic_coefs")->isSet()) {
-
-    TMatrix readEpiCoefs;
-    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
-
-    if(readEpiCoefs.nrows() > 1)
-      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
-
-    unsigned int num_interact = _numLoci*(_numLoci-1)/2.0; //num of pairwise interactions
-
-    if(readEpiCoefs.ncols() != num_interact){
-
-      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\" "
-          "must equal the total number of pairwise locus interactions (%i for %i loci).\n", num_interact, _numLoci);
-
-    } else {
-
-      for (unsigned int i = 0; i < readEpiCoefs.ncols(); i++)
-        _epistatic_coefs_matrix[i] = readEpiCoefs.get(0,i);
-
-      _num_epi_coefs = _epistatic_coefs_matrix.size();
-    }
-
-
-  }
-  else {
-
-    _num_epi_coefs = nChooseK(_num_locus, 2);
-    _epistatic_coefs_matrix = vector<double>(_num_epi_coefs, 0.0);
-
-    for (unsigned int i = 0; i < _num_epi_coefs; i++)
-      _epistatic_coefs_matrix[i] = _epistatic_mean + RAND::Gaussian(_epistatic_variance);
-  }
-
-  if (_epistatic_large_mean || _epistatic_large_variance) {
-    unsigned int quantiLargeNum = (unsigned int) floor(_epistatic_prop_large * _num_epi_coefs);
-    for (unsigned int i = 0; i < quantiLargeNum; i++) {
-      unsigned int randLoc = RAND::Uniform(_num_epi_coefs);
-      _epistatic_coefs_matrix[randLoc] = _epistatic_large_mean + RAND::Gaussian(_epistatic_large_variance);
-    }
-  }
-
-  //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
-  //  and has dimensions nbCoefs x 2
-  _epistatic_coefs_indices = nChooseKVec(_num_locus, 2);
-
-  if(!get_parameter("quanti_epistatic_coefs")->isSet()) {
-    //  Record the epistatic coefficients
-    ostringstream coefs;
-    coefs << "{{";
-
-    for (unsigned int i = 0; i < _num_epi_coefs-1; i++)
-      coefs << _epistatic_coefs_matrix[i] << ", ";
-    coefs << _epistatic_coefs_matrix[_num_epi_coefs-1];
-
-    coefs << "}}";
-
-    Param* coefsParam = get_parameter("quanti_epistatic_coefs");
-    coefsParam->setArg(coefs.str());
-    coefsParam->setIsSet(true);
-  }
-
-  return true;
-}
-
 // ----------------------------------------------------------------------------------------
 
-//                              TTQuanti_continuous_full_pleio_epistasis
+//                        TTQuanti_continuous_full_pleio_epistasis
 
 // ----------------------------------------------------------------------------------------
 // ----------------------------------------------------------------------------------------
@@ -289,8 +83,8 @@ inline double TTQuanti_continuous_full_pleio_epistasis::get_epistatic_genotype (
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myEpistProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myEpistProto->get_epi_coefs();
+  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
+  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
@@ -393,6 +187,27 @@ inline void TTQuanti_continuous_full_pleio_epistasis::init_sequence ()
     } // end for_num_locus
   } // end if_doInit == 1
 
+  // random deviate to initial additive effect
+  if(_myProto->get_doInitMutation() == 2) {
+
+    double initSD[_myProto->get_num_traits()];
+
+    for(unsigned int j = 0; j < _myProto->get_num_traits(); j++) {
+      initSD[j] = sqrt(_myProto->get_init_variance(j) / (2*_myProto->get_num_locus()) );
+    }
+
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) {
+
+      pos = i * _myProto->get_num_traits();
+
+      for(unsigned int j = 0; j < _myProto->get_num_traits(); j++) {
+        _sequence[0][pos] += RAND::Gaussian(initSD[j]);
+        _sequence[1][pos] += RAND::Gaussian(initSD[j]);
+        pos++;
+      }
+    } // end for_num_locus
+  } // end if_doInit == 2
+
 //  cout<<" TTQuanti_continuous_full_pleio_epistasis::init_sequence::end\n";
 }
 // ----------------------------------------------------------------------------------------
@@ -401,7 +216,7 @@ inline void TTQuanti_continuous_full_pleio_epistasis::init_sequence ()
 void TTQuanti_continuous_full_pleio_epistasis::show_up  ()
 {
   message("\
-          Trait's type: QUANTI (continuous, full pleiotropy)\n\
+          Trait's type: QUANTI (continuous, full pleiotropy with epistasis)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
@@ -481,8 +296,8 @@ inline double TTQuanti_diallelic_full_pleio_epistasis::get_epistatic_genotype (c
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myEpistProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myEpistProto->get_epi_coefs();
+  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
+  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
@@ -542,15 +357,18 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
+//
+//    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
+//
+//      chrm = RAND::RandBool();
+//
+//      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
+//      _sequence[ !chrm ][ i ] = 0;
+//
+//    }
 
-    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
-
-      chrm = RAND::RandBool();
-
-      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
-      _sequence[ !chrm ][ i ] = 0;
-
-    }
+    memset(_sequence[0], 0, _myProto->get_seq_length());
+    memset(_sequence[1], 0, _myProto->get_seq_length());
 
   } else  if (_myProto->get_doInitMutation() == 1) {
 
@@ -587,7 +405,7 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
 void TTQuanti_diallelic_full_pleio_epistasis::show_up  ()
 {
   message("\
-          Trait's type: QUANTI (diallelic, full pleiotropy)\n\
+          Trait's type: QUANTI (diallelic, full pleiotropy with epistasis)\n\
           traits: %i\n\
           loci: %i\n\
           seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
@@ -618,7 +436,7 @@ void TTQuanti_diallelic_full_pleio_epistasis::show_up  ()
 }
 // ----------------------------------------------------------------------------------------
 
-//                              TTQuanti_continuous_no_pleio_epistasis
+//                         TTQuanti_continuous_no_pleio_epistasis
 
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
@@ -664,8 +482,8 @@ inline double TTQuanti_continuous_no_pleio_epistasis::get_epistatic_genotype (co
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myEpistProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myEpistProto->get_epi_coefs();
+  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
+  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
@@ -721,7 +539,7 @@ inline void TTQuanti_continuous_no_pleio_epistasis::init_sequence ()
   //options:
   //0: no variation, init value = (trait value)/(2*_num_locus)
   //1: init value = (trait value)/(2*_num_locus) + 1 mutation/locus
-  //2: only di-allelic
+  //2: init value = (trait value)/(2*_num_locus) + random deviate ~N(0, _init_variance/2*_num_locus)
 
   //Note: the initial values may have been set individually by LCE_quanti
   //      it wouldn't make sense then to store the init values in the prototype
@@ -730,16 +548,24 @@ inline void TTQuanti_continuous_no_pleio_epistasis::init_sequence ()
   //      to the other, so we use a local variable
 
 
-  //set the allele values from the trait values
-  double myinit;
+  double myinit, initSD;
   for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i){ // process trait-wise
 
     myinit = _myProto->get_init_value(i) / (2 * _myProto->get_num_locus(i)); //divide by num loci affecting that trait
+    initSD = sqrt(_myProto->get_init_variance(i)/(2*_myProto->get_num_locus(i)));
 
     for(unsigned int j = 0, pos = _myProto->get_locus_seq_pos(0, i); j < _myProto->get_num_locus(i); ++j, ++pos){
       //cout << "\t_init_value after after: " << myinit << endl;
       _sequence[0][ pos ] = myinit;
       _sequence[1][ pos ] = myinit;
+    }
+
+    if(_myProto->get_doInitMutation() == 2) {
+      // add a random deviate from a Normal distribution
+      for(unsigned int j = 0, pos = _myProto->get_locus_seq_pos(0, i); j < _myProto->get_num_locus(i); ++j, ++pos){
+        _sequence[0][ pos ] += RAND::Gaussian(initSD);
+        _sequence[1][ pos ] += RAND::Gaussian(initSD);
+      }
     }
   }
 
@@ -797,7 +623,7 @@ void TTQuanti_continuous_no_pleio_epistasis::show_up  ()
 }
 // ----------------------------------------------------------------------------------------
 
-//                             TTQuanti_diallelic_no_pleio_epistasis
+//                         TTQuanti_diallelic_no_pleio_epistasis
 
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
@@ -847,8 +673,8 @@ inline double TTQuanti_diallelic_no_pleio_epistasis::get_epistatic_genotype (con
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myEpistProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myEpistProto->get_epi_coefs();
+  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
+  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
@@ -895,22 +721,25 @@ inline void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_1locus (sex_t S
 inline void TTQuanti_diallelic_no_pleio_epistasis::init_sequence ()
 {
   //options:
-  //0: no variation, init value = one of each allele, mean value is average genotype
+  //0: no variation, all allele are set to allele 0
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
 
   if (_myProto->get_doInitMutation() == 0){
+//
+//    bool chrm = false;
+//
+//    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
+//
+//      chrm = RAND::RandBool(); //vary the position of + and - alleles among loci
+//
+//      _sequence[ chrm  ][ i ] = 1;
+//      _sequence[ !chrm ][ i ] = 0;
+//    }
 
-    bool chrm = false;
-
-    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
-
-      chrm = RAND::RandBool(); //vary the position of + and - alleles among loci
-
-      _sequence[ chrm  ][ i ] = 1;
-      _sequence[ !chrm ][ i ] = 0;
-    }
+    memset(_sequence[0], 0, _myProto->get_seq_length());
+    memset(_sequence[1], 0, _myProto->get_seq_length());
 
   } else  if (_myProto->get_doInitMutation() == 1) {
 
