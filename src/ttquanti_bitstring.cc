@@ -281,21 +281,12 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_1locus (sex_t S
 inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
 {
   //options:
-  //0: no variation, init value = one of each allele, mean value is average genotype
+  //0: no variation, all alleles set to 0
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
 
-  if (_myProto->get_doInitMutation() == 0){
-
-    //  the bitstrings are initialized with 0, we flip one of the bits, randomly
-    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
-
-      _sequence[RAND::RandBool()][ i ].flip(); // vary the position of + and - alleles among loci
-
-    }
-
-  } else  if (_myProto->get_doInitMutation() == 1) {
+  if (_myProto->get_doInitMutation() == 1) {
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
 
@@ -309,11 +300,8 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) { // process trait-wise
-      // no need to set to 0 since it was initialized that way
-//      if (i % 2 == 0){
-//        _sequence[0][ i ] = _myProto->get_allele_value(i, 0); //set with the positive allele value
-//        _sequence[1][ i ] = _myProto->get_allele_value(i, 0);
-//      }
+      // no need to set alleles to 0 since it was initialized that way
+
       if(i%2) { // odd locus
         _sequence[1][ i ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
         _sequence[0][ i ].flip(); // = _myProto->get_allele_value(i, 1);
@@ -350,13 +338,13 @@ void TTQuanti_diallelic_bitstring_no_pleio::show_up  ()
     message("\n[0]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 
@@ -431,8 +419,10 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t
 
   size_t pos = _myProto->get_locus_start_pos(at);
 
-  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i)
-    _sequence[SEX][pos] = orig[pos++];
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
+    _sequence[SEX][pos] = orig[pos];
+    pos++;
+  }
 
 //  _sequence[SEX].copy(orig, start_pos, start_pos + _myProto->get_num_traits());
 }
@@ -442,21 +432,12 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t
 inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
 {
   //options:
-  //0: no variation, init value = one of each allele, mean value is average genotype
+  //0: no variation, all alleles set to 0
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
 
-  if (_myProto->get_doInitMutation() == 0){
-
-    //  the bitstrings are initialized with 0, we flip one of the bits, randomly
-    for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
-
-      _sequence[RAND::RandBool()][ i ].flip(); // vary the position of + and - alleles among loci
-
-    }
-
-  } else  if (_myProto->get_doInitMutation() == 1) {
+  if (_myProto->get_doInitMutation() == 1) {
 
     for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
 
@@ -507,13 +488,13 @@ void TTQuanti_diallelic_bitstring_full_pleio::show_up  ()
     message("\nt%i (%i loci):\n[0]: ",i+1, _myProto->get_num_locus(i));
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 
@@ -604,8 +585,10 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t 
 
   size_t pos = _myProto->get_locus_start_pos(at);
 
-  for(unsigned int i = 0; i < _myProto->get_locus_PD(at); ++i)
-    _sequence[SEX][pos] = orig[pos++];
+  for(unsigned int i = 0; i < _myProto->get_locus_PD(at); ++i) {
+    _sequence[SEX][pos] = orig[pos];
+    pos++;
+  }
 
 }
 // ----------------------------------------------------------------------------------------
@@ -614,21 +597,12 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t 
 inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
 {
   //options:
-  //0: no variation, init value = one of each allele, mean value is average genotype
+  //0: no variation, all alleles set to 0
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
 
-  if (_myProto->get_doInitMutation() == 0){
-
-    //  the bitstrings are initialized with 0, we flip one of the bits, randomly
-    for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
-
-      _sequence[RAND::RandBool()][ i ].flip(); // vary the position of + and - alleles among loci
-
-    }
-
-  } else  if (_myProto->get_doInitMutation() == 1) {
+  if (_myProto->get_doInitMutation() == 1) {
 
     for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
 
@@ -644,10 +618,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
     for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
-        //      if (i % 2 == 0){
-        //        _sequence[0][ i ] = _myProto->get_allele_value(i, 0); //set with the positive allele value
-        //        _sequence[1][ i ] = _myProto->get_allele_value(i, 0);
-        //      }
+
         if(i%2) { // odd locus
           _sequence[1][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
           _sequence[0][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1);
@@ -684,13 +655,13 @@ void TTQuanti_diallelic_bitstring_var_pleio::show_up  ()
     message("\n[0]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
-      message("%.3f,",_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+      message("%.3f,", (double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 

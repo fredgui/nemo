@@ -1862,7 +1862,7 @@ The values will be recycled among loci.", tmp_mat.ncols(), _num_locus);
 bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance ()
 {
 
-  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality: ");
+//  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality: ");
 
   if(get_parameter("quanti_mutation_variance")->isMatrix()) {
 
@@ -1874,7 +1874,7 @@ bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance ()
 
     get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
 
-    message("%i x %i\n",tmp.nrows(), tmp.ncols());
+//    message("%i x %i\n",tmp.nrows(), tmp.ncols());
 
     if(tmp.nrows() > 1) {
       error("\"quanti_mutation_variance\" must be an array with a single row and as many columns as the number of loci.\
@@ -1897,7 +1897,7 @@ The values will be recycled among loci.\n", tmp.ncols(), _num_locus);
 
     _mutation_sigma.reset(_num_locus, _num_traits);
 
-    message("quant::setting locus-specific mutation variance\n");
+//    message("quant::setting locus-specific mutation variance\n");
 
     // copy the values for each locus to all traits equally
     for(unsigned int i = 0; i < _num_locus; ++i) {
@@ -1910,7 +1910,7 @@ The values will be recycled among loci.\n", tmp.ncols(), _num_locus);
 
   } else { // not a matrix but a single value, the matrix has a single row
 
-    message("1 x 1\nquant::setting equal mutation variance on all traits and for all loci\n");
+//    message("1 x 1\nquant::setting equal mutation variance on all traits and for all loci\n");
 
     if(get_parameter_value("quanti_mutation_variance") < 0)
       return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
@@ -1931,7 +1931,7 @@ The values will be recycled among loci.\n", tmp.ncols(), _num_locus);
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
 {
-  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality for non-pleiotropic loci: ");
+//  message("quant::found \"quanti_mutation_variance\" in input, checking dimensionality for non-pleiotropic loci: ");
 
   if(get_parameter("quanti_mutation_variance")->isMatrix()) {
 
@@ -1939,7 +1939,7 @@ bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
 
     get_parameter("quanti_mutation_variance")->getMatrix(&tmp);
 
-    message("%i x %i\n",tmp.nrows(), tmp.ncols());
+//    message("%i x %i\n",tmp.nrows(), tmp.ncols());
 
     if(tmp.nrows() > _num_traits)
       return error("\"quanti_mutation_variance\" has more rows than the number of traits for non-pleiotropic loci. Ignoring extra rows.\n", tmp.nrows());
@@ -1948,13 +1948,13 @@ bool TProtoQuanti::setMutationSigmaFromQuantiMutationVariance_no_pleio ()
       return error("\"quanti_mutation_variance\" has more columns than the number of loci. The matrix has %i columns.\n", tmp.ncols());
 
     if(tmp.ncols() < _num_locus || tmp.nrows() < _num_traits)
-      message("quant::\"quanti_mutation_variance\" received less values than expected from the number of loci or traits. \
+      warning("quant::\"quanti_mutation_variance\" received less values than expected from the number of loci or traits. \
 The values will be recycled among loci and traits.\n");
 
     // using an array means the mutation effect size is different among loci
     // we do not look at locus-specific pleiotropy here, but set the matrix to the maximum pleiotropic degree = num traits
 
-    message("quant::setting locus-specific mutation variance for non-pleiotropic loci\n");
+//    message("quant::setting locus-specific mutation variance for non-pleiotropic loci\n");
 
     _mutation_sigma.reset(_num_locus, 1); //each locus is affecting one trait only
 
@@ -1976,7 +1976,7 @@ The values will be recycled among loci and traits.\n");
 
   } else { // not a matrix but a single value, the matrix has a single row
 
-    message("1 x 1\nquant::setting equal mutation variance across all quantitative loci\n");
+//    message("1 x 1\nquant::setting equal mutation variance across all quantitative loci\n");
 
     if(get_parameter_value("quanti_mutation_variance") < 0)
       return error("quant::value assigned to \"quanti_mutation_variance\" must by > 0.\n");
@@ -1997,7 +1997,7 @@ The values will be recycled among loci and traits.\n");
 // ----------------------------------------------------------------------------------------
 bool TProtoQuanti::readMatrixFromQuantiMutationMatrix  (vector<vector<double>>& varmat)
 {
-  message("quant::found \"quanti_mutation_matrix\" in input, analyzing the matrix for pleiotropic loci\n");
+//  message("quant::found \"quanti_mutation_matrix\" in input, analyzing the matrix for pleiotropic loci\n");
 
   get_parameter("quanti_mutation_matrix")->getVariableMatrix(&varmat);
 
@@ -2030,8 +2030,8 @@ i+1, _num_traits, _num_traits, _num_traits + numCovariance);
   // assess if locus-specific matrices have been provided:
   if(numRows == _num_traits && maxNumEl == _num_traits && !rowsAreDifferent) {
 
-    if(_pleio_type == 1)
-      message("quant::\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix. It will be used for all loci equally.\n");
+//    if(_pleio_type == 1)
+//      message("quant::\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix. It will be used for all loci equally.\n");
 
     if(_pleio_type == 2)
       warning("\"quanti_mutation_matrix\" is a single square, num. traits x num. traits matrix but loci have variable pleiotropy. \
@@ -2041,7 +2041,7 @@ The matrix will be interpreted as a set of locus-specific mutation matrices.");
 
   } else {
 
-    message("quant::\"quanti_mutation_matrix\" is not a square, num. traits x num. traits matrix. Rows will be treated as locus-specific mutation matrices.");
+//    message("quant::\"quanti_mutation_matrix\" is not a square, num. traits x num. traits matrix. Rows will be treated as locus-specific mutation matrices.");
 
     if( numRows > _num_locus )
       return error("\"quanti_mutation_matrix\" has too many rows, it must be a matrix with max num. rows = \"quanti_loci\" or \"quanti_traits\" \n");
@@ -2610,74 +2610,6 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
 
     xover++;
   }
-
-  // c is the chromosome number
-  // stride is the number of loci considered so-far, sum of chromosome loci
-  // rec is the number of x-over done so-far
-//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    //the copy of the chromosome with which with start
-//    flipper = firstRecPos[c];
-//
-//    //number of loci to consider, including previous chromosomes
-//    cEnd = cStart + _numLociPerChrmsm[c] ;
-//
-//    //last locus at which a x-over happened, will be first position on current chromosome
-//    prevLoc = cStart;
-//
-//    num_copied = 0;
-//
-//#ifdef _REC_DEBUG_
-//    cout<<"   --chrm "<<c<<", start="<<cStart<<", end="<<cEnd<<" (rec="<<rec<<"; rec pos = "<<recTable[rec]<<")"<<", side="<<firstRecPos[c]<<endl;
-//#endif
-//
-//    // zip forward if x-over on previous chrm were past the last locus on previous chrm
-//    // we need to catch up with position in the current chrm without changing the flipper
-//    while(recTable[rec] == cStart) rec++;
-//
-//    // copy blocs of loci between x-over points on current chromosome
-//    // skip x-over if locus is not on this chromosome but a latter one (junction pos > cEnd)
-//    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
-//
-//      //skip recombination events that would lead to copying 0 byte because even num x-over at same locus
-//      if(recTable[rec] == prevLoc){
-//        //but switch side for next bloc to copy on this chromosome
-//        //absolutely necessary to be in sync with other traits on the map
-//        flipper = !flipper;
-//        continue;
-//      }
-//
-//
-//#ifdef _REC_DEBUG_
-//      cout<< "   ["<<rec<<"] copy seq from "<<prevLoc<<" to "<<recTable[rec]
-//          <<" ("<<(recTable[rec] - prevLoc)<<" loc) ("<<(recTable[rec] - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<std::endl;
-//#endif
-//
-//      ind->copy_sequence_block(SEX, flipper, prevLoc, recTable[rec], parent);
-//
-//      num_copied += recTable[rec] - prevLoc;
-//
-//      //update the starting locus to the next recombination point
-//      prevLoc = recTable[rec];
-//
-//      //switch side for next bloc to copy on this chromosome
-//      flipper = !flipper;
-//    }
-//
-//#ifdef _REC_DEBUG_
-//    cout << "   --copy til end of chrmsm from "<<prevLoc<<" to "<<cEnd
-//        <<" ("<<(cEnd - prevLoc)<<" loc) ("<<(cEnd - prevLoc)*_sizeofLocusType<<"B) on side "<<flipper<<endl;
-//#endif
-//
-//    ind->copy_sequence_block(SEX, flipper, prevLoc, cEnd, parent);
-//
-//    num_copied += cEnd - prevLoc;
-//
-//    if(num_copied != _numLociPerChrmsm[c]) error("number of loci copied on chromosome %i is %i != %i\n",c, num_copied, _numLociPerChrmsm[c]);
-//
-//    cStart += _numLociPerChrmsm[c];
-//  }
-
 }
 // ----------------------------------------------------------------------------------------
 // inherit_low
@@ -2696,276 +2628,6 @@ inline void TProtoQuanti::inherit_free (sex_t SEX, TTQuanti* ind, const TTQuanti
 
   // note that more than one value may be copied at a time because of pleiotropy
 }
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_free_full_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-//  unsigned int bloc;
-//
-//  assert(_all_chooser);
-//
-//  for(unsigned int i = 0; i < _num_locus; ++i)
-//    _all_chooser[i] = RAND::RandBool();
-//
-//  for(unsigned int i = 0; i < _num_locus; ++i) {
-//
-//    bloc = i*_num_traits;
-//
-//    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locusByteSize);
-//
-//  }
-//}
-// ----------------------------------------------------------------------------------------
-// inherit
-// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_free_var_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-//  unsigned int bloc;
-//
-//  assert(_all_chooser);
-//
-//  for(unsigned int i = 0; i < _num_locus; ++i)
-//    _all_chooser[i] = RAND::RandBool();
-//
-//  for(unsigned int i = 0; i < _num_locus; ++i) {
-//
-//    bloc = _locus_table[i][0];
-//
-//    memcpy(&seq[bloc], &parent[ _all_chooser[i] ][bloc], _locus_table[i][1]*_sizeofLocusType);
-//  }
-//}
-//// ----------------------------------------------------------------------------------------
-//// inherit
-//// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_free_no_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-//  for(unsigned int i = 0; i < _num_locus; ++i) {
-//    seq[i] = parent[ RAND::RandBool() ][i];
-//  }
-//}
-//// ----------------------------------------------------------------------------------------
-//// inherit
-//// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_low_full_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-//  bool flipper;
-//
-//  //the table containing the loci at which x-overs happen
-//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-//
-//  //the table containing which homologous chromosome copy we start with, for each chromosome
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-//
-//  //number of x-overs
-//  unsigned int nbRec = recTable.size();
-//
-//  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-//
-//  // c is the chromosome number
-//  // stride is the number of loci considered so-far, sum of chromosome loci
-//  // rec is the number of x-over done so-far
-//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    //the copy of the chromosome with which with start
-//    flipper = firstRecPos[c];
-//
-//    //number of loci to consider, including previous chromosomes
-//    cEnd = cStart + _numLociPerChrmsm[c];
-//
-//    //last locus at which a x-over happened, will be first position on current chromosome
-//    prevLoc = cStart;
-//
-//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-//
-//    // copy blocs of loci between x-over points on current chromosome
-//    // skip it if locus is not on this chromosome but a latter one
-//    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
-//
-//      // start position of the bloc of values to copy (_num_traits values per locus)
-//      prev_bloc = prevLoc * _num_traits;
-//
-//      // size of the bloc to copy in number of values in the sequence array
-//      cpy_bloc = (recTable[rec] - prevLoc) * _num_traits;
-//
-//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-//      // copy the bloc of values
-//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//      //update the starting locus to the next recombination point
-//      prevLoc = recTable[rec];
-//
-//      //switch side for next bloc to copy on this chromosome
-//      flipper = !flipper;
-//    }
-//
-//    prev_bloc = prevLoc * _num_traits;
-//
-//    cpy_bloc = (cEnd - prevLoc) * _num_traits;
-//
-//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-//
-//    //copy what's left between the last x-over point and the end of the chrmsme
-//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//    cStart += _numLociPerChrmsm[c];
-//  }
-//  //  cout<<" done"<<endl;
-//}
-//// ----------------------------------------------------------------------------------------
-//// inherit
-//// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_low_var_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-////    cout << " TProtoQuanti::inherit_low_var_pleio\n";
-//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-//  bool flipper;
-//
-//  //the table containing the loci at which x-overs happen
-//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-//
-//  //the table containing which homologous chromosome copy we start with, for each chromosome
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-//
-//  //number of x-overs
-//  unsigned int nbRec = recTable.size();
-//
-//  //  cout << "TProtoQuanti::inherit_var_pleio; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-//
-//  // c is the chromosome number
-//  // stride is the number of loci considered so-far, sum of chromosome loci
-//  // rec is the number of x-over done so-far
-//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    //the copy of the chromosome with which with start
-//    flipper = firstRecPos[c];
-//
-//    //number of loci copied so-far, including previous chromosomes
-//    cEnd = cStart + _numLociPerChrmsm[c];
-//
-//    //last locus at which a x-over happened, will be first position on current chromosome
-//    prevLoc = cStart;
-//
-//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-//
-//    // copy blocs of loci until x-over point (to the left of it) on current chromosome
-//    // skip it if locus is not on this chromosome but a latter one
-//    for(; recTable[rec] < cEnd && rec < nbRec; ++rec) {
-//
-//      // start position of the bloc of values to copy (_num_traits values per locus)
-//      prev_bloc = _locus_table[prevLoc][0];
-//
-//      // size of the bloc to copy in number of allelic values
-//      cpy_bloc = 0;
-//      for (unsigned int i = prevLoc; i < recTable[rec]; ++i){
-//        cpy_bloc += _locus_table[i][1];
-//      }
-//
-//      // for each locus between current x-over and previous x-over sum their pleiotropic degrees
-//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-//
-//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//      //update the starting locus to the next recombination point
-//      prevLoc = recTable[rec];
-//
-//      //switch side for next bloc to copy on this chromosome
-//      flipper = !flipper;
-//    }
-//
-//    prev_bloc = _locus_table[prevLoc][0]; // for non-universal pleiotropy
-//
-//    cpy_bloc = 0;
-//    for (unsigned int i = prevLoc; i < cEnd; ++i){ // for non-universal pleiotropy
-//      cpy_bloc += _locus_table[i][1];
-//    }
-//
-//    // for each locus between prevLoc and end of chrmsm sum their pleiotropic degrees
-//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-//
-//    //copy what's left between the last x-over point and the end of the chrmsme
-//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//    cStart += _numLociPerChrmsm[c];
-//  }
-////  cout << " TProtoQuanti::inherit_low_var_pleio::end\n";
-//}
-//// ----------------------------------------------------------------------------------------
-//// inherit
-//// ----------------------------------------------------------------------------------------
-//inline void TProtoQuanti::inherit_low_no_pleio (sex_t SEX, double* seq, const double** parent)
-//{
-//  unsigned int prevLoc = 0, cEnd = 0, prev_bloc, cpy_bloc;
-//  bool flipper;
-//
-//  //the table containing the loci at which x-overs happen
-//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-//
-//  //the table containing which homologous chromosome copy we start with, for each chromosome
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-//
-//  //number of x-overs
-//  unsigned int nbRec = recTable.size();
-//
-//  //  cout << "TProtoQuanti::inherit; sex="<<SEX<<"; nb Rec = "<<nbRec;//<<endl;
-//
-//  // c is the chromosome number
-//  // stride is the number of loci considered so-far, sum of chromosome loci
-//  // rec is the number of x-over done so-far
-//  for(unsigned int c = 0, cStart = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    //the copy of the chromosome with which with start
-//    flipper = firstRecPos[c];
-//
-//    //number of loci to consider, including previous chromosomes
-//    cEnd = cStart + _numLociPerChrmsm[c];
-//
-//    //last locus at which a x-over happened, will be first position on current chromosome
-//    prevLoc = cStart;
-//
-//    //    cout<<"chrm "<<c<<" side="<<firstRecPos[c]<<endl;
-//
-//    // copy blocs of loci between x-over points on current chromosome
-//    // skip it if locus is not on this chromosome but a latter one
-//    for(; recTable[rec] < cEnd && rec < nbRec; rec++) {
-//
-//      // start position of the bloc of values to copy
-//      prev_bloc = prevLoc;
-//
-//      // size of the bloc to copy in number of values in the sequence array
-//      cpy_bloc = (recTable[rec] - prevLoc);
-//
-//      //      cout<<"copy seq from "<<prevLoc<<"("<<prev_bloc<<") to "<<recTable[rec]
-//      //      <<"("<<(recTable[rec] - prevLoc)<<" loc) ("<<cpy_bloc*_sizeofLocusType<<"B) side "<<flipper<<endl;
-//      // copy the bloc of values
-//      memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//      //update the starting locus to the next recombination point
-//      prevLoc = recTable[rec];
-//
-//      //switch side for next bloc to copy on this chromosome
-//      flipper = !flipper;
-//    }
-//
-//    prev_bloc = prevLoc;
-//
-//    cpy_bloc = (cEnd - prevLoc);
-//
-//    //    cout << "copy end of chrmsm from "<<prevLoc<<" to "<<chrm_bloc
-//    //         <<"("<<(chrm_bloc - prevLoc)<<" loc) on side "<<flipper<<endl;
-//
-//    //copy what's left between the last x-over point and the end of the chrmsme
-//    memcpy(&seq[prev_bloc], &parent[flipper][prev_bloc], cpy_bloc * _sizeofLocusType);
-//
-//    cStart += _numLociPerChrmsm[c];
-//  }
-//  //  cout<<" done"<<endl;
-//}
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
