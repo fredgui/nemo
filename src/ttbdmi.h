@@ -53,20 +53,25 @@ class TProtoBDMI : public TTProtoWithMap {
   
   bool _isHaploid;
   unsigned int _num_locus;
+  unsigned int _npair;
   double _mut_rate;
   double _genomic_mut_rate;
   double _recomb_rate;
   double* _init_freq;
   bool    _isInitSet;
-  static unsigned int _diploGenotTableCoding[3][3];
+  static unsigned int _diploGenotTableCoding3x3[3][3];
+  static unsigned int _diploGenotTableCoding4x4[4][4];
   
   void   (TT_BDMI::* _inherit_func_ptr)  (const TTrait*, const TTrait*);
+  void   (TProtoBDMI::* _gamete_recomb_func_ptr)  (sex_t SEX, bitstring& seq, const bitstring* parent);
   void   (TT_BDMI::* _mutation_func_ptr) (void);
   double (TT_BDMI::* _viability_func_ptr) (void);
 
-  TMatrix *_genoTable;
+  TMatrix _genoTable;
   TTBDMI_SH* _stater;
   TTBDMI_FH* _writer;
+
+  friend class TT_BDMI;
   
 public:
   
@@ -74,35 +79,37 @@ public:
   TProtoBDMI(const TProtoBDMI& TP);
   virtual ~TProtoBDMI();
   
-  int             get_num_locus     ( )  {return _num_locus;}
-  double          get_mut_rate     ( )  {return _mut_rate;}
-  bool            isHaploid        ( )  {return _isHaploid;}
-  void            set_init_freq    (double* val, unsigned int size);
-  double          get_init_freq    (unsigned int i) {return _init_freq[i];}
-  bool            isInitSet        ( )  {return _isInitSet;}
+  int                       get_num_locus     ( )  {return _num_locus;}
+  double                    get_mut_rate     ( )  {return _mut_rate;}
+  bool                      isHaploid        ( )  {return _isHaploid;}
+  void                      set_init_freq    (double* val, unsigned int size);
+  double                    get_init_freq    (unsigned int i) {return _init_freq[i];}
+  bool                      isInitSet        ( )  {return _isInitSet;}
 
-  double          getGenoFitnessHaplo (unsigned int row, unsigned int pos){
+  double                    getGenoFitnessHaplo (unsigned int row, unsigned int pos){
     assert(pos < 4);
-    return _genoTable->get(row, pos);
+    return _genoTable.get(row, pos);
   }
 
-  double          getGenoFitnessDiplo (unsigned int row, unsigned int posA, unsigned int posB)
+  double                    getGenoFitnessDiplo (unsigned int row, unsigned int posA, unsigned int posB)
   {
-    return _genoTable->get(row, _diploGenotTableCoding[posA][posB] );
+    return _genoTable.get(row, _diploGenotTableCoding4x4[posA][posB] );
   }
 
-  double          getGenoFitnessDiplo (unsigned int row, unsigned int pos)
+  double                    getGenoFitnessDiplo (unsigned int row, unsigned int pos)
   {
-    assert(pos < 9);
-    return _genoTable->get(row, pos);
+    assert(pos < 16);
+    return _genoTable.get(row, pos);
   }
 
-  void            setGenoFitnessValue(unsigned int row, unsigned int geno, double value)
-  { _genoTable->set(row, geno, value); }
+  void                      setGenoFitnessValue(unsigned int row, unsigned int geno, double value)
+  { _genoTable.set(row, geno, value); }
 
-  void showGenoTable (unsigned int nrows);
+  void                      showGenoTable (unsigned int nrows);
   
-  void            inherit          (sex_t SEX, bitstring* seq, bitstring** parent);
+  void                      gamete_recombination  (sex_t SEX, bitstring& seq, const bitstring* parent);
+  void                      inherit_free     (sex_t SEX, bitstring& seq, const bitstring* parent);
+  void                      inherit_low      (sex_t SEX, bitstring& seq, const bitstring* parent);
   
   ///@name Implementations
   ///@{  
@@ -122,7 +129,7 @@ public:
   virtual   bool            setParameters ( );
   virtual   void            loadFileServices ( FileServices* loader );
   virtual   void            loadStatServices ( StatServices* loader );
-  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual   bool            resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   ///@}
   
 };
@@ -135,55 +142,28 @@ class TT_BDMI : public TTrait {
 
   TProtoBDMI* _myProto;
   
-  bitstring* _sequence[2];
+  bitstring _sequence[2];
   
   double _phenotype;
   
-  bool _isHaploid;
   
-  unsigned int _num_locus;
-  double _mut_rate;
-  double _genomic_mut_rate;
-  double _recomb_rate;
   
-  void   (TT_BDMI::* _inherit_func_ptr)   (const TTrait*, const TTrait*);
-  void   (TT_BDMI::* _mutation_func_ptr)  (void);
-  double (TT_BDMI::* _viability_func_ptr) (void);
   
-  static unsigned int *_recomb_template, *_rSites;
-  static unsigned char *_sites;
   static unsigned int _haploGenotCoding[2][2];
   static unsigned int _diploGenotCoding[2][2];
 
 public:
   //cstor & dstor
   TT_BDMI()
-  : _myProto(0), _phenotype(0), _isHaploid(0), _num_locus(0), _mut_rate(0), _genomic_mut_rate(0),
-  _recomb_rate(0), _inherit_func_ptr(0), _mutation_func_ptr(0), _viability_func_ptr(0)
-  {_sequence[0] = _sequence[1] = NULL;}
+  : _myProto(0), _phenotype(0) {}
   
   TT_BDMI(const TT_BDMI& T)
-  : _myProto(T._myProto), _phenotype(0), _isHaploid(T._isHaploid), _num_locus(T._num_locus),
-  _mut_rate(T._mut_rate), _genomic_mut_rate(T._genomic_mut_rate), _recomb_rate(T._recomb_rate), 
-  _inherit_func_ptr(T._inherit_func_ptr), _mutation_func_ptr(T._mutation_func_ptr),
-  _viability_func_ptr(T._viability_func_ptr)
-  {_sequence[0] = _sequence[1] = NULL;}
+  : _myProto(T._myProto), _phenotype(0){}
   
   virtual ~TT_BDMI() { }
   
   ///@name Setters:
   ///@{
-  void            set_num_locus                  (int val)               {_num_locus = val;}
-  void            set_mut_rate                  (double val)            {_mut_rate = val;}
-  void            set_geno_rate                 (double val)            {_genomic_mut_rate = val;}
-  void            set_recomb_rate               (double val)            {_recomb_rate = val;}
-  void            set_isHaploid                 (bool val)              {_isHaploid = val;}
-  void            set_inherit_func_ptr          (void(TT_BDMI::* theFunc)(const TTrait*, const TTrait*))
-                                                                        {_inherit_func_ptr = theFunc;}
-  void            set_mutation_func_ptr         (void (TT_BDMI::* theFunc) (void))
-                                                                        {_mutation_func_ptr = theFunc;}
-  void            set_viability_func_ptr        (double (TT_BDMI::* theFunc) (void))
-                                                                        {_viability_func_ptr = theFunc;}
   
   void            set_proto                     (TProtoBDMI* proto)    {_myProto = proto;}
   ///@}
@@ -201,31 +181,37 @@ public:
   double          viability_haplo               ( );
   double          viability_diplo               ( );
   
-  unsigned int    get_num_mut_haplo             (unsigned int loc) {return (*_sequence[0])[loc];}
-  unsigned int    get_num_mut_diplo             (unsigned int loc) {return (*_sequence[0])[loc]+(*_sequence[1])[loc];}
+  unsigned int    get_num_mut_haplo             (unsigned int loc) {return _sequence[0][loc];}
+  unsigned int    get_num_mut_diplo             (unsigned int loc) {return _sequence[0][loc] + _sequence[1][loc];}
   
+  const bitstring&     get_bit_sequence         (bool chromosome) const {return _sequence[chromosome];}
+  const bitstring*     get_genome_sequence      () const {return &_sequence[0];}
   
   ///@name Implementations
   ///@{
-  virtual   void            init ();
-  virtual   void            init_sequence ();
-  virtual   void            reset ();
-  virtual   void            inherit (const TTrait* mother, const TTrait* father){(this->* _inherit_func_ptr) (mother, father);}
-  virtual   void            mutate       () {(this->*_mutation_func_ptr)();}
-  virtual   void*           set_trait    (void* value) {return NULL;}
-  virtual   void            set_sequence (void** seq) {}
-  virtual   void            set_value    ()      {_phenotype = (this->*_viability_func_ptr)();}
-  virtual   void*           getValue     () const {return (void*)&_phenotype;}
-  virtual   trait_t         get_type     () const {return _myProto->get_type();}
-  virtual   void**          get_sequence () const {return (void**)&_sequence[0];}
-  virtual   double          get_allele_value   (int loc, int all) const;
-  virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
-  virtual   void            show_up  ();
+  virtual   void            init                ();
+  virtual   void            init_sequence       ();
+  virtual   void            reset               ();
+  virtual   void            inherit             (const TTrait* mother, const TTrait* father);
+  virtual   void            mutate              ();
+  virtual   void*           set_trait           (void* value) {return NULL;}
+  virtual   void            set_sequence        (void** seq) {}
+  virtual   void            set_value           ();
+  virtual   void*           getValue            () const {return (void*)&_phenotype;}
+  virtual   trait_t         get_type            () const {return _myProto->get_type();}
+  virtual   void**          get_sequence        () const {
+    error("calling TT_BDMI::get_sequence()\n");
+    return (void**)NULL;
+  }
+  virtual   double          get_allele_value    (int loc, int all) const;
+  virtual   void            set_allele_value    (unsigned int locus, unsigned int allele, double value);
+  virtual   void            show_up             ();
 
-  virtual   TT_BDMI*         clone () {return new TT_BDMI(*this);}
-  virtual   TT_BDMI&         operator= (const TTrait&);
-  virtual   bool             operator== (const TTrait&);
-  virtual   bool             operator!= (const TTrait&);
+  virtual   TT_BDMI*         clone              () {return new TT_BDMI(*this);}
+  virtual   TT_BDMI&         operator=          (const TTrait&);
+  virtual   bool             operator==         (const TTrait&);
+  virtual   bool             operator!=         (const TTrait&);
+
   //implements StorableComponent:
   virtual void    store_data     (BinaryStorageBuffer* saver);
   virtual bool    retrieve_data  (BinaryStorageBuffer* reader);
