@@ -833,7 +833,7 @@ unsigned int TProtoQuanti::setAlleleModel()
 
     } else if (model == "diallelic_asymmetrical") {
 
-      // asymmetrical model allows two arbitrary allelic values a/b at a locus
+      // asymmetrical model allows for two arbitrary allelic values a/b at a locus
 
       if(get_parameter("quanti_init_value")->isSet()){
         error("\"quanti_allele_model diallelic_HC\" needs to be initialized with \"quanti_init_freq\" provided by LCE \"quanti_init\" instead of \"quanti_init_value\". \n");
@@ -1379,7 +1379,7 @@ bool TProtoQuanti::setDiallelicMutationModel ()
 
       } else if (tmp.nrows() == 2) { // store A and a allelic values, a != -A
 
-        if(_allele_model != 2) // not the diallelic_symmetrical model
+        if(_allele_model != 2) // not the diallelic_asymmetrical model
           return error("\"quanti_allele_value\" should hold only one of the alternative allelic values at\
  the quantitative loci with model \"diallelic_symmetrical\". Two values per locus are currently provided.");
 
@@ -5271,7 +5271,7 @@ void TTQuantiSH::setStats (age_t AGE)
     }
   } //_end_ for patch
 
-  double meanGamong1, meanGamong2;
+  double meanGamong1;
   c = 0; //reset covariance positioner
 
   //among demes stats:
@@ -5293,9 +5293,6 @@ void TTQuantiSH::setStats (age_t AGE)
     gsl_matrix_set(_G, t1, t1, _Vb[t1]); //_G here becomes the D-matrix, the among-deme (Difference) covariance matrix
 
     for(unsigned int t2 = t1 + 1; t2 < _nb_trait; t2++) {
-
-      //@TODO check use of meanGamong2
-      meanGamong2 = my_mean (_pmeanG[t2], nb_patch);
 
       _covar[c] = my_covariance_no_nan(_pmeanG[t1], _pmeanG[t2], nb_patch, nb_patch);
 
@@ -5378,6 +5375,7 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 // ----------------------------------------------------------------------------------------
 vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
 {
+  // function called by LCE_QuantiModifier when setting fixed h^2
   unsigned int sizeF = patch->size(FEM, AGE),
       sizeM = patch->size(MAL, AGE);
   unsigned int size  = sizeF + sizeM;
@@ -5476,7 +5474,8 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
  */
 vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 {
-  if(_SHLinkedTrait->get_allele_model() > 1)
+  // function called by LCE_QuantiModifier when setting fixed h^2
+  if(_SHLinkedTrait->get_allele_model() > 2)
     fatal("Quanti Trait StatHandler::Va with dominance can only be estimated for di-allelic loci, sorry!\n");
 
   unsigned int size  = patch->size(AGE);
@@ -5683,7 +5682,7 @@ void TTQuantiFH::FHwrite()
 {
   if (!_pop->isAlive()) return;
 
-  if(!get_service()) fatal("link to file services not set!!\n");
+  if(!get_service()) fatal("TTQuantiFH: link to file services not set!!\n");
 
   // sets the pop ptr to a sub sampled pop, if sub sampling happened
   _pop = get_service()->getSampledPop();
@@ -5735,8 +5734,8 @@ void TTQuantiFH::write_TABLE()
   if(print_gene) {
 
     // we print allelic values ordered trait:locus, alleles at loci affecting one trait are grouped
-    for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits() ; k++) {  //_FHLinkedTrait->get_num_traits()
-      for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k) ; l++) {   //_FHLinkedTrait->getnumLocus()
+    for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits() ; k++) {
+      for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k) ; l++) {
 
         LOCUS = _FHLinkedTrait->get_locus_ID(l, k) + 1;
 
@@ -5744,10 +5743,10 @@ void TTQuantiFH::write_TABLE()
           // "x" maternally inherited, "y" paternally inherited
           FILE<<"t"<<k+1<<"l"<< LOCUS <<"x "<<"t"<<k+1<<"l"<< LOCUS <<"y ";
 
-        } else { // means > 1
+        } else { // means > 1; print snp_genotype
 
           //check allele model:
-          if(_FHLinkedTrait->get_allele_model() > 1)
+          if(_FHLinkedTrait->get_allele_model() > 2)
             fatal("trait quant output::SNP genotypes can only be printed for di-allelic loci.\n");
 
           // snp-encoded genotypes: 0, 1, 2
@@ -5815,7 +5814,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
   double* Tval;
  // double **genes;
 //  const TMatrix& allele_values = _FHLinkedTrait->get_diallele_values();
-  unsigned int pos, nb_trait=_FHLinkedTrait->get_num_traits(); //, nb_locus = _FHLinkedTrait->get_num_locus();
+  unsigned int pos, nb_trait=_FHLinkedTrait->get_num_traits();
 
   for(int i = 0; i < patchNbr; i++) {
 
@@ -5851,6 +5850,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
 
               DA_trait = dynamic_cast<TTQuanti*>(trait);
 
+              // SNP genotypes are 0/1/2 for 00/01/11 genotypes
               FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
 
             }
@@ -5881,7 +5881,7 @@ void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_g
 // ----------------------------------------------------------------------------------------
 void TTQuantiFH::write_PLINK ()
 {
-  if(_FHLinkedTrait->get_allele_model() > 1)
+  if(_FHLinkedTrait->get_allele_model() > 2)
     fatal("PLINK file output for the quanti trait is only possible for di-allelic loci.\n");
 
   unsigned int patchNbr = _pop->getPatchNbr();
@@ -5902,11 +5902,11 @@ void TTQuantiFH::write_PLINK ()
 
     current_patch = _pop->getPatch(i);
 
-    if( _pop->getCurrentAge() & ADULTS)
-      print_PLINK_PED(PED, ADLTx, current_patch);
-
     if( _pop->getCurrentAge() & OFFSPRG)
       print_PLINK_PED(PED, OFFSx, current_patch);
+
+    if( _pop->getCurrentAge() & ADULTS)
+      print_PLINK_PED(PED, ADLTx, current_patch);
 
   }
 
@@ -5931,11 +5931,12 @@ void TTQuantiFH::write_PLINK ()
 
       current_patch = _pop->getPatch(i);
 
+      if( _pop->getCurrentAge() & OFFSPRG)
+        print_PLINK_FAM(FAM, OFFSx, current_patch);
+
       if( _pop->getCurrentAge() & ADULTS)
         print_PLINK_FAM(FAM, ADLTx, current_patch);
 
-      if( _pop->getCurrentAge() & OFFSPRG)
-        print_PLINK_FAM(FAM, OFFSx, current_patch);
     }
 
     FAM.close();
@@ -6039,12 +6040,18 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     ind = patch->get(FEM, Ax, j);
 
-    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID() //not in file for adults
-        <<" 2 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
+    FH<<"fam"<<ind->getHome()+1
+        <<" "<<ind->getID();       // don't add +1 to keep IDs consistent across files
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 2 "
+      <<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
 
     trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
-
-    if(!trait) fatal("TTQuantiFH::print_PLINK_PED::received NULL ptr when accessing di-allelic quantitative trait in individual \n");
 
     for(unsigned int k = 0; k < nb_trait; ++k) {
       for (unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); ++l) {
@@ -6066,8 +6073,16 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     ind = patch->get(MAL, Ax, j);
 
-    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0"  //<<ind->getFatherID()<<" "<<ind->getMotherID()
-        <<" 1 "<<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
+    FH<<"fam"<<ind->getHome()+1
+        <<" "<<ind->getID();
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 1 "
+      <<((double*)ind->getTraitValue(_FHLinkedTraitIndex))[0]<<" ";
 
     trait = dynamic_cast<TTQuanti*>(ind->getTrait(_FHLinkedTraitIndex));
 
@@ -6113,17 +6128,21 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
   //  phenotype; use --missing-phenotype if this is problematic.
 
 
-  // here, we save the phenotypic value of the first trait by default
-  // the complete set of phenotypic values for all traits is saved in the .fam file
+  // here, we save the complete set of phenotypic values for all traits
 
   for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
 
     ind = patch->get(FEM, Ax, j);
 
     FH<<"fam"<< ind->getHome()+1
-        <<" "<< ind->getID()+1
-        <<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID() //not in file for adults
-        <<" 2";
+        <<" "<< ind->getID();
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 2";
 
     for(unsigned int k = 0; k < nb_trait; ++k) {
       FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
@@ -6138,9 +6157,14 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
     ind = patch->get(MAL, Ax, j);
 
     FH<<"fam"<< ind->getHome()+1
-        <<" "<< ind->getID()+1
-        <<" 0 0"  //<<ind->getFatherID()<<" "<<ind->getMotherID()
-        <<" 1";
+        <<" "<< ind->getID();
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 1";
 
     for(unsigned int k = 0; k < nb_trait; ++k) {
       FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
