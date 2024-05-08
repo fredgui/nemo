@@ -164,6 +164,7 @@ the forward mutation rate!\n");
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
 
+  // we do not bypass the recombination map for rec rate = 0.5, it's too slow with bitstrings
   _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
 
   return TTProtoWithMap::setGeneticMapParameters ("delet");
@@ -432,8 +433,8 @@ inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* s
 #ifdef _REC_DEBUG_
     cout<< "   copy seq from "<<prevLoc<<" to "<<xover->first
         <<" ("<<(xover->first - prevLoc)<<" loc) ("
-        <<(xover->first - prevLoc)*_sizeofLocusType
-        <<"B) on side "<<xover->second<<std::endl;
+        <<(xover->first - prevLoc)
+        <<" bits) on side "<<xover->second<<std::endl;
 #endif
 
     seq->copy( *parent[ xover->second ], prevLoc, xover->first);
@@ -442,58 +443,7 @@ inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* s
 
     xover++;
   }
-  
-//  unsigned int nbRec, prevLoc = 0, chrm_bloc;
-//  bool flipper;
-//
-//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-//
-//  nbRec = recTable.size();
-//
-//  //  cout << "\nTProtoDeletMutations_bitstring::inherit_low -- "<<nbRec<<" recombination events\n";
-//
-//  for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    flipper = firstRecPos[c];
-//
-//    chrm_bloc = stride + _numLociPerChrmsm[c]; //number of loci considered so far
-//
-//    prevLoc = stride; //stride is the first locus of a chromosome
-//
-//    //do recombination chromosome-wise
-//    for(; recTable[rec] < chrm_bloc && rec < nbRec; rec++) {
-//
-//      //      cout << " -- copy from "<<prevLoc<<" to "<<recTable[rec]<<" (side="<<flipper<<")"<<endl;
-//
-//      seq->copy( *parent[flipper], prevLoc, recTable[rec]);
-//
-//      //      memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
-//
-//      prevLoc = recTable[rec];
-//
-//      flipper = !flipper;
-//    }
-//
-//    //    cout << " -- copy from "<<prevLoc<<" to "<<chrm_bloc<<" (side="<<flipper<<")"<<endl;
-//    //copy what's left between the last x-over point and the end of the chrmsme
-//    seq->copy( *parent[flipper], prevLoc, chrm_bloc);
-//
-//    //    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
-//
-//    stride += _numLociPerChrmsm[c];
-//
-//  }
-  //  cout << "parent chromosomes:\n --0:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*parent[0])[i];
-  //  cout << "\n --1:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*parent[1])[i];
-  //  cout << "\ngamete:\n --0:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*seq)[i];
-  //  cout << "\n";
+
 }
 // ----------------------------------------------------------------------------------------
 // store_data
@@ -1181,7 +1131,7 @@ void TTDeletMutBitstrFH::FHwrite()
   for(int i = 0; i < nb_locus; i++)
     FILE<<"loc"<<i+1<<" ";
   
-  FILE<<"age sex ped origin ID"<<endl;
+  FILE<<"age sex home ped isMigrant father mother ID\n";
 
   if(_FHLinkedTrait->get_iscontinuous()){
 
@@ -1194,21 +1144,21 @@ void TTDeletMutBitstrFH::FHwrite()
     for(int i = 0; i < nb_locus; i++)
       FILE<< s[i] << " " ;
 
-    FILE<<"-1 -1 -1 -1 -1"<< endl; //'age' 'sex' 'ped' 'origin' 'ID'
+    FILE<<"-1 -1 -1 -1 -1 -1 -1 -1"<< endl; //age sex home ped isMigrant father mother ID
 
     FILE<<"-1 ";
 
     for(int i = 0; i < nb_locus; i++)
       FILE<< hs[i] << " " ;
 
-    FILE<<"-1 -1 -1 -1 -1"<< endl;
+    FILE<<"-1 -1 -1 -1 -1 -1 -1 -1"<< endl;
   }    
 
   for (int i = 0; i < patchNbr; ++i) {
 
     current_patch = _pop->getPatch(i);
 
-    for(unsigned int s=0; s < 2; ++s ) {
+    for(int s = 1; s >= 0; s-- ) { // always start with females
 
       SEX = sex_t(s);
 
@@ -1222,13 +1172,15 @@ void TTDeletMutBitstrFH::FHwrite()
         for(int k = 0; k < nb_locus; ++k)
           FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
 
-        FILE << OFFSPRG << " " << SEX << " " << ind->getPedigreeClass() << " "
-            << ind->getHome()<<" "<<ind->getID()<<endl;
+        FILE << OFFSx<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+            << (ind->getFather() && ind->getMother() ?
+                (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
+                <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
       }
     }
 
 
-    for(unsigned int s=0; s < 2; ++s ) {
+    for(int s = 1; s >= 0; s-- ) {
 
       SEX = sex_t(s);
 
@@ -1242,8 +1194,10 @@ void TTDeletMutBitstrFH::FHwrite()
         for(int k = 0; k < nb_locus; ++k)
           FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
 
-        FILE << ADULTS << " " << SEX << " " << ind->getPedigreeClass() << " "
-            << ind->getHome()<<" "<<ind->getID()<<endl;
+        FILE << ADLTx <<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+            << (ind->getFather() && ind->getMother() ?
+                (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
+                <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
       }
     }
 
