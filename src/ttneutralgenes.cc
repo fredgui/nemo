@@ -933,11 +933,11 @@ void TTNeutralGenesFH::write_PLINK ()
 
     current_patch = _pop->getPatch(i);
 
-    if( pop_age & ADULTS )
-      print_PLINK_PED(PED, ADLTx, current_patch);
-
     if( pop_age & OFFSPRG )
       print_PLINK_PED(PED, OFFSx, current_patch);
+
+    if( pop_age & ADULTS )
+      print_PLINK_PED(PED, ADLTx, current_patch);
 
   }
 
@@ -1013,8 +1013,15 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     ind = patch->get(FEM, Ax, j);
 
-    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0" //<<ind->getFatherID()<<" "<<ind->getMotherID()
-              <<" 2 -9";
+    FH<<"fam"<<ind->getHome()+1
+        <<" "<<ind->getID();         // don't add +1 to keep IDs consistent across files
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 2 -9";
 
     seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
@@ -1030,8 +1037,15 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     ind = patch->get(MAL, Ax, j);
 
-    FH<<"fam"<<ind->getHome()+1<<" "<<ind->getID()+1<<" 0 0"  //<<ind->getID()+1<<ind->getFatherID()<<" "<<ind->getMotherID()
-        <<" 1 -9";
+    FH<<"fam"<<ind->getHome()+1
+        <<" "<<ind->getID();
+
+    if(Ax == OFFSx)
+      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+    else
+      FH<<" 0 0"; //parents not in file for adults
+
+    FH<<" 1 -9";
 
     seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
@@ -1043,65 +1057,6 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
   }
 }
-
-// ----------------------------------------------------------------------------------------
-// write_PLINK_BED
-// ----------------------------------------------------------------------------------------
-void TTNeutralGenesFH::write_PLINK_BED (ofstream &BED)
-{
-//  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
-//  unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
-//  unsigned int patchNbr = _pop->getPatchNbr();
-//  unsigned int popsize = _pop->size();
-//  unsigned int n_blocs = (unsigned int)ceil(popsize / 4.0);
-//  Patch* current_patch;
-//
-//  unsigned char BIN_GENO[4] = {0,1,2,3}; //00: homoz A/0; 01: missing; 10: heteroz; 11: homoz G/1
-//
-//  unsigned char BIT_MASK = 0x3; //number 3 or '11'
-//
-//  unsigned char MAGIC[4] = {0x6c,0x1b,0x01,'\0'};
-//
-//  BED<<MAGIC;
-//
-//  unsigned char BYTE = 0;
-//
-//  bitstring DATA(n_blocs * 8); //one bloc is one byte
-//
-//  for(unsigned int k = 0, pos; k < nb_locus; ++k) {
-//
-//    DATA.reset();
-//
-//    pos = 0;
-//
-//    for (unsigned int i = 0; i < patchNbr; ++i) {
-//
-//      current_patch = _pop->getPatch(i);
-//
-//      //        store_BED(FEM, OFFSx, BED, current_patch, DATA, &pos, k);
-//      //        store_BED(MAL, OFFSx, BED, current_patch, DATA, &pos, k);
-//      //        store_BED(FEM, ADLTx, BED, current_patch, DATA, &pos, k);
-//      //        store_BED(MAL, ADLTx, BED, current_patch, DATA, &pos, k);
-//    }
-//
-//  }
-}
-
-//void TTNeutralGenesFH::store_BED (sex_t SEX, age_idx age, ofstream &BED, Patch *patch,
-//				  bitstring &DATA, unsigned int *pos, unsigned int locus)
-//{
-//  Individual *ind;
-//  unsigned char** seq;
-//
-//  for (unsigned int j = 0; j < patch->size(SEX, age); ++j) {
-//
-//      ind = patch->get(SEX, age,j);
-//      seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-//
-//      if()
-//  }
-//
-//}
 // ----------------------------------------------------------------------------------------
 // write_FSTAT
 // ----------------------------------------------------------------------------------------
@@ -1491,14 +1446,19 @@ void TTNeutralGenesFH::write_varcompWC ()
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = pop->getPatchNbr();
   bool added_stater = false;
+
   age_t AGE = pop->getCurrentAge();
 
-  if(AGE == (ADULTS | OFFSPRG) || AGE == ALL) {
-    //      warning("saving only offspring neutral allele stats\n");
+  if(AGE == ALL) {
+//    warning("saving only offspring neutral allele stats\n");
     AGE = OFFSPRG;
   }
 
   age_idx age = (AGE == OFFSPRG ? OFFSx : ADLTx);
+
+//  cout << "----------TTNeutralGenesFH::write_varcompWC----------\n";
+
+//  string pad = "    ";
 
   TTNeutralGenesSH* stater = _FHLinkedTrait->get_stater();
 
@@ -1548,7 +1508,6 @@ void TTNeutralGenesFH::write_varcompWC ()
   //pb = _globalAlleleFreq
 
   //counting num alleles per locus
-
   unsigned int *alploc = new unsigned int [nb_locus];
 
   unsigned int **alploc_table = new unsigned int* [nb_locus];
@@ -1574,6 +1533,7 @@ void TTNeutralGenesFH::write_varcompWC ()
       alploc_table[l][a] = (cnt != 0);
       alploc[l] += (cnt != 0);
     }
+
     tot_num_allele += alploc[l];
   }
 
@@ -1594,7 +1554,6 @@ void TTNeutralGenesFH::write_varcompWC ()
   double het, freq, var;
 
   //computing sum of squares
-
   for(unsigned int l = 0; l < nb_locus; ++l) {
 
     for(unsigned int a = 0; a < nb_allele & all_cntr < tot_num_allele; ++a) {
@@ -1642,6 +1601,7 @@ void TTNeutralGenesFH::write_varcompWC ()
   if(!FILE) fatal("could not open neutral vcomp output file!!\n");
 
   // print column names
+
 
   if(_output_option == "allele") {
 
@@ -1694,6 +1654,7 @@ void TTNeutralGenesFH::write_varcompWC ()
     siga[i] = (MSP[i] - MSI[i])/(2*nc);
 
     if(_output_option == "allele") {
+
       FILE<< loc_id[i] << " " << al_id[i] << " "
           //global allele frequency
           << globalFreq->get(loc_id[i] - 1, al_id[i] - 1) << " "
@@ -1722,7 +1683,6 @@ void TTNeutralGenesFH::write_varcompWC ()
   // locus specific stats:
 
   if(_output_option == "locus") {
-
 
     double lsiga, lsigb, lsigw, max_all_frq;
     unsigned int maj_al;
@@ -1757,7 +1717,7 @@ void TTNeutralGenesFH::write_varcompWC ()
       FILE << i+1 <<" "<< maj_al <<" "<< max_all_frq <<" ";
       FILE<< loc_het[i] <<" "<< lsiga << " " << lsigb <<" ";
       FILE<< lsigw << " "<< lsiga /(lsiga + lsigb + lsigw) <<" ";
-      FILE<< lsigb /(lsigb + lsigw);
+      FILE<< lsigb /(lsigb + lsigw)<<fflush;
       // patch heterozygosities:
 
       for(unsigned int p = 0; p < patchNbr; ++p) {
@@ -1775,8 +1735,6 @@ void TTNeutralGenesFH::write_varcompWC ()
     }//END for locus
 
   } //END per locus output
-
-
 
 
   FILE.close();
@@ -1797,6 +1755,8 @@ void TTNeutralGenesFH::write_varcompWC ()
   //      delete[]sigw;
   delete[]siga;
   delete[]sigb;
+
+  if(added_stater) delete stater;
 }
 
 
