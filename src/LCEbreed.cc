@@ -33,6 +33,8 @@
 #include "metapop.h"
 #include "Uniform.h"
 #include "simenv.h"
+#include "tstring.h"
+#include "tmatrix.h"
 
 /* _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ */
 
@@ -559,7 +561,6 @@ void LCE_Breed_base::WrightFisherPopulation ()
   message("done, new patch size: %i \n",_popPtr->size());
 #endif
 }
-
 // ----------------------------------------------------------------------------------------
 
 //                             LCE_Breed
@@ -591,4 +592,289 @@ void LCE_Breed::execute()
 
   (this->* PopModelFuncPtr)(); // calls either 'NonWrightFisherPopulation' or 'WrightFisherPopulation'
 
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed::addAgeClass
+// ----------------------------------------------------------------------------------------
+age_t LCE_Breed::addAgeClass ( )
+{
+  age_t age = OFFSPRG;
+
+  if(isWrightFisher()) age = NONE;
+
+  return age;
+}
+// ----------------------------------------------------------------------------------------
+
+//                             LCE_BreedAssortativeMating
+
+// ----------------------------------------------------------------------------------------
+// LCE_BreedAssortativeMating
+// ----------------------------------------------------------------------------------------
+LCE_BreedAssortativeMating::LCE_BreedAssortativeMating ( ) : LifeCycleEvent("breed_assortative",""),
+    _assortative_value(0), _assortative_tolerance(0), assortative_value_with_tolerance(0),
+    _assortative_predicate(0),_prop_non_assortative(0), MatingFuncPtr_base(0), AssortativeMatingFuncPtr(0)
+{
+  ParamUpdater<LCE_BreedAssortativeMating> * updater = new ParamUpdater<LCE_BreedAssortativeMating> (&LCE_BreedAssortativeMating::setParameters);
+
+  add_parameter("breed_assortative_trait", STR, true, false, 0, 0, updater);     //the trait used for the assortment
+  add_parameter("breed_assortative_tolerance", DBL, false, false, 0, 0, updater); //the threshold used for mating
+  add_parameter("breed_assortative_condition", STR, false, false, 0, 0, updater); //the predicate used to test for assortment
+  add_parameter("breed_assortative_value", DBL, false, false, 0, 0, updater); //the value matched by the difference b/n male and female
+
+ // get_parameter("mating_system")->setIsRequired(false);
+
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::setAssortativeMatingParams
+// ----------------------------------------------------------------------------------------
+bool LCE_BreedAssortativeMating::setParameters()
+{
+  if(!LCE_Breed_base::setParameters( )) return false;
+
+  // trait link to query for the phenotypic value
+  _LCELinkedTraitType = get_parameter("breed_assortative_trait")->getArg();
+  _LCELinkedTraitIndex = _popPtr->getTraitIndex(_LCELinkedTraitType);
+
+  if(_LCELinkedTraitIndex == -1)
+    return error("assortative mating trait \"%s\" cannot be found in loaded traits\n",_LCELinkedTraitType.c_str());
+
+
+  // value of trait difference b/n male and female to initiate mating, it is 0 by default
+  if ( get_parameter("breed_assortative_value")->isSet() )
+    _assortative_value = get_parameter_value("breed_assortative_value");
+  else
+    _assortative_value = 0;
+
+
+  // tolerance value around the assortative value, it 0 by default
+  if (get_parameter("breed_assortative_tolerance")->isSet()) {
+
+    _assortative_tolerance = get_parameter_value("breed_assortative_tolerance");
+
+  } else {
+
+    _assortative_tolerance = 0;
+
+  }
+
+  assortative_value_with_tolerance = _assortative_value + _assortative_tolerance;
+
+  string _assortative_test_condition;
+
+  // predicate for the choice of mating
+  if (get_parameter("breed_assortative_condition")->isSet()) {
+
+    _assortative_test_condition = tstring::removeEnclosingChar(get_parameter("breed_assortative_condition")->getArg(), '"', '"', true) ;
+
+    if(_assortative_test_condition == "==") {
+
+      _assortative_predicate = std::equal_to<double>{};
+
+    } else if (_assortative_test_condition == "!=") {
+
+      _assortative_predicate = std::not_equal_to<double>{};
+
+    } else if (_assortative_test_condition == ">") {
+
+      _assortative_predicate = std::greater<double>{};
+
+    } else if (_assortative_test_condition == "<") {
+
+      _assortative_predicate = std::less<double>{};
+
+    } else if (_assortative_test_condition == "<=") {
+
+      _assortative_predicate = std::less_equal<double>{};
+
+    } else if (_assortative_test_condition == ">=") {
+
+      _assortative_predicate = std::greater_equal<double>{};
+
+    } else
+      return error("value for \"breed_assortative_condition\" could not be understood\n");
+
+  } else {
+    _assortative_predicate = std::equal_to<double>{};
+  }
+
+  if( get_parameter("mating_proportion")->isSet()) {
+    // proportion of time mating is done at random
+    _prop_non_assortative = get_parameter_value("mating_proportion");
+  }
+  else
+    _prop_non_assortative = 0;
+
+  // backup the mating function
+  MatingFuncPtr_base = this->MatingFuncPtr;
+
+
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::random_assortative
+// ----------------------------------------------------------------------------------------
+void LCE_BreedAssortativeMating::execute()
+{
+  Patch* patch;
+  Individual* mother;
+  Individual* father;
+  Individual* NewOffsprg;
+  deque<Individual*> randmales;
+  unsigned int nbBaby;
+  double fec, fec_factor;
+
+#ifdef _DEBUG_
+  message("LCE_BreedAssortativeMating::execute (Patch nb: %i offsprg nb: %i adlt nb: %i)\n"
+          ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ));
+#endif
+
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+
+    patch = _popPtr->getPatch(i);
+
+    if( !checkMatingCondition(patch) ) continue;  // set to checkNoSelfing()
+
+    randmales.clear();
+    // randomize the males within the patch
+    patch->getCopy(MAL, ADLTx, randmales);
+
+    ScrambleContainer(randmales.size(), randmales);
+
+    for(unsigned int size = patch->size(FEM, ADLTx), indexOfMother = 0;
+        indexOfMother < size;
+        indexOfMother++)
+    {
+      mother = patch->get(FEM, ADLTx, indexOfMother);
+
+      nbBaby = (unsigned int)mother->setFecundity( fec ) ;
+
+      if(nbBaby == 0) continue;  // skip this female
+
+      // choose a male:
+      if( RAND::Uniform() < _prop_non_assortative )
+        father = non_assortative_mating(patch, mother, indexOfMother);
+      else
+        father = assortative_mating(randmales, mother, indexOfMother);
+
+      if(father == NULL) continue; // move to the next female if mating wasn't possible
+
+      for(unsigned int j = 0; j < nbBaby; ++j) {
+
+        // LAMPREY SPECIFIC !!!
+//       NewOffsprg = breed_lamprey(mother, father, i);
+//
+//        patch->add(NewOffsprg->getSex(), OFFSx, NewOffsprg);
+
+      }
+    }
+  }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::random_assortative
+// ----------------------------------------------------------------------------------------
+Individual* LCE_BreedAssortativeMating::non_assortative_mating (Patch* patch, Individual* mother, unsigned int motherIndex)
+{
+  Individual* father = NULL;
+  unsigned int cnt = 0;
+
+  do {
+    father = RandomMating(patch, mother, motherIndex);
+    cnt++;
+  } while( father->getTotMatings() != 0 && cnt < patch->size(MAL, ADLTx) );
+
+  if(father->getTotMatings() != 0)
+    return NULL;
+
+  return father;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::random_assortative
+// ----------------------------------------------------------------------------------------
+Individual* LCE_BreedAssortativeMating::assortative_mating (deque<Individual*>& males, Individual* mother, unsigned int motherIndex)
+{
+  Individual* father = NULL;
+
+  if(males.size() >= motherIndex+1)
+    father = males[motherIndex];  // we model monogamy, the female mates with a single male, if they match
+  else
+    father = males[0]; // start from first males in the array if not enough males
+
+  unsigned int cnt = 0;
+
+//  cout<<" "<<motherIndex<<" - LCE_BreedAssortativeMating::assortative_mating\n";
+  double fem_trait_value = ((double*)mother->getTraitValue(_LCELinkedTraitIndex))[0]; //works for quanti trait only
+//  cout<<"     female trait value: "<<fem_trait_value<<endl;
+  double mal_trait_value = ((double*)father->getTraitValue(_LCELinkedTraitIndex))[0];
+//  cout<<"     male trait value: "<<mal_trait_value<<endl;
+
+  bool match = testAssortativeMatingCouple(fem_trait_value, mal_trait_value);
+
+//  cout<<"     trait match: "<<std::boolalpha<<match<<" || mated: "<<(father->getTotMatings() != 0)<<endl;
+
+  // these are Lamprey-specific conditions for strictly monogamous couples.
+  while( (!match || father->getTotMatings() != 0) && cnt < males.size())
+  {
+    // the male doesn't match or the male has already reproduced, we need to change it
+    if(males.size() > motherIndex+1)
+      motherIndex++;
+    else
+      motherIndex = 0; //restart from the beginning
+
+    father = males[motherIndex];
+
+    mal_trait_value = ((double*)father->getTraitValue(_LCELinkedTraitIndex))[0];
+
+    match = testAssortativeMatingCouple(fem_trait_value, mal_trait_value);
+
+    cnt++;
+  }
+//  cout<<"   + match trials: "<<cnt<< ";  father: "<<motherIndex <<"("<<father->getID()<<")"<<endl;
+//  cout<<"     male trait value: "<<mal_trait_value<<endl;
+//  cout<<"     trait match: "<<std::boolalpha<<match<<" || mated: "<<(father->getTotMatings() != 0)<<endl;
+  if( !match || father->getTotMatings() != 0) {
+//  cout<<"  @@ FAIL\n";
+    return NULL;  // no more matching mating partner available
+  }
+
+  return father;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_BreedAssortativeMating::testAssortativeMatingCouple
+// ----------------------------------------------------------------------------------------
+bool LCE_BreedAssortativeMating::testAssortativeMatingCouple (const double female_trait_value, const double male_trait_value)
+{
+  // we test the difference between the male and female values
+  // to match with the predicate, we take diff = male - female
+  // predicate tells how the male value must be relative to the female value:
+  // "<=": males must be smaller or equal to the female to mate,
+  //       thus, male - female <= 0 to match.
+  double diff = male_trait_value - female_trait_value;
+
+  // by default the assortative value is 0 (diff b/n female and male phenotype)
+  if(abs(diff) <= (_assortative_value + _assortative_tolerance))
+    diff = _assortative_value;
+
+  return _assortative_predicate( diff, _assortative_value );
+}
+// ----------------------------------------------------------------------------------------
+// LCE_BreedAssortativeMating::ScrambleContainer
+// ----------------------------------------------------------------------------------------
+inline void LCE_BreedAssortativeMating::ScrambleContainer (const int length, deque<Individual*>& array)
+{
+  unsigned int size = length, pos, last = length - 1, num = length -1;
+  Individual* el;
+
+  // with stop after 2 elements are left
+  // this algo allows swapping an element with itself, which is fine
+  for (unsigned int i = 0; i < num; i++) {
+    pos = RAND::Uniform(size);
+    el = array[last];
+    array[last] = array[pos];
+    array[pos] = el;
+    size--; last--;
+  }
+
+   assert(size == 1); //we stopped before swapping the last (first) element with itself
 }
