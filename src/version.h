@@ -26,8 +26,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
 #define REVISION 0
-#define RELEASE "a \"epistatic\" "
-#define VERSION_DATE "[16 Apr 2024]"
+#define RELEASE "a"
+#define VERSION_DATE "[08 May 2024]"
 
 inline void START_MESSAGE ()
 {
