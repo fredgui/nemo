@@ -149,17 +149,17 @@ public:
     memset(_data, 0, _words * sizeof(_ul));
   }
 
-  _ul* getword_atPos (size_t pos)
+  _ul* getword_atPos (size_t pos) const
   { return &_data[ pos / BITS_PER_WORD ]; }
   
-  _ul* getword_atIdx (size_t index)
+  _ul* getword_atIdx (size_t index) const
   { return &_data[ index ]; }
   
-  size_t size     ( ) {return _size;}
+  size_t size     ( ) const {return _size;}
   
-  size_t nb_words ( ) {return _words;}
+  size_t nb_words ( ) const {return _words;}
   
-  bool at (size_t word, unsigned long bitmask)
+  bool at (size_t word, unsigned long bitmask) const
   {
     return bool( _data[ word ] & bitmask );
   }
@@ -288,6 +288,7 @@ public:
   void copy (const bitstring& b, size_t word_pos)
   { _data[ word_pos ] = b._data[ word_pos ]; }
   
+  /**Copy a delimited sequence block.*/
   void copy (const bitstring& b, size_t from, size_t to)
   {
     assert(to <= _size);
