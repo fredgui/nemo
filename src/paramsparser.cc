@@ -57,20 +57,21 @@ ParamsParser::ParamsParser(const char* name)
 {
   _sname = name;
 
-  _macroMap["rep"] = &ParamsParser::rep;
-  _macroMap["seq"] = &ParamsParser::seq;
-  _macroMap["tempseq"] = &ParamsParser::tempseq;
-  _macroMap["c"] = &ParamsParser::concat;
-  _macroMap["q"] = &ParamsParser::quote;
-  _macroMap["runif"] = &ParamsParser::runif;
-  _macroMap["rnorm"] = &ParamsParser::rnorm;
-  _macroMap["rpois"] = &ParamsParser::rpoiss;
+  _macroMap["rep"]      = &ParamsParser::rep;
+  _macroMap["seq"]      = &ParamsParser::seq;
+  _macroMap["tempseq"]  = &ParamsParser::tempseq;
+  _macroMap["c"]        = &ParamsParser::concat;
+  _macroMap["q"]        = &ParamsParser::quote;
+  _macroMap["runif"]    = &ParamsParser::runif;
+  _macroMap["rnorm"]    = &ParamsParser::rnorm;
+  _macroMap["rpois"]    = &ParamsParser::rpoiss;
   _macroMap["rlognorm"] = &ParamsParser::rlognorm;
-  _macroMap["rgamma"] = &ParamsParser::rgamma;
+  _macroMap["rgamma"]   = &ParamsParser::rgamma;
   _macroMap["rbernoul"] = &ParamsParser::rbernoul;
-  _macroMap["matrix"] = &ParamsParser::matrix;
-  _macroMap["diag"] = &ParamsParser::diag_matrix;
-  _macroMap["smatrix"] = &ParamsParser::sym_matrix;
+  _macroMap["rexp"]     = &ParamsParser::rexp;
+  _macroMap["matrix"]   = &ParamsParser::matrix;
+  _macroMap["diag"]     = &ParamsParser::diag_matrix;
+  _macroMap["smatrix"]  = &ParamsParser::sym_matrix;
 }
 //----------------------------------------------------------------------------------------
 // getParameters
@@ -1211,7 +1212,7 @@ string ParamsParser::rexp (const string& argstr)
 {
   string syntax = "rexp(n, mean=1, sep=\",\")";
 
-  int max_arg = 3, min_arg = 2;
+  int max_arg = 3, min_arg = 1;
   double mean=1.0;
   unsigned int num_deviates;
 
