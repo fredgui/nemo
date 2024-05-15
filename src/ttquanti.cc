@@ -5786,16 +5786,22 @@ void TTQuantiFH::write_TABLE()
     FILE << "NA NA NA NA NA NA NA NA\n";
   }
 
-  age_t pop_age = _pop->getCurrentAge(); //flag telling which age class should contain individuals
+  Patch* current_patch;
 
-  //we print anything that is present in the pop:
-  if( (pop_age & OFFSPRG) != 0) {
-    print(FILE, FEM, OFFSx, print_gene, print_genotype, print_additive_genotype);
-    print(FILE, MAL, OFFSx, print_gene, print_genotype, print_additive_genotype);
-  }
-  if( (pop_age & ADULTS) != 0) {
-    print(FILE, FEM, ADLTx, print_gene, print_genotype, print_additive_genotype);
-    print(FILE, MAL, ADLTx, print_gene, print_genotype, print_additive_genotype);
+  for(int i = 0; i < _pop->getPatchNbr(); i++) {
+
+    current_patch = _pop->getPatch(i);
+
+    if( current_patch->size(OFFSx) != 0 ) {
+      print(FILE, current_patch, FEM, OFFSx, print_gene, print_genotype, print_additive_genotype);
+      print(FILE, current_patch, MAL, OFFSx, print_gene, print_genotype, print_additive_genotype);
+    }
+
+    if( current_patch->size(ADLTx) != 0 ) {
+      print(FILE, current_patch, FEM, ADLTx, print_gene, print_genotype, print_additive_genotype);
+      print(FILE, current_patch, MAL, ADLTx, print_gene, print_genotype, print_additive_genotype);
+    }
+
   }
 
   FILE.close();
@@ -5803,77 +5809,70 @@ void TTQuantiFH::write_TABLE()
 // ----------------------------------------------------------------------------------------
 // FHwrite
 // ----------------------------------------------------------------------------------------
-void TTQuantiFH::print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_gene, bool print_genotype, bool print_additive_genotype)
+void TTQuantiFH::print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsigned int print_gene, bool print_genotype, bool print_additive_genotype)
 {
-  int patchNbr = _pop->getPatchNbr();
-  Patch* current_patch;
   Individual* ind;
   TTQuanti* trait;
   TTQuanti* DA_trait;
 
   double* Tval;
- // double **genes;
-//  const TMatrix& allele_values = _FHLinkedTrait->get_diallele_values();
+
   unsigned int pos, nb_trait=_FHLinkedTrait->get_num_traits();
 
-  for(int i = 0; i < patchNbr; i++) {
+  for(unsigned int j = 0, size = patch->size(SEX, Ax); j < size; j++) {
 
-    current_patch = _pop->getPatch(i);
+    ind = patch->get(SEX, Ax, j);
+    trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
 
-    for(unsigned int j = 0, size = current_patch->size(SEX, Ax); j < size; j++) {
-
-      ind = current_patch->get(SEX, Ax, j);
-      trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
-
-      FH<<current_patch->getID() +1<<" ";
+    FH<<patch->getID() +1<<" ";
 
 
-      if(print_gene){
+    if(print_gene) { // print the genotype values at each locus
 
-        FH.precision(6);
+      FH.precision(6);
 
-        for(unsigned int k = 0; k < nb_trait; k++) {
-          for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
+      for(unsigned int k = 0; k < nb_trait; k++) {
+        for(unsigned int l = 0; l < _FHLinkedTrait->get_num_locus(k); l++) {
 
-            pos = _FHLinkedTrait->get_locus_seq_pos(l, k);
+          pos = _FHLinkedTrait->get_locus_seq_pos(l, k);
 
-            if(print_gene == 1) {
+          if(print_gene == 1) {  // print the allelic values, not the allelic state
 
-              FH << trait->get_allele_value(pos, FEM) <<" "
-                 << trait->get_allele_value(pos, MAL) <<" ";
+            FH << trait->get_allele_value(pos, FEM) <<" "
+                << trait->get_allele_value(pos, MAL) <<" ";
 
-            } else { // not 0, not 1, must be 2 or more
+          } else { // must be option 2 or more; print the genotype state, 0/1/2
 
-              //SNP genotypes, for di-allelic loci only (checked already)
+            //SNP genotypes, for di-allelic loci only (checked already)
 
-              //cast to diallelic trait
+            //cast to diallelic trait
 
-              DA_trait = dynamic_cast<TTQuanti*>(trait);
+            DA_trait = dynamic_cast<TTQuanti*>(trait);
 
-              // SNP genotypes are 0/1/2 for 00/01/11 genotypes
-              FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
+            // SNP genotypes are 0/1/2 for 00/01/11 genotypes
+            FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
 
-            }
           }
         }
       }
-
-      FH.precision(4);
-
-      Tval = (double*)trait->getValue();
-
-      for(unsigned int k = 0; k < nb_trait; k++) {
-        FH<<Tval[k]<<" ";
-        if(print_genotype) FH << trait->get_full_genotype(k) << " ";
-        if(print_additive_genotype) FH << trait->get_additive_genotype(k) << " ";
-      }
-
-      FH<<Ax<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
-          << (ind->getFather() && ind->getMother() ?
-              (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
-              <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
     }
+
+    FH.precision(4);
+
+    Tval = (double*)trait->getValue();
+
+    for(unsigned int k = 0; k < nb_trait; k++) {
+      FH<<Tval[k]<<" ";
+      if(print_genotype) FH << trait->get_full_genotype(k) << " ";
+      if(print_additive_genotype) FH << trait->get_additive_genotype(k) << " ";
+    }
+
+    FH<<Ax<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+        << (ind->getFather() && ind->getMother() ?
+            (ind->getFather()->getHome()!= patch->getID() ) + (ind->getMother()->getHome()!= patch->getID() ) : 0)
+            <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
   }
+
 }
 
 // ----------------------------------------------------------------------------------------

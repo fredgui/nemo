@@ -790,7 +790,7 @@ public:
   
   virtual void  FHwrite ();
   void write_TABLE ();
-  void print(ofstream& FH, sex_t SEX, age_idx Ax, unsigned int print_gene, bool print_genotype, bool print_additive_genotype);
+  void print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsigned int print_gene, bool print_genotype, bool print_additive_genotype);
   void write_PLINK ();
   void print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch);
   void print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch);
