@@ -203,7 +203,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     writer = new TTNeutralGenesFH(this);
 
     if(isMatrix)
-      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
 
     else
       writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
@@ -257,7 +257,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer = new TTNeutralGenesFH(this);
 
-    if(isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+    if(isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
     else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
@@ -277,7 +277,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer->set_extension(".freq");
 
-    if (isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+    if (isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
     else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
@@ -331,7 +331,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
       TMatrix temp;
       param->getMatrix(&temp);
-      _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg());
+      _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
 
     } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
       _ohtaStats->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),

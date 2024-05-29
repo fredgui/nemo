@@ -365,7 +365,7 @@ void TProtoDeletMutations_bitstring::loadFileServices  (FileServices* loader)
       
       TMatrix temp;
       param->getMatrix(&temp);
-      _writer->set_multi(true, true, 1, &temp, get_parameter("delet_genot_dir")->getArg());
+      _writer->set_multi(true, true, 1, &temp, get_parameter("delet_genot_dir")->getArg(), this);
       
     } else {      
       //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref

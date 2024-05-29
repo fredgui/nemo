@@ -203,7 +203,7 @@ void TProtoBDMI::loadFileServices  (FileServices* loader)
       
       TMatrix temp;
       param->getMatrix(&temp);
-      _writer->set_multi(true, true, 1, &temp, get_parameter("dmi_output_dir")->getArg());
+      _writer->set_multi(true, true, 1, &temp, get_parameter("dmi_output_dir")->getArg(), this);
       
     } else {      
       //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
