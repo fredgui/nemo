@@ -53,6 +53,7 @@ extern MPIenv *_myenv;
 
 FileServices::~FileServices (){
   if(_logWriter) delete _logWriter;
+  if(_sample_pop) delete _sample_pop;
 }
 // ----------------------------------------------------------------------------------------
 // attach
@@ -222,17 +223,12 @@ Metapop* FileServices::getSampledPop ()
 
   } else {
 
-    // sampled pop already exists, we empty it (without deleting the individuals)
+    empty_sampled_pop();
 
-    // remove the patches :
-    for(unsigned int i = 0; i < _sample_pop->getPatchArraySize(); ) {
-      // removePatch() resizes the array, i must stay = 0 to mimic pop_front() until array is empty
-      sample_patch = _sample_pop->removePatch(i);
-      sample_patch->clear(); // this resets all container's size to 0 without deleting content
-      delete sample_patch;   // delete the patch, without deleting individuals because containers are seen as empty
-    }
+    _sample_pop->setCurrentAge( age_t(NONE) );
 
   }
+
   // check the age flag:
   if( _patch_sample_age != 0) {
 
@@ -248,7 +244,7 @@ Metapop* FileServices::getSampledPop ()
   }
 
   //need to set the age flag of the population
-  _sample_pop->setCurrentAge( _patch_sample_age);
+  _sample_pop->setCurrentAge( _patch_sample_age );
 
   // stop here if age flag is null after checking:
   if( _patch_sample_age == 0 )
@@ -320,9 +316,9 @@ void FileServices::subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, P
 
   if( sample_size != 0) {
 
-    sample = new int[sample_size];
+    int sample[sample_size];
 
-    RAND::Sample(0, size, sample_size, sample, false);
+    RAND::Sample(0, size, sample_size, &sample[0], false);
 
     for(unsigned int j = 0; j < sample_size; ++j) {
 
@@ -331,17 +327,69 @@ void FileServices::subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, P
       patch->add(SEX, AGE, ind);
     }
 
-    delete [] sample;
+//    delete [] sample;
   }
+}
+// ----------------------------------------------------------------------------------------
+// empty_sampled_pop
+// ----------------------------------------------------------------------------------------
+void FileServices::empty_sampled_pop () {
+
+  if(_sample_pop) {
+
+    // the sample pop need to be emptied without destroying the individuals because they
+    // are also in the patch containers in the main pop.
+    Patch* patch;
+    // remove the patches :
+    for(unsigned int i = 0; i < _sample_pop->getPatchArraySize(); ) {
+      // removePatch() resizes the array, i must stay = 0 to mimic pop_front() until array is empty
+      patch = _sample_pop->removePatch(i);
+      patch->clear(); // this resets all container's size to 0 without deleting content
+      delete patch;   // delete the patch, without deleting individuals
+    }
+
+  }
+
+}
+// ----------------------------------------------------------------------------------------
+// reset_sampled_pop
+// ----------------------------------------------------------------------------------------
+void FileServices::reset_sampled_pop () {
+
+  if(_sample_pop) {
+
+    empty_sampled_pop();
+
+    delete _sample_pop;
+  }
+
+  _sample_pop = NULL;
+
+  _sampled_at_generation = -1;
+  _sampled_at_replicate = -1;
 }
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
 void FileServices::reset()
 {
+#ifdef _DEBUG_
+  message("FileServices::reset\n");
+#endif
   //Service::reset(); 
   _writers.clear(); _writers.push_back(_logWriter);
   _readers.clear();
+
+  if(_sample_pop != NULL) {
+    empty_sampled_pop();
+    delete _sample_pop;
+  }
+
+  _sample_pop = NULL;
+
+#ifdef _DEBUG_
+  message("FileServices::reset done\n");
+#endif
 }
 // ----------------------------------------------------------------------------------------
 // log_simparams

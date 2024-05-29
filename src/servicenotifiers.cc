@@ -60,21 +60,22 @@ void LCE_ParamUpdaterNotifier::execute ()
 // LCE_FileServicesNotifier
 // ----------------------------------------------------------------------------------------
 LCE_FileServicesNotifier::LCE_FileServicesNotifier() : LifeCycleEvent("save_files",""),
-    _service(0), _sample_size(0), _sample_age(0), _mergeWriter(0)
+    _service(0), _sample_size(0), _sample_age(0), _genotyper(0)
 {
 
   add_parameter("files_sample_size", INT, false, false, 0, 0);
   add_parameter("files_sample_age", INT, false, false, 0, 0);
-  add_parameter("files_merge_output_genotype", STR, false, false, 0, 0);
-  add_parameter("files_merge_output_format", STR, false, false, 0, 0);
-  add_parameter("files_merge_output_logtime", INT, false, false, 0, 0);
-  add_parameter("files_merge_output_dir", STR, false, false, 0, 0);
+  add_parameter("files_genotyper_traits", STR, false, false, 0, 0);
+  add_parameter("files_genotyper_format", STR, false, false, 0, 0);
+  add_parameter("files_genotyper_logtime", INT, false, false, 0, 0);
+  add_parameter("files_genotyper_dir", STR, false, false, 0, 0);
+  add_parameter("files_genotyper_trim_fixed", BOOL, false, false, 0, 0);
 
 }
 // ----------------------------------------------------------------------------------------
 LCE_FileServicesNotifier::~LCE_FileServicesNotifier ()
 {
-  if(_mergeWriter) delete _mergeWriter;
+  if(_genotyper) delete _genotyper;
 }
 // ----------------------------------------------------------------------------------------
 // setParameters
@@ -82,19 +83,25 @@ LCE_FileServicesNotifier::~LCE_FileServicesNotifier ()
 bool LCE_FileServicesNotifier::setParameters()
 {
   _sample_size = 0;
-
-  if( get_parameter("files_sample_size")->isSet() )
-    _sample_size = get_parameter_value("files_sample_size");
-
   _sample_age = 0;
 
-  if(get_parameter("files_sample_age")->isSet())
-    _sample_age = static_cast<age_t> (get_parameter_value("files_sample_age"));
+  if( get_parameter("files_sample_size")->isSet() ) {
 
-  if(get_parameter("files_merge_output_genotype")->isSet()){
+    _sample_size = get_parameter_value("files_sample_size");
+
+    if(get_parameter("files_sample_age")->isSet())
+      _sample_age = static_cast<age_t> (get_parameter_value("files_sample_age"));
+
+  } else if(get_parameter("files_sample_age")->isSet()) {
+    return error("parameter \"files_sample_age\" but parameter \"files_sample_size\" is missing\n");
+  }
+
+
+  if(get_parameter("files_genotyper_traits")->isSet()){
 
     //read trait types, get genetic map
   }
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -104,16 +111,18 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
 {
   _service = loader;
 
-  if( _sample_size > 0 )
-    _service->set_sampling_params(_sample_size, _sample_age);
+  // tell the file services to reset the sampled metapop to avoid pbs between chained simulations
+  _service->reset_sampled_pop();
 
-  if(get_parameter("files_merge_output_genotype")->isSet()) {
+  _service->set_sampling_params(_sample_size, _sample_age);
+
+  if(get_parameter("files_genotyper_traits")->isSet()) {
 
     // create FH for merged output
-    if( _mergeWriter) delete _mergeWriter;
-    _mergeWriter = new FileMergerFH(this);
+    if( _genotyper) delete _genotyper;
+    _genotyper = new GenotyperFH(this);
 
-    vector< string >  traits = get_parameter("files_merge_output_genotype")->getMultiArgs();
+    vector< string >  traits = get_parameter("files_genotyper_traits")->getMultiArgs();
 
     int index;
 
@@ -121,16 +130,16 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
 
       if( _popPtr->getTraitIndex(traits[i].c_str()) < 0) {
 
-        fatal("FileMerger::cannot find trait \"%s\" among successfully initialized traits.\n", traits[i].c_str());
+        fatal("Genotyper::cannot find trait \"%s\" among successfully initialized traits.\n", traits[i].c_str());
 
       }
     }
 
-    _mergeWriter->setTraits(traits);
+    _genotyper->setTraits(traits);
 
-    Param* param = get_parameter("files_merge_output_logtime");
+    Param* param = get_parameter("files_genotyper_logtime");
 
-    if(!param->isSet()) fatal("parameter \"files_merge_output_logtime\" is missing\n");
+    if(!param->isSet()) fatal("parameter \"files_genotyper_logtime\" is missing\n");
 
     if(param->isMatrix()) {
 
@@ -138,13 +147,14 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
 
       param->getMatrix(&temp);
 
-      _mergeWriter->set_multi(true, true, 1, &temp, get_parameter("selection_output_dir")->getArg());
-      //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-    } else
-      _mergeWriter->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0),
-                        0, get_parameter("files_merge_output_dir")->getArg(), this);
+      _genotyper->set_multi(true, true, 1, &temp, get_parameter("files_genotyper_dir")->getArg());
 
-    loader->attach(_mergeWriter);
+      //               rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
+    } else
+      _genotyper->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0),
+                        0, get_parameter("files_genotyper_dir")->getArg(), this);
+
+    loader->attach(_genotyper);
   }
 
 }
@@ -162,7 +172,7 @@ void LCE_FileServicesNotifier::execute ()
   _service->notify();
 }
 
-void FileMergerFH::setTraits(vector< trait_t >& traits)
+void GenotyperFH::setTraits(vector< trait_t >& traits)
 {
   _traits.assign(traits.begin(), traits.end());
 
@@ -186,7 +196,7 @@ void FileMergerFH::setTraits(vector< trait_t >& traits)
 
 
 }
-void FileMergerFH::FHwrite()
+void GenotyperFH::FHwrite()
 {
 
 }

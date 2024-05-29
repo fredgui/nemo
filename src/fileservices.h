@@ -113,9 +113,6 @@ public:
   /**Sets the Metapop reference.*/
   virtual void set_pop_ptr (Metapop* pop) {_popPtr = pop;}
   
-  /**Set the population sampling params.*/
-  void set_sampling_params(unsigned int size, age_t age) {_patch_sample_size = size; _patch_sample_age = age;}
-
   /**Mode setter, determines if file will get overwritten or not.*/
   void setMode(unsigned int m) {_mode = m;}
   
@@ -173,10 +170,23 @@ public:
   /**Accessor to the current file name with generation and replicate counters added.*/
   string  getGenerationReplicateFileName ();
   
+  ///@name population sampling for output files
+  ///@{
+  /**Set the population sampling params.*/
+  void set_sampling_params(unsigned int size, age_t age) {_patch_sample_size = size; _patch_sample_age = age;}
+
+  /**Empty the sampled pop without deleting the individuals since they are also in the main population.*/
+  void empty_sampled_pop ();
+
+  /**Remove the existing sampled metapop, if it has been allocated previously.*/
+  void reset_sampled_pop ();
+
   /**Sets the down-sampled population and provides accessor to file handlers.*/
   Metapop* getSampledPop ();
 
+  /**Create a patch from a sample of the corresponding patch in the main metapopulation. */
   void subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, Patch* patch);
+  ///@}
 
   /**Tells the SimComponent to load its file handlers.
    *  @param sc the SimComponent*/

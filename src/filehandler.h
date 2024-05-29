@@ -227,11 +227,12 @@ public:
   virtual void  FHread (string& filename) = 0;
 
   virtual void set (bool rpl_per, bool gen_per, int rpl_occ, int gen_occ, int rank, string path, TP* trait_proto);
+  virtual void set_multi (bool rpl_per, bool gen_per, int rpl_occ, TMatrix* Occ, string path, TP* trait_proto);
 };
 
 template <class TP> TraitFileHandler<TP>::TraitFileHandler(TP* trait_proto, const char* ext) :
 FileHandler(ext), _FHLinkedTrait(trait_proto), _FHLinkedTraitIndex(trait_proto->get_index())
-{ }
+{}
 
 template <class TP> void TraitFileHandler<TP>::set(bool rpl_per, bool gen_per, int rpl_occ, int gen_occ, int rank, string path, TP* trait_proto)
 {
@@ -240,6 +241,12 @@ template <class TP> void TraitFileHandler<TP>::set(bool rpl_per, bool gen_per, i
   _FHLinkedTraitIndex = trait_proto->get_index();
 }
 
+template <class TP> void TraitFileHandler<TP>::set_multi(bool rpl_per, bool gen_per, int rpl_occ, TMatrix* Occ, string path, TP* trait_proto)
+{
+  FileHandler::set_multi(rpl_per, gen_per, rpl_occ, Occ, path);
+  _FHLinkedTrait = trait_proto;
+  _FHLinkedTraitIndex = trait_proto->get_index();
+}
 // EventFileHandler
 //
 /**Template class for the LCEs StatHandler classes. Constructor links to a give LCE.
