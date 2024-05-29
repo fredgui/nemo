@@ -36,6 +36,10 @@
 #include "LCEselection.h"
 #include "lifecycleevent.h"
 
+#ifdef HAS_GSL
+ #include <gsl/gsl_rng.h>
+ #include <gsl/gsl_randist.h>
+#endif
 //CLASS LCE_Breed_Disperse
 //
 /**Performs breeding and migration in one, migration rates are backward rates.
@@ -45,12 +49,7 @@
 class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Disperse_base
 {
   void (LCE_Breed_Disperse::* _breed_disperse)();
-  
-  /**Maximum size of a patch after colonisation.*/
-  int _num_colonizers;
-  
-  /**Which part of the population is dispersing its gametes.*/
-  sex_t _dispersing_sex;
+
 
   /**Patch-specific growth rates.*/
   double *_growthRates;
@@ -59,7 +58,15 @@ class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Dis
   TMatrix _NatT0;
 
 protected: //so that the derived class can use these function pointers
-  Individual*  (LCE_Breed_Disperse::* _make_offspring)(sex_t SEX, Patch* patch, unsigned int LocalPatch);
+
+  /**Maximum size of a patch after colonisation.*/
+  int _num_colonizers;
+
+  /**Which part of the population is dispersing its gametes.*/
+  sex_t _dispersing_sex;
+
+  Individual*  (LCE_Breed_Disperse::* _make_offspring)(sex_t SEX, Patch* patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
   unsigned int (LCE_Breed_Disperse::* _get_numFemOffspring)(Patch* patch);
   unsigned int (LCE_Breed_Disperse::* _get_numMalOffspring)(Patch* patch);
   unsigned int (LCE_Breed_Disperse::* _get_patchFecundity )(Patch* patch, sex_t SEX);
@@ -70,8 +77,10 @@ public:
   
   virtual ~LCE_Breed_Disperse (){if(_growthRates) delete [] _growthRates;}
   
-  void do_breed_disperse             ();
-  void do_breed_disperse_propagule   ();
+  void do_breed_disperse                ();
+  void do_breed_disperse_propagule      ();
+  void do_breed_disperse_in_patch       (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg);
+  void do_breed_disperse_in_empty_patch (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg);
   
   
   unsigned int numFemOffspring              (Patch *patch)
@@ -184,15 +193,25 @@ public:
   
   ///@name Mating Functions
   ///@{
-  Individual* mate_random         (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_random_hermaphrodite (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_selfing        (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_full_selfing   (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_cloning        (sex_t SEX, Patch *patch, unsigned int LocalPatch);
+  Individual* mate_random         (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_random_hermaphrodite (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_selfing        (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_full_selfing   (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_cloning        (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
   Individual* makeOffspring       (Individual* ind);
-  void breed_disperse(sex_t SEX, Patch *patch, unsigned int LocalPatch, unsigned int size);
   
-  Individual* get_parent          (sex_t SEX, sex_t DispSex, Patch* LocalPatch, unsigned int patchNbr);
+  Individual* get_parent          (sex_t SEX, sex_t DispSex, Patch* LocalPatch, unsigned int patchID,
+      gsl_ran_discrete_t* rates);
   ///@}
   
   ///@name Implementations

@@ -84,8 +84,12 @@ bool LCE_Breed_Disperse::setParameters ()
       error("the \"breed_disperse_dispersing_sex\" parameter only takes \"female\" or \"male\" as argument\n");
     }
     
-  } else { //default
-    _dispersing_sex = FEM;
+  } else { //default depends on mating system
+    // males are the dispersing sex for random mating, female dispersal is always checked, male dispersal is optional
+    if(this->getMatingSystem() == 1)
+      _dispersing_sex = MAL;
+    else // all others use females only, since monogamy and polygyny are not allowed here
+      _dispersing_sex = FEM;
   }
   
   //check mating system:  
@@ -254,26 +258,136 @@ void LCE_Breed_Disperse::do_breed_disperse()
     patch = _popPtr->getPatch(i);
     
     if(patch->size(OFFSx) != 0) patch->flush(OFFSx, _popPtr);
-    
+
     nfem = (this->* _get_numFemOffspring)(patch);
     nmal = (this->* _get_numMalOffspring)(patch);
-    
-    for(unsigned int j = 0; j < nfem; j++) 
-      patch->add(FEM, OFFSx, 
-                 LCE_Breed_base::makeOffspring( (this->*_make_offspring)(FEM, patch, i) )
-                 );
-    
-    //the colonizer counter must be set now, not in get_parent(),
-    //otherwise colonizers will be counted twice, once per parent
-    if(patch->size(ADULTS) == 0) patch->nbKolonisers += nfem;
 
-    for(unsigned int j = 0; j < nmal; j++) 
-      patch->add(MAL, OFFSx, 
-                 LCE_Breed_base::makeOffspring( (this->*_make_offspring)(MAL, patch, i) )
-                 );
+    // we want the catch the cases with empty (extinct) patches to avoid hanging time
+    if(patch->size(FEM, ADLTx) == 0) {
 
-    if(patch->size(ADULTS) == 0) patch->nbKolonisers += nmal;
+      do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
+      do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
+
+    } else if (patch->size(MAL, ADLTx) == 0 && this->getMatingSystem() == 1) {
+
+      do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
+      do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
+
+    } else {
+
+      do_breed_disperse_in_patch(FEM, patch, i, nfem);
+      do_breed_disperse_in_patch(MAL, patch, i, nmal);
+
+    }
   }
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Disperse::do_breed_disperse_in_patch
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Disperse::do_breed_disperse_in_patch (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg)
+{
+  Individual* newind;
+
+  vector<double> disp_rate_connected_fem = LCE_Disperse_base::getConnectedRates(FEM, ID);
+  vector<double> disp_rate_connected_mal = LCE_Disperse_base::getConnectedRates(MAL, ID);
+
+  double disp_table_fem[disp_rate_connected_fem.size()];
+  double disp_table_mal[disp_rate_connected_mal.size()];
+
+  for(unsigned int i = 0; i < disp_rate_connected_fem.size(); ++i){
+    disp_table_fem[i] = disp_rate_connected_fem[i];
+  }
+
+  for(unsigned int i = 0; i < disp_rate_connected_mal.size(); ++i){
+    disp_table_mal[i] = disp_rate_connected_mal[i];
+  }
+
+  gsl_ran_discrete_t* gsltable_fem = gsl_ran_discrete_preproc(disp_rate_connected_fem.size(), disp_table_fem);
+  gsl_ran_discrete_t* gsltable_mal = gsl_ran_discrete_preproc(disp_rate_connected_mal.size(), disp_table_mal);
+
+
+  for(unsigned int j = 0; j < num_offsprg; j++) {
+
+    newind = (this->*_make_offspring)(SEX, patch, ID, gsltable_fem, gsltable_mal);
+
+    // it is possible that a null pointer is returned when connected patches are extinct and no migration is possible
+    if(!newind) continue;
+
+    patch->add(SEX, OFFSx,
+        LCE_Breed_base::makeOffspring( newind )
+    );
+
+  }
+
+  gsl_ran_discrete_free(gsltable_fem);
+  gsl_ran_discrete_free(gsltable_mal);
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_Disperse::do_breed_disperse_in_empty_patch
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_Disperse::do_breed_disperse_in_empty_patch (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg)
+{
+  Individual* newind;
+
+  // check that the connected patches are not also empty
+  vector<double> disp_rate_connected_fem = LCE_Disperse_base::getConnectedRates(FEM, ID);
+  vector<double> disp_rate_connected_mal = LCE_Disperse_base::getConnectedRates(MAL, ID);
+
+  // set local patch disp rate (philopatry) to zero, it is empty
+  disp_rate_connected_fem[0] = 0;
+  disp_rate_connected_mal[0] = 0;
+
+  double disp_table_fem[disp_rate_connected_fem.size()];
+  double disp_table_mal[disp_rate_connected_mal.size()];
+
+  unsigned int c_size_fem = 0;
+  vector< double > connected_patches = LCE_Disperse_base::getConnectedPatches(FEM, ID);
+
+  // copy vector into table, and count size of connected patches
+  for(unsigned int i = 0; i < disp_rate_connected_fem.size(); ++i){
+    disp_table_fem[i] = disp_rate_connected_fem[i];
+    c_size_fem += _popPtr->size(FEM, ADLTx, (unsigned int)connected_patches[i]);
+  }
+
+  /// "males" (dispersing sex matrix)
+  unsigned int c_size_mal = 0;
+
+  // use the dispersal matrices for the dispersing sex
+  connected_patches = LCE_Disperse_base::getConnectedPatches(_dispersing_sex, ID);
+
+  // the sex patch size to check depends on the mating system; male for random mating, fem otherwise
+  sex_t sex2check = (this->getMatingSystem() == 1 ? MAL : FEM);
+
+  for(unsigned int i = 0; i < disp_rate_connected_mal.size(); ++i){
+    disp_table_mal[i] = disp_rate_connected_mal[i];
+    c_size_mal += _popPtr->size(sex2check, ADLTx, (unsigned int)connected_patches[i]);
+  }
+
+  // no reproduction can happen if all connected patches are empty as well
+  if( c_size_fem == 0 ) return;
+
+  // check for the dispersing sex, which is male under random mating
+  if( c_size_mal == 0 ) return;
+
+  gsl_ran_discrete_t* gsltable_fem = gsl_ran_discrete_preproc(disp_rate_connected_fem.size(), disp_table_fem);
+  gsl_ran_discrete_t* gsltable_mal = gsl_ran_discrete_preproc(disp_rate_connected_mal.size(), disp_table_mal);
+
+  for(unsigned int j = 0; j < num_offsprg; j++) {
+
+    newind = (this->*_make_offspring)(SEX, patch, ID, gsltable_fem, gsltable_mal);
+
+    // it is possible that a null pointer is returned when patches are extinct and no migration is possible
+    if(!newind) continue;
+
+    patch->add(SEX, OFFSx,
+        LCE_Breed_base::makeOffspring( newind )
+    );
+    patch->nbKolonisers++;
+
+  }
+
+  gsl_ran_discrete_free(gsltable_fem);
+  gsl_ran_discrete_free(gsltable_mal);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::do_breed_disperse_propagule
@@ -317,92 +431,128 @@ unsigned int LCE_Breed_Disperse::exponentialGrowth (Patch* patch, sex_t SEX)
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_random
 // ----------------------------------------------------------------------------------------
-Individual* LCE_Breed_Disperse::mate_random(sex_t SEX, Patch *patch, unsigned int LocalPatch)
+Individual* LCE_Breed_Disperse::mate_random(sex_t SEX, Patch *patch, unsigned int LocalPatch,
+    gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal)
 {
-  return _popPtr->makeNewIndividual(get_parent(FEM, FEM, patch, LocalPatch), 
-                                    get_parent(MAL, MAL, patch, LocalPatch),
-                                    SEX, LocalPatch);
+  Individual* p1 = get_parent(FEM, FEM, patch, LocalPatch, rate_fem);
+  Individual* p2 = get_parent(MAL, MAL, patch, LocalPatch, rate_mal);
+
+  if(! (p1 && p2)) return NULL;
+
+  return _popPtr->makeNewIndividual(p1, p2, SEX, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_random_hermaphrodite
 // ----------------------------------------------------------------------------------------
 Individual* LCE_Breed_Disperse::mate_random_hermaphrodite(sex_t SEX, Patch *patch,
-                                                          unsigned int LocalPatch)
+    unsigned int LocalPatch, gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal)
 {
-  return _popPtr->makeNewIndividual(get_parent(FEM, FEM, patch, LocalPatch), 
-                                    get_parent(FEM, _dispersing_sex, patch, LocalPatch),
-                                    FEM, LocalPatch);
+  Individual* p1 = get_parent(FEM, FEM, patch, LocalPatch, rate_fem);
+  Individual* p2 = get_parent(FEM, _dispersing_sex, patch, LocalPatch,
+                                (_dispersing_sex == MAL ? rate_mal : rate_fem));
+
+  if(! (p1 && p2)) return NULL;
+
+  return _popPtr->makeNewIndividual(p1, p2, FEM, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_selfing
 // ----------------------------------------------------------------------------------------
-Individual* LCE_Breed_Disperse::mate_selfing(sex_t SEX, Patch *patch, unsigned int LocalPatch)
+Individual* LCE_Breed_Disperse::mate_selfing(sex_t SEX, Patch *patch, unsigned int LocalPatch,
+    gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal)
 {
   Individual *mom, *dad;
   //  cout << "--- choosing mum in patch "<<LocalPatch<<" ("<<patch->size(FEM, ADLTx)<<")\n";
-  mom = get_parent(FEM, FEM, patch, LocalPatch);
+  mom = get_parent(FEM, FEM, patch, LocalPatch, rate_fem);
   
   //  cout << "--- choosing dad \n";
   
   if( RAND::Uniform() > this->getMatingProportion() ) {
     //random mating
     do{
-      dad = get_parent(FEM, _dispersing_sex, patch, LocalPatch);
-    }while(dad == mom && _popPtr->getPatchNbr() != 1 && patch->size(FEM,ADLTx) != 1);
+      dad = get_parent(FEM, _dispersing_sex, patch, LocalPatch,
+          (_dispersing_sex == MAL ? rate_mal : rate_fem));
+    }while(dad == mom && _popPtr->getPatchNbr() != 1 && patch->size(FEM, ADLTx) > 1);
   } else
     dad = mom;
   
   //  cout << "--- make offspring by crossing "<<mom->getID()<<" with "<<dad->getID()<<endl;
   
+  if(! (mom && dad)) return NULL;
   
   return _popPtr->makeNewIndividual(mom, dad, FEM, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_full_selfing
 // ----------------------------------------------------------------------------------------
-Individual* LCE_Breed_Disperse::mate_full_selfing(sex_t SEX, Patch *patch, unsigned int LocalPatch)
+Individual* LCE_Breed_Disperse::mate_full_selfing(sex_t SEX, Patch *patch, unsigned int LocalPatch,
+    gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal)
 {
-  Individual *mom = get_parent(FEM, FEM, patch, LocalPatch);
+  Individual *mom = get_parent(FEM, FEM, patch, LocalPatch, rate_fem);
+
+  if(!mom) return NULL;
   
   return _popPtr->makeNewIndividual(mom, mom, FEM, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::mate_cloning
 // ----------------------------------------------------------------------------------------
-Individual* LCE_Breed_Disperse::mate_cloning(sex_t SEX, Patch *patch, unsigned int LocalPatch)
+Individual* LCE_Breed_Disperse::mate_cloning(sex_t SEX, Patch *patch, unsigned int LocalPatch,
+    gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal)
 {
-  Individual *mom = get_parent(FEM, FEM, patch, LocalPatch);
+  Individual *mom = get_parent(FEM, FEM, patch, LocalPatch, rate_fem);
+
+  if(!mom) return NULL;
+
   return LCE_Breed_base::breed_cloning(mom, mom, LocalPatch);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::get_parent
 // ----------------------------------------------------------------------------------------
 Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *local_patch,
-                                           unsigned int LocalPatch)
+    unsigned int LocalPatch, gsl_ran_discrete_t* rates)
 {
   unsigned int SourcePatch = 0;
   Patch* src_patch;
-    
+
   //first check if individuals are available in other patches:
-  if(local_patch->size(SEX,ADLTx) == _popPtr->size(SEX, ADLTx)) {
+  if(local_patch->size(SEX, ADLTx) == _popPtr->size(SEX, ADLTx)) {
     
     //other patches are empty, force philopatry:
     SourcePatch = LocalPatch;
     src_patch = local_patch;
     
-  } else {
+  } else  {
 
-    // try and catch a flying gamete...
-    
+    // find immigrants from the connected patches
+
+    unsigned int index;
+
     do {
 
-      SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
+      index = getMigrationIndexGSLdiscrete(rates);
+
+      SourcePatch = LCE_Disperse_base::getReducedDispersalPatchID(DispSex, LocalPatch, index);
+
       src_patch = _popPtr->getPatchPtr(SourcePatch);
 
-
     } while (src_patch->size( SEX, ADLTx ) == 0);
-    //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
+
   }
+//
+//  } else {
+//
+//    // try and catch a flying gamete...
+//
+//    do {
+//
+//      SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
+//      src_patch = _popPtr->getPatchPtr(SourcePatch);
+//
+//
+//    } while (src_patch->size( SEX, ADLTx ) == 0);
+//    //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
+//  }
 
   //set migrant counters for the stats
   if(LocalPatch != SourcePatch) {
@@ -569,11 +719,66 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
 {
 //    int viab_count;
   Individual *new_ind;
+
+  vector<double> disp_rate_connected_fem = LCE_Disperse_base::getConnectedRates(FEM, patchID);
+  vector<double> disp_rate_connected_mal = LCE_Disperse_base::getConnectedRates(MAL, patchID);
+
+  double disp_table_fem[disp_rate_connected_fem.size()];
+  double disp_table_mal[disp_rate_connected_mal.size()];
+
+  /// females
+  // check that the connected patches are not empty
+  unsigned int c_size_fem = 0;
+  vector< double > connected_patches = LCE_Disperse_base::getConnectedPatches(FEM, patchID);
+
+  if(patch->size(FEM, ADLTx) == 0) {
+    disp_rate_connected_fem[0] = 0;
+  }
+
+  for(unsigned int i = 0; i < disp_rate_connected_fem.size(); ++i){
+    disp_table_fem[i] = disp_rate_connected_fem[i];
+    c_size_fem += _popPtr->size(FEM, ADLTx, (unsigned int)connected_patches[i]);
+  }
+
+  /// males
+  unsigned int c_size_mal = 0;
+
+  // use the dispersal matrices for the dispersing sex
+  connected_patches = LCE_Disperse_base::getConnectedPatches(_dispersing_sex, patchID);
+
+  // the sex patch size to check depends on the mating system; male for random mating, fem otherwise
+  sex_t sex2check = (this->getMatingSystem() == 1 ? MAL : FEM);
+
+  if(patch->size(sex2check, ADLTx) == 0) { // dispersing sex can be MAL but with only females present
+     disp_rate_connected_mal[0] = 0;
+   }
+
+  for(unsigned int i = 0; i < disp_rate_connected_mal.size(); ++i){
+    disp_table_mal[i] = disp_rate_connected_mal[i];
+    c_size_mal += _popPtr->size(sex2check, ADLTx, (unsigned int)connected_patches[i]);
+  }
+
+  // no reproduction can happen if all connected patches are empty as well
+  if( c_size_fem == 0 ) return;
+
+  // check for the dispersing sex, which is male under random mating
+  if( c_size_mal == 0 ) return;
+
+  gsl_ran_discrete_t* gsltable_fem = gsl_ran_discrete_preproc(disp_rate_connected_fem.size(), disp_table_fem);
+  gsl_ran_discrete_t* gsltable_mal = gsl_ran_discrete_preproc(disp_rate_connected_mal.size(), disp_table_mal);
+
   for(unsigned int j = 0; j < size; j++) {
 //        viab_count = (*counter);
     do{
-      new_ind = makeOffspringWithSelection( (this->*_make_offspring)(SEX, patch, patchID), patchID);
-      (*counter)++;
+
+      // 1. choose the parents and create the offspring object (by recycling)
+      new_ind = (this->*_make_offspring)(SEX, patch, patchID, gsltable_fem, gsltable_mal);
+
+      if(new_ind) {
+      // 2. compute inheritance of the traits and survival of the offspring
+        new_ind = makeOffspringWithSelection(new_ind , patchID);
+        (*counter)++;
+      }
 //            if((*counter) - viab_count > 500) {
 //              warning("it took more than %i trials to get a fit offspring.",(*counter) - viab_count);
 //            }
@@ -581,6 +786,9 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
     
     patch->add(SEX, OFFSx, new_ind);
   }
+
+  gsl_ran_discrete_free(gsltable_fem);
+  gsl_ran_discrete_free(gsltable_mal);
 }
 /* _/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/_/ */
 
@@ -859,7 +1067,6 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, un
   Individual* MotherPtr = 0;
   Individual* NewOffsprg = 0;
   unsigned int size_parent = patch->size(FEM, ADLTx);
-  unsigned int *offspring_count[2] = {NULL, NULL};
   unsigned int size_offspring;
 
   // FEMALE fitness
