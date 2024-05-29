@@ -138,7 +138,8 @@ void Individual::show_up ()
         father: %i\n\
 pedigree class: %i\n\
           home: %i\n\
- traits values: \n",_id,_age,_sex,_motherID,_fatherID, _pedigreeClass,_home);
+trait in table: %i\n\
+ traits values: \n",_id,_age,_sex,_motherID,_fatherID, _pedigreeClass,_home, Traits.size());
 
 for(unsigned int i = 0; i < _trait_nb; i++)
   Traits[i]->show_up();

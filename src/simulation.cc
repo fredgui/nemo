@@ -322,9 +322,12 @@ void SimRunner::init_random_seed ()
 
       message( "setting random seed from input value: %i\n", _random_seed);
 
-    } else
+    } else {
       //set the random seed from the current time
       _random_seed =  2*time(0)+1;
+
+      message( "setting random seed from current time: %i\n", _random_seed);
+    }
   }
   
 #if defined(USE_MPI) && defined(HAS_SPRNG)

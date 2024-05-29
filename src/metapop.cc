@@ -1209,6 +1209,7 @@ void Metapop::clear()
     _source = NULL;
   }
 
+  purgeRecyclingPOOL();
 }
 // ----------------------------------------------------------------------------------------
 // setCurrentAge

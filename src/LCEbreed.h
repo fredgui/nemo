@@ -29,6 +29,8 @@
 
 #ifndef LCEBREED_H
 #define LCEBREED_H
+
+#include <functional>
 #include "lifecycleevent.h"
 #include "Uniform.h"
 

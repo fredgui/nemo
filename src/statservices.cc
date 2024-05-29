@@ -207,6 +207,10 @@ void StatServices::notify ()
 // ----------------------------------------------------------------------------------------
 void StatServices::reset ()
 {
+#ifdef _DEBUG_
+  message("StatServices::reset\n");
+#endif
+
   stat_it HIT = _statHandlers.begin();
   
   while(HIT != _statHandlers.end()) {
@@ -224,6 +228,11 @@ void StatServices::reset ()
   _statRecorders.clear();
   
   reset_stat_table();
+
+#ifdef _DEBUG_
+  message("StatServices::reset done\n");
+#endif
+
 }
 //-----------------------------------------------------------------------------------------
 // reset_stat_table

@@ -431,7 +431,7 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
   //--- Cycle done (end of simulation)
   
   //check if extinction occurred, if so, call the FileServices to update the FileHandlers
-  if( !_sim->get_pop()->isAlive() && _sim->getCurrentGeneration() < _sim->getGenerations() ) {
+  if( !_sim->get_pop()->isAlive() && _sim->getCurrentGeneration()-1 <= _sim->getGenerations() ) {
     _sim->setCurrentGeneration(_sim->getGenerations()); //propagates to metapop
     _sim->_FileServices.notify();
   }
