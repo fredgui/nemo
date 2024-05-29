@@ -66,7 +66,6 @@ TProtoQuanti::TProtoQuanti() :
         _num_traits(0),
         _seq_length(0),
         _allele_model(0),
-        _sequence_diallele_values(0),
         _gsl_mutation_matrix(0),
         _evect(0),
         _eval(0),
@@ -163,6 +162,12 @@ TProtoQuanti::TProtoQuanti() :
 
   add_parameter("quanti_ohta_output",BOOL,false,false,0,0);
   add_parameter("quanti_ohta_logtime",INT,false,false,0,0);
+
+
+// some pointer initialization:
+  _sequence_diallele_values[0] = NULL;
+  _sequence_diallele_values[1] = NULL;
+
 }
 // ----------------------------------------------------------------------------------------
 // copy cstor
@@ -172,7 +177,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _num_traits(T._num_traits),
         _seq_length(T._seq_length),
         _allele_model(T._allele_model),
-        _sequence_diallele_values(0),
         _gsl_mutation_matrix(0),
         _evect(0),
         _eval(0),
@@ -219,6 +223,9 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
 
   _pleio_matx.copy(T._pleio_matx);
 
+  _sequence_diallele_values[0] = NULL;
+  _sequence_diallele_values[1] = NULL;
+
   _epistatic_coefs_indices.copy(T._epistatic_coefs_indices);
   _epistatic_coefs_matrix.assign(T._epistatic_coefs_matrix.begin(), T._epistatic_coefs_matrix.end());
 
@@ -237,6 +244,17 @@ TProtoQuanti::~TProtoQuanti ()
   if(_ohtaStats) {delete _ohtaStats; _ohtaStats = NULL;}
   if(_all_chooser) {delete [] _all_chooser; _all_chooser = NULL;}
   if(_init_value) {delete[] _init_value;_init_value = NULL;}
+
+  if(_sequence_diallele_values[0]) {
+    delete [] _sequence_diallele_values[0];
+    _sequence_diallele_values[0] = NULL;
+  }
+
+  if(_sequence_diallele_values[1]) {
+    delete [] _sequence_diallele_values[1];
+    _sequence_diallele_values[1] = NULL;
+  }
+
 }
 // ----------------------------------------------------------------------------------------
 // setParameters
@@ -1413,13 +1431,15 @@ bool TProtoQuanti::setDiallelicMutationModel ()
   }
 
   // we need a mapping of sequence position to allele value to read the allele value from the sequence
-  if(_sequence_diallele_values) {
-    if(_sequence_diallele_values[0] || _sequence_diallele_values[1]) {
-      delete [] _sequence_diallele_values[0];
-      delete [] _sequence_diallele_values[1];
-    }
-  } else
-    _sequence_diallele_values = new double* [2];
+  if(_sequence_diallele_values[0]) {
+    delete [] _sequence_diallele_values[0];
+    _sequence_diallele_values[0] = NULL;
+  }
+
+  if(_sequence_diallele_values[1]) {
+    delete [] _sequence_diallele_values[1];
+    _sequence_diallele_values[1] = NULL;
+  }
 
   _sequence_diallele_values[0] = new double [_seq_length];
   _sequence_diallele_values[1] = new double [_seq_length];
@@ -2578,7 +2598,7 @@ inline void TProtoQuanti::inherit (sex_t SEX, TTQuanti* ind, const TTQuanti* par
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti* parent)
 {
-  unsigned int prevLoc = 0, cEnd = 0;
+  unsigned int prevLoc = 0;
 
   //the table containing the loci at which x-overs happen
   vector< pair<unsigned int, unsigned int> > recTable = _map.reduceJunctions(SEX, _mapIndex);
@@ -2963,12 +2983,17 @@ TTQuanti* TProtoQuanti::hatch()
 void TProtoQuanti::loadFileServices  (FileServices* loader)
 {
   int logtime = 0;
+
   //writer
+  // purge previous settings:
+  if(_writer) delete _writer;
+  _writer = NULL;
+
   if(get_parameter("quanti_output")->isSet()) {
 
-    if(_writer == NULL) _writer = new TTQuantiFH(this);
+    _writer = new TTQuantiFH(this);
 
-    if(get_parameter("quanti_output")->getArg().find("snp_") != string::npos && get_allele_model() > 1 )
+    if(get_parameter("quanti_output")->getArg().find("snp_") != string::npos && get_allele_model() > 2)
       fatal("trait quant::SNP genotypes can only be printed out for di-allelic quantitative loci\n");
 
     _writer->setOutputOption(get_parameter("quanti_output")->getArg());
@@ -2984,19 +3009,19 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
       TMatrix temp;
       param->getMatrix(&temp);
-      _writer->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg());
+      _writer->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg(), this);
 
     } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
       _writer->set(true, true, 1, logtime, 0, get_parameter("quanti_dir")->getArg(),this);
 
     loader->attach(_writer);
 
-  } else if(_writer != NULL) {
-    delete _writer;
-    _writer = NULL;
   }
 
   //freq extractor
+  if(_freqExtractor) delete _freqExtractor;
+  _freqExtractor = NULL;
+
   if(get_parameter("quanti_freq_output")->isSet()) {
 
     if(get_allele_model() > 1) {
@@ -3005,7 +3030,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
     }else {
 
-      if(_freqExtractor == NULL) _freqExtractor = new TTQFreqExtractor(this);
+      _freqExtractor = new TTQFreqExtractor(this);
 
       _freqExtractor->resetTable();
 
@@ -3019,19 +3044,19 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
       loader->attach(_freqExtractor);
     }
 
-  } else if(_freqExtractor != NULL) {
-    delete _freqExtractor;
-    _freqExtractor = NULL;
   }
 
   // Ohta's (1982) D statistics
+  if(_ohtaStats) delete _ohtaStats;
+  _ohtaStats = NULL;
+
   if(get_parameter("quanti_ohta_output")->isSet()) {
 
     if ((_allele_model > 2) || (_num_traits > 1) || (SIMenv::MainSim->get_pop()->getPatchNbr() < 2)) {
       fatal("output option \"quanti_ohta_output\" is only valid for diallelic QTL affecting one trait in multiple patches!\n");
     }
 
-    if(_ohtaStats == NULL) _ohtaStats = new TTQOhtaStats(this);
+    _ohtaStats = new TTQOhtaStats(this);
 
     Param* param = get_parameter("quanti_ohta_logtime");
 
@@ -3039,7 +3064,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
       TMatrix temp;
       param->getMatrix(&temp);
-      _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg());
+      _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("quanti_dir")->getArg(), this);
 
     } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
       _ohtaStats->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
@@ -3047,11 +3072,6 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
     loader->attach(_ohtaStats);
   }
-  else if(_ohtaStats != NULL) {
-    delete _ohtaStats;
-    _ohtaStats = NULL;
-  }
-
 
   //load the reader:
   if(_reader) delete _reader;
@@ -5788,7 +5808,7 @@ void TTQuantiFH::write_TABLE()
 
   Patch* current_patch;
 
-  for(int i = 0; i < _pop->getPatchNbr(); i++) {
+  for(unsigned int i = 0; i < _pop->getPatchNbr(); i++) {
 
     current_patch = _pop->getPatch(i);
 

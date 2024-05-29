@@ -587,10 +587,10 @@ protected:
 private:
 
   TMatrix         _allele_value;  // num locus x 2
-  double**        _sequence_diallele_values;
-  double          *_init_value;   // num traits
-  TMatrix          _init_variance; // initial variance of each trait
-  double          *_phenotypes;   // num traits
+  double*         _sequence_diallele_values[2];
+  double*         _init_value;   // num traits
+  TMatrix         _init_variance; // initial variance of each trait
+  double*         _phenotypes;   // num traits
   
   //mutations:
   TMatrix         _mutation_correlation;  // 1 x n_locus, one correlation per locus, applied to all trait pairs
