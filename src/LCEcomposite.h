@@ -95,10 +95,10 @@ public:
   unsigned int numFemOffspring_colonizers   (Patch *patch)
   {
     if(patch->get_isExtinct()) {
-      //check if only one sex sends gametes around, capturing the case of pollen dispersal
-      if(_dispersing_sex != FEM)
-        return 0;
-      else
+//      //check if only one sex sends gametes around, capturing the case of pollen dispersal
+//      if(_dispersing_sex != FEM)
+//        return 0;
+//      else
         return _num_colonizers; 
     } else
       return (this->*_get_patchFecundity)(patch, FEM);
@@ -123,10 +123,10 @@ public:
   unsigned int numMalOffspring_random_colonizers (Patch *patch)
   {
     if(patch->get_isExtinct()) {
-      //check if only one sex sends gametes around, capturing the case of pollen dispersal
-      if(_dispersing_sex != FEM)
-        return 0;
-      else
+//      //check if only one sex sends gametes around, capturing the case of pollen dispersal
+//      if(_dispersing_sex != FEM)
+//        return 0;
+//      else
         return _num_colonizers; 
     } else
       return (this->*_get_patchFecundity)(patch, MAL);
