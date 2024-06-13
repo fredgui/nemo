@@ -6282,13 +6282,13 @@ void TTQuantiFH::FHread (string& filename)
     ind->setPedigreeClass((unsigned char)ped);
     ind->setAge(age);
 
-    if(_FHLinkedTrait->get_allele_model() > 1) {
+    if(_FHLinkedTrait->get_allele_model() > 2) { // non-diallelic loci
 
       trait = dynamic_cast<TTQuanti_continuous*> (ind->getTrait(_FHLinkedTraitIndex));
       trait->set_sequence((void**)seq);
       trait->set_value();
 
-    } else {
+    } else { // diallelic loci
 
       DA_trait = dynamic_cast<TTQuanti*> (ind->getTrait(_FHLinkedTraitIndex));
 
