@@ -436,8 +436,10 @@ bool SimRunner::run ( )
 
       message("\n    LCEs: ");
       
-      for(LCE_ITER LCE = _LifeCycle.begin(); LCE != _LifeCycle.end(); LCE++) {
+      LCE_ITER LCE = _LifeCycle.begin();
+      while( LCE != _LifeCycle.end()) {
         message("%s(%i)",LCE->second->get_event_name().c_str(),LCE->first);
+        LCE++;
         if(LCE != _LifeCycle.end()) message(", ");
       }
 
@@ -708,6 +710,9 @@ void SimRunner::step (unsigned int nb_gen)
   
   while(LCE != _LifeCycle.end()) {
     _currentRankInLifeCycle = LCE->second->get_rank();
+#ifdef _DEBUG_
+    message("LCE rank %i: %s\n", _currentRankInLifeCycle, LCE->second->get_event_name().c_str());
+#endif
      LCE->second->execute();
     _thePop->setCurrentAge(LCE->second);
     LCE++;

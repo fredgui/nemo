@@ -28,6 +28,7 @@
 #define REVISION 0
 #define RELEASE "a"
 #define VERSION_DATE "[02 June 2024]"
+#define VERSION_YEAR "2024"
 
 inline void START_MESSAGE ()
 {

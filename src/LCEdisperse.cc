@@ -1217,7 +1217,7 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   return true;
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Disperse_base::Migrate
+// LCE_Disperse_base::getMigrationPatchForward
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned int LocalPatch)
 {
@@ -1236,7 +1236,7 @@ unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned in
   return _reducedDispMat[SEX][LocalPatch][AimedPatch];
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Disperse_base::Migrate
+// LCE_Disperse_base::getMigrationPatchBackward
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch)
 {
@@ -1254,8 +1254,9 @@ unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned i
 
   return _reducedDispMat[SEX][LocalPatch][SourcePatch];
 }
-
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getMigrationIndex
+// ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationIndex  (vector<double>& rates)
 {
   double sum = 0, random = RAND::Uniform();
@@ -1272,12 +1273,16 @@ unsigned int LCE_Disperse_base::getMigrationIndex  (vector<double>& rates)
 
   return SourcePatch;
 }
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getMigrationIndexGSLdiscrete
+// ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationIndexGSLdiscrete  (gsl_ran_discrete_t* rates)
 {
   return RAND::Discrete(rates);
 }
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getConnectedPatches
+// ----------------------------------------------------------------------------------------
 vector<double> LCE_Disperse_base::getConnectedPatches (sex_t SEX, unsigned int local_patch)
 {
   vector<double> cpatches = _reducedDispMat[SEX][local_patch];
@@ -1286,7 +1291,9 @@ vector<double> LCE_Disperse_base::getConnectedPatches (sex_t SEX, unsigned int l
 
   return cpatches;
 }
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getConnectedRates
+// ----------------------------------------------------------------------------------------
 vector<double> LCE_Disperse_base::getConnectedRates (sex_t SEX, unsigned int local_patch)
 {
   vector<double> cpatches = _reducedDispMatProba[SEX][local_patch];
@@ -1295,7 +1302,9 @@ vector<double> LCE_Disperse_base::getConnectedRates (sex_t SEX, unsigned int loc
 
   return cpatches;
 }
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getReducedDispersalRate
+// ----------------------------------------------------------------------------------------
 double         LCE_Disperse_base::getReducedDispersalRate    (sex_t SEX, unsigned int row, unsigned int col)
 {
   if(col < _reducedDispMatProba[SEX][row].size())
@@ -1303,7 +1312,9 @@ double         LCE_Disperse_base::getReducedDispersalRate    (sex_t SEX, unsigne
   else
     return -1.0;
 }
-
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getReducedDispersalPatchID
+// ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getReducedDispersalPatchID    (sex_t SEX, unsigned int row, unsigned int col)
 {
   if(col < _reducedDispMat[SEX][row].size())

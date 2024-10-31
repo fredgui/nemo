@@ -205,81 +205,6 @@ bool LCE_Breed_base::setMatingSystem ()
       
   }
   
-
-  //Growth model
-//  unsigned int model;
-//  if(_paramSet->isSet("growth_model"))
-//    model = get_parameter_value("growth_model");
-//  else 
-//    model = 1;
-//  
-//  switch (model) {
-//    case 1:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::instantGrowth;
-//      break;
-//    case 2:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::logisticGrowth;
-//      break;
-//    case 3:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::stochasticLogisticGrowth;
-//      break;
-//    case 4:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::conditionalLogisticGrowth;
-//      break;
-//    case 5:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::conditionalStochasticLogisticGrowth;
-//      break;
-//    case 6:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::fixedFecundityGrowth;
-//      break;
-//    case 7:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::stochasticFecundityGrowth;
-//      break;
-//    default:
-//      GetPatchFecundityFuncPtr = &LCE_Breed_base::instantGrowth;
-//      break;
-//  }
-//  
-//  //growth rate
-//  if (model > 1 && model < 6) {
-//    
-//    if(!_paramSet->isSet("growth_rate")) {
-//      error("parameter \"growth_rate\" needs to be set\n");
-//      return false;
-//    }
-//    
-//    if(_growthRates) delete [] _growthRates;
-//    _growthRates = new double [ _popPtr->getPatchNbr() ];
-//    
-//    if(_paramSet->isMatrix("growth_rate")) {
-//      
-//      TMatrix tmp;
-//      
-//      _paramSet->getMatrix("growth_rate", &tmp);
-//      
-//      if(tmp.getNbCols() != _popPtr->getPatchNbr()){
-//        error("matrix argument to \"growth_rate\" has wrong number of elements,\
-//              must equal the number of patches.\n");
-//        return false;
-//      }
-//      
-//      for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
-//        _growthRates[i] = tmp.get(0, i);
-//      }
-//      
-//      
-//    } else { //not a matrix
-//      
-//      _growthRates[0] = get_parameter_value("growth_rate");
-//      
-//      for (unsigned int i = 1; i < _popPtr->getPatchNbr(); i++) {
-//        _growthRates[i] = _growthRates[0];
-//      }
-//    }
-//    
-//    
-//  }
-  
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -473,6 +398,9 @@ void LCE_Breed_base::NonWrightFisherPopulation ()
       _mating_system, _mean_fecundity.get(0,0));
 #endif
 
+  //because mean fecundity can be patch-specific, we have to check whether the patch number changed
+  if (_mean_fecundity.ncols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
+
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
     patch = _popPtr->getPatch(i);
@@ -586,9 +514,6 @@ void LCE_Breed::execute()
     warning("offspring containers not empty at time of breeding, flushing.\n");
     _popPtr->flush(OFFSx);
   }
-
-  //because mean fecundity can be patch-specific, we have to check whether the patch number changed
-  if (_mean_fecundity.ncols() != _popPtr->getPatchNbr()) LCE_Breed_base::setFecundity();
 
   (this->* PopModelFuncPtr)(); // calls either 'NonWrightFisherPopulation' or 'WrightFisherPopulation'
 

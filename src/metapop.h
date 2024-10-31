@@ -614,7 +614,7 @@ class Patch
   
   /**Copies all elements in the 'from' age-class container to the 'to' age-class container of the same sex.
     The previous elements of the 'to' container are overwritten, it is thus worth considering using flush()
-    before swaping to avoid memory leaks! After the call to swap(), the size of the 'from' container is set to 0.
+    before moving to avoid memory leaks! After the call to move(), the size of the 'from' container is set to 0.
     @param SEX the sex class of the individual
     @param from the original age class of the individual
     @param to the destination age class of the individual
@@ -626,8 +626,9 @@ class Patch
       _capacities[SEX][to] = _sizes[SEX][from];
     }
     
-    for(unsigned int i = 0; i < _sizes[SEX][from]; ++i)
-      _containers[SEX][to][i] = _containers[SEX][from][i];
+//    for(unsigned int i = 0; i < _sizes[SEX][from]; ++i)
+//      _containers[SEX][to][i] = _containers[SEX][from][i];
+    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
     
     _sizes[SEX][to] = _sizes[SEX][from];
     clear(SEX, from);

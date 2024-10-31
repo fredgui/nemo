@@ -1247,11 +1247,11 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   FILE >> npatch_infile >> nloci_infile >> nall_infile >> digit;
 
-  if(npatch_infile != patchNbr) fatal("# of patch in FSTAT file differs from simulation settings\n");
+  if(npatch_infile != patchNbr) fatal("number of patch in FSTAT file (%i) differs from simulation settings (%i)\n", npatch_infile, patchNbr);
 
   if(nloci_infile != nb_locus && nloci_infile != nb_locus +4) {
 
-    fatal("# of loci in FSTAT file (%i loci) differs from simulation settings (%i loci)\n",nloci_infile, nb_locus);
+    fatal("number of loci in FSTAT file (%i loci) differs from simulation settings (%i loci)\n",nloci_infile, nb_locus);
 
   } else if (nloci_infile == nb_locus + 4) {
     is_extended = true;
@@ -1264,7 +1264,7 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   }
 
-  if(nall_infile != nb_all)  fatal("# of alleles in FSTAT file differs from simulation settings\n");
+  if(nall_infile != nb_all)  fatal("number of alleles in FSTAT file differs from simulation settings\n");
 
   digit = (int) pow(10.0,(double)digit);
   string str;

@@ -434,7 +434,7 @@ public:
   unsigned int              get_doInitMutation ()               {return _doInitMutation;}
   TTQuantiSH*               get_stater  ()                      {return _stats;}
 
-  TMatrix*                  get_pleio_matrix ()                 {return &_pleio_matx;}
+  const TMatrix&            get_pleio_matrix ()                 {return _pleio_matx;}
   unsigned int              get_locus_seq_pos (unsigned int loc, unsigned int trait)
                                                                 {return _trait_table[trait][loc];}
   unsigned int              get_locus_ID  (unsigned int locus, unsigned int trait)

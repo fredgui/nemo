@@ -402,11 +402,9 @@ void LCE_Breed_Disperse::do_breed_disperse_in_empty_patch (sex_t SEX, Patch* pat
     // it is possible that a null pointer is returned when patches are extinct and no migration is possible
     if(!newind) continue;
 
-    cout<<j+1<<" ";
+//    cout<<j+1<<" ";
 
-    patch->add(SEX, OFFSx,
-        LCE_Breed_base::makeOffspring( newind )
-    );
+    patch->add(SEX, OFFSx, LCE_Breed_base::makeOffspring( newind ));
     patch->nbKolonisers++;
 
   }

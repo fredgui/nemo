@@ -105,7 +105,7 @@ public:
 
 public:
   
-  SimRunner   (Metapop* pop) : _my_mpi_manager(0)
+  SimRunner   (Metapop* pop) : _my_mpi_manager(0), _do_postexec_replicatewise(0), _do_postexec(0)
   {
     attach_pop(pop);
   }
