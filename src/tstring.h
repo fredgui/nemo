@@ -195,7 +195,11 @@ public:
       else break;
     }
 
-    if(tail.size() != 0) tokens.push_back( removeEnclosingChar(tail, ' ', ' ', true) );
+    if(tail.size() != 0) {  //check for trailing space characters before adding relevant characters
+      if(removeEnclosingChar(tail, ' ', ' ', true).size() != 0)
+        tokens.push_back( removeEnclosingChar(tail, ' ', ' ', true) );
+    }
+
 
     return tokens;
   }
