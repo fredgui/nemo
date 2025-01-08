@@ -337,6 +337,7 @@ void StatServices::printStatValue(ofstream& FH, unsigned int repl_idx)
 void StatServices::printStatAverage(ofstream& FH)
 {
   vector< double > means;
+  vector< unsigned int > stat_rep_cntr;
   unsigned int num_repl = SIMenv::getReplicates(), rep_cntr;
   unsigned int num_gen  = getNumOccurrences();
   unsigned int current_gen = 0;
@@ -357,15 +358,21 @@ void StatServices::printStatAverage(ofstream& FH)
     rep_cntr = 0;
     
     means.assign(_numRecorders,0);
+    stat_rep_cntr.assign(_numRecorders, 0);
     
     for (unsigned int rep = 0; rep < num_repl; ++rep) {
       
       //verify if this replicate was not extinct at this generation
-      if ( _statValues[ rep ].size() > gen ) rep_cntr++;
+      if ( _statValues[ rep ].size() > gen) rep_cntr++;
       else continue; //skip this replicate
 
-      for (unsigned int j = 0; j < _numRecorders; ++j) {
-        means[j] += _statValues[rep][gen][j+2]; //two first are replicate and generation
+      for (unsigned int j = 0, pos = 0; j < _numRecorders; ++j) {
+        pos = j+2;
+        // verify that the value is not NAN
+        if( !isnan(_statValues[ rep ][ gen ][pos]) ) {
+          means[j] += _statValues[rep][gen][pos]; //two first are replicate and generation
+          stat_rep_cntr[j]++;
+        }
       }
       current_gen = _statValues[rep][gen][1];
     }
@@ -380,7 +387,7 @@ void StatServices::printStatAverage(ofstream& FH)
       FH << setprecision(_precision);
       
       for (unsigned int j = 0; j < _numRecorders; ++j) {
-        FH << _separator  << setw(_width) << means[j] / rep_cntr;
+        FH << _separator  << setw(_width) << means[j] / stat_rep_cntr[j];
       }
       //print number of alive replicates 'til this generation
       FH << _separator << setw(_width) << rep_cntr;
