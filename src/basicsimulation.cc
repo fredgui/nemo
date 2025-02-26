@@ -3,8 +3,7 @@
 *  @file basicsimulation.cc
 *  Nemo2
 *
-*  Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*  Copyright (C) 2006-2025 Frederic Guillaume
 *
 *   This file is part of Nemo
 *
@@ -766,13 +765,28 @@ void SimBuilder::build_LifeCycle()
   
   _LifeCycle.clear();
   
+  int rank;
+
   
   while(LCE != this->_LCE_Templates.end()) {
+
     if( (*LCE)->get_paramset()->isSet() ){
+
 #ifdef _DEBUG_
-    cout <<"adding LCE "<< (*LCE)->get_event_name() <<" : "<< (*LCE)->get_rank() << endl;
+      cout <<"adding LCE "<< (*LCE)->get_event_name() <<" : "<< (*LCE)->get_rank() << endl;
 #endif
-      _LifeCycle[(int)(*LCE)->get_rank()] = (*LCE);
+
+      rank = (int)(*LCE)->get_rank();
+
+      if(rank < 0)
+        fatal("rank %i for LCE \"%s\" cannot be negative, please provide a positive rank number.\n", rank, (*LCE)->get_name().c_str());
+
+      if(_LifeCycle[rank]){
+        fatal("rank %i for LCE \"%s\" is already assigned to \"%s\", please choose a different rank number.\n",
+            rank, (*LCE)->get_name().c_str(), _LifeCycle[rank]->get_name().c_str());
+      }
+      else
+        _LifeCycle[rank] = (*LCE);
     }
     LCE++;
   }
