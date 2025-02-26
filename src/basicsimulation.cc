@@ -492,6 +492,12 @@ string ParamManager::stripFormatString(string& str, unsigned int& index)
     
   } else {
     
+    // check that the placement character '%' is directly followed by a digit (if not by ' )
+    if( !isdigit(str[0]) ) {
+      error("found a mal-formed format string \"%s\" for parameter substitutions in the input file.\n", str.c_str());
+      fatal("Please check that the placement character \"\%\" is directly followed by the reference number of the sequential parameter, or by a format string starting with a \'.\n");
+    }
+    // no formating string provided
     fmt = "";
     
   }
