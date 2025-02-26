@@ -47,8 +47,8 @@
 // cstor
 // ----------------------------------------------------------------------------------------
 TProtoNeutralGenes::TProtoNeutralGenes( ) :_allele_num(0), _locus_num(0), _ploidy(2), _mut_rate(0),
-_mut_model(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _ohtaStats(0),
-_stats(0), _type(NTRL)
+_mut_model(0), _2L(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _inherit_func_ptr(0),
+ _ohtaStats(0),_stats(0), _type(NTRL)
 {
   set_paramset("neutralgenes", false, this);
 
@@ -75,9 +75,9 @@ _stats(0), _type(NTRL)
 // ----------------------------------------------------------------------------------------
 TProtoNeutralGenes::TProtoNeutralGenes(const TProtoNeutralGenes& T) 
 : _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
-  _mut_model(T._mut_model), _init_model(T._init_model), _recomb_rate(T._recomb_rate),
-  _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _ohtaStats(0),
-  _stats(0), _type(NTRL)
+  _mut_model(T._mut_model), _2L(T._2L), _init_model(T._init_model), _recomb_rate(T._recomb_rate),
+  _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), _stats(0), _type(NTRL),
+ _ohtaStats(0)
 {
   _paramSet = new ParamSet( *(T._paramSet) ) ;
 }  
@@ -103,6 +103,7 @@ bool TProtoNeutralGenes::setParameters ()
   _ploidy = 2;
   _mut_rate =  get_parameter_value("ntrl_mutation_rate");
   _mut_model = (unsigned int)get_parameter_value("ntrl_mutation_model");
+  _2L = _ploidy * _locus_num; // genome size
 
   if(get_parameter("ntrl_init_model")->isSet())
     _init_model = (unsigned short)get_parameter_value("ntrl_init_model");
@@ -257,7 +258,8 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer = new TTNeutralGenesFH(this);
 
-    if(isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
+    if(isMatrix)
+      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
     else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
@@ -277,7 +279,8 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer->set_extension(".freq");
 
-    if (isMatrix) writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
+    if (isMatrix)
+      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
     else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
@@ -367,24 +370,7 @@ TTNeutralGenes* TProtoNeutralGenes::hatch ()
   TTNeutralGenes* kid = new TTNeutralGenes();
 
   kid->set_proto(this);
-  kid->set_locus_num(_locus_num);
-  kid->set_allele_num(_allele_num);
-  kid->set_init_model(_init_model);
-  kid->set_mut_model(_mut_model);
-  kid->set_mut_rate(_mut_rate);
   kid->set_mut_func_ptr(_mutate_func_ptr);
-  kid->set_2L(_ploidy*_locus_num);
-
-  if(_recombRate == 0.5) {
-
-    _inherit_func_ptr = &TProtoNeutralGenes::inherit_free;
-
-  } else {
-
-    _inherit_func_ptr = &TProtoNeutralGenes::inherit_low;
-
-  }
-
   kid->set_inherit_func_ptr(_inherit_func_ptr);
 
   return kid;
@@ -420,7 +406,6 @@ inline void TProtoNeutralGenes::inherit_low (sex_t SEX, unsigned char* seq, cons
   cout << "   --sex = "<<SEX<<"\n";
 #endif
 
-  unsigned int num_copied = 0;
 
   vector< pair<unsigned int, unsigned int> >::const_iterator xover = recTable.begin();
 
@@ -550,6 +535,21 @@ bool TProtoNeutralGenes::resetParameterFromSource (std::string param, SimCompone
 // ----------------------------------------------------------------------------------------
 
 //                                 N E U T R A L   T R A I T
+//----------------------------------------------------------------------------------------
+// get_allele_value
+// ----------------------------------------------------------------------------------------
+double  TTNeutralGenes::get_allele_value     (int loc, int all)  const
+{
+  return ( !(loc<(int)_myProto->get_locus_num()) || !(all<(int)_myProto->get_ploidy()) ? 0 : (double)_sequence[all][loc]);
+}
+//----------------------------------------------------------------------------------------
+// set_allele_value
+// ----------------------------------------------------------------------------------------
+void    TTNeutralGenes::set_allele_value (unsigned int locus, unsigned int allele, double value)
+{
+  assert(locus < _myProto->get_locus_num() && allele < 2);
+  _sequence[allele][locus] = (unsigned char)value;
+}
 
 //----------------------------------------------------------------------------------------
 // operator=
@@ -560,17 +560,12 @@ TTNeutralGenes& TTNeutralGenes::operator= (const TTrait& T)
 
   if(this != &TN) {
 
-    _locus_num = TN._locus_num;
-    _allele_num = TN._allele_num;
-    _ploidy = 2; //by default
-    _2L = TN._2L;
-
     reset();
 
     init();
 
-    memcpy(_sequence[0], TN._sequence[0], _locus_num);
-    memcpy(_sequence[1], TN._sequence[1], _locus_num);
+    memcpy(_sequence[0], TN._sequence[0], _myProto->get_locus_num());
+    memcpy(_sequence[1], TN._sequence[1], _myProto->get_locus_num());
 
   }
 
@@ -585,9 +580,9 @@ bool TTNeutralGenes::operator== (const TTrait& T)
   const TTNeutralGenes& TN = dynamic_cast<const TTNeutralGenes&> (T);
 
   if(this != &TN) {
-    if(_locus_num != TN._locus_num) return false;
-    if(_allele_num != TN._allele_num) return false;
-    if(_ploidy != TN._ploidy) return false;
+    if(_myProto->get_locus_num() != TN._myProto->get_locus_num()) return false;
+    if(_myProto->get_allele_num() != TN._myProto->get_allele_num()) return false;
+    if(_myProto->get_ploidy() != TN._myProto->get_ploidy()) return false;
   }
   return true;
     }
@@ -607,7 +602,7 @@ bool TTNeutralGenes::operator!= (const TTrait& T)
 TTNeutralGenes::~TTNeutralGenes()
 {
   if(_sequence != NULL){
-    for(unsigned int i = 0; i < _ploidy; i++)
+    for(unsigned int i = 0; i < _myProto->get_ploidy(); i++)
       delete [] _sequence[i];
     delete [] _sequence;
   }
@@ -624,11 +619,11 @@ void TTNeutralGenes::init ()
 
   _sequence = new unsigned char* [2];
 
-  _sequence[0] = new unsigned char[_locus_num];
-  _sequence[1] = new unsigned char[_locus_num];
+  _sequence[0] = new unsigned char[_myProto->get_locus_num()];
+  _sequence[1] = new unsigned char[_myProto->get_locus_num()];
 
-  memset(_sequence[0], 1, _locus_num);
-  memset(_sequence[1], 1, _locus_num);
+  memset(_sequence[0], 1, _myProto->get_locus_num());
+  memset(_sequence[1], 1, _myProto->get_locus_num());
 
 }
 // ----------------------------------------------------------------------------------------
@@ -637,32 +632,31 @@ void TTNeutralGenes::init ()
 void TTNeutralGenes::init_sequence ()
 {
   if(_sequence == NULL) { //that should never happen
-    _sequence = new unsigned char* [_ploidy];
-    for(unsigned int i = 0; i < _ploidy; i++)
-      _sequence[i] = new unsigned char[_locus_num];
+    _sequence = new unsigned char* [_myProto->get_ploidy()];
+    for(unsigned int i = 0; i < _myProto->get_ploidy(); i++)
+      _sequence[i] = new unsigned char[_myProto->get_locus_num()];
   }
 
-  if(_init_model == 1) {
+  if(_myProto->get_init_model() == 1) {
+    for(unsigned int i = 0; i < _myProto->get_ploidy(); ++i)
+      for(unsigned int j = 0; j < _myProto->get_locus_num(); j++) {
 
-    for(unsigned int i = 0; i < _ploidy; ++i)
-      for(unsigned int j = 0; j < _locus_num; j++) {
-        if(_allele_num > 2)
-          _sequence[i][j] = (unsigned char)RAND::Uniform(_allele_num);
+        if(_myProto->get_allele_num() > 2)
+          _sequence[i][j] = (unsigned char)RAND::Uniform(_myProto->get_allele_num());
         else
           _sequence[i][j] = (unsigned char)RAND::Bernoulli(0.5);
       }
+  } else if (_myProto->get_init_model() == 3 ) {
 
-  } else if (_init_model == 3 ) {
-
-    memset(_sequence[0], 0, _locus_num);
-    memset(_sequence[1], 0, _locus_num);
+    memset(_sequence[0], 0, _myProto->get_locus_num());
+    memset(_sequence[1], 0, _myProto->get_locus_num());
 
     mutate(); //do one round of mutation
 
   } else { //model 0; all monomorphic
 
-    memset(_sequence[0], 0, _locus_num);
-    memset(_sequence[1], 0, _locus_num);
+    memset(_sequence[0], 0, _myProto->get_locus_num());
+    memset(_sequence[1], 0, _myProto->get_locus_num());
 
   }
 }
@@ -673,7 +667,7 @@ void TTNeutralGenes::reset()
 {
   if(_sequence != NULL) {
 
-    for(unsigned int i = 0; i < _ploidy; i++)  delete [] _sequence[i];
+    for(unsigned int i = 0; i < _myProto->get_ploidy(); i++)  delete [] _sequence[i];
 
     delete [] _sequence;
 
@@ -686,8 +680,8 @@ void TTNeutralGenes::reset()
 void TTNeutralGenes::set_sequence(void** seq)
 {
   reset(); init();
-  memcpy(_sequence[0],seq[0],_locus_num);
-  memcpy(_sequence[1],seq[1],_locus_num);
+  memcpy(_sequence[0],seq[0],_myProto->get_locus_num());
+  memcpy(_sequence[1],seq[1],_myProto->get_locus_num());
 }
 // ----------------------------------------------------------------------------------------
 // show_up
@@ -697,12 +691,31 @@ void TTNeutralGenes::show_up ()
   message("\n  Trait's type: ntrl\n\
        locus: %i\n\
      alleles: %i\n\
-    _sequence:",_locus_num, _allele_num);
+    _sequence:",_myProto->get_locus_num(), _myProto->get_allele_num());
 
-  for(unsigned int i = 0; (i < _locus_num && i < 10); i++)
+  for(unsigned int i = 0; (i < _myProto->get_locus_num() && i < 10); i++)
     message("\n              %i %i",(int)_sequence[0][i],(int)_sequence[1][i]);
-  if(_locus_num > 10) message("\n              ...");
+  if(_myProto->get_locus_num() > 10) message("\n              ...");
   message("\n");
+}
+// ----------------------------------------------------------------------------------------
+// store_data
+// ----------------------------------------------------------------------------------------
+void TTNeutralGenes::store_data       (BinaryStorageBuffer* saver)
+{
+  for(unsigned int i = 0; i < _myProto->get_locus_num(); ++i)
+    for(unsigned int j = 0; j < _myProto->get_ploidy(); ++j)
+      saver->store(&_sequence[j][i], 1);
+}
+// ----------------------------------------------------------------------------------------
+// retrieve_data
+// ----------------------------------------------------------------------------------------
+bool TTNeutralGenes::retrieve_data    (BinaryStorageBuffer* reader)
+{
+  for(unsigned int i = 0; i < _myProto->get_locus_num(); ++i)
+    for(unsigned int j = 0; j < _myProto->get_ploidy(); ++j)
+      reader->read(&_sequence[j][i], 1);
+  return true;
 }
 // ----------------------------------------------------------------------------------------
 // inherit
@@ -723,15 +736,15 @@ void TTNeutralGenes::mutate_SSM ()
 {
   unsigned int mutAll, mutLocus;
   bool direction;
-  unsigned int NbMut = RAND::Binomial(_mut_rate, _2L);
+  unsigned int NbMut = _myProto->get_num_mutations();
 
   for(; NbMut != 0; NbMut--)
   {
-    mutLocus = RAND::Uniform( _locus_num);
+    mutLocus = RAND::Uniform( _myProto->get_locus_num() );
     mutAll = RAND::RandBool(); //RAND::Uniform( _ploidy); <--- only diploids for now
     direction = RAND::RandBool();
     //alleles values are from 0 to NtrlAll - 1 !!!
-    if(direction && _sequence[mutAll][mutLocus] < _allele_num-1)
+    if(direction && _sequence[mutAll][mutLocus] < _myProto->get_allele_num()-1)
       _sequence[mutAll][mutLocus] += 1; //one step to the right
     else if(_sequence[mutAll][mutLocus] > 0) // !direction || all==_allele_num
       _sequence[mutAll][mutLocus] -= 1; //one step to the left
@@ -746,14 +759,14 @@ void TTNeutralGenes::mutate_KAM ()
 {
   unsigned int mutAll, mutLocus;
   unsigned char mut;
-  unsigned int NbMut = RAND::Binomial(_mut_rate, _2L);
+  unsigned int NbMut = _myProto->get_num_mutations();
 
   for(; NbMut != 0; NbMut--) {
-    mutLocus = RAND::Uniform( _locus_num);
+    mutLocus = RAND::Uniform( _myProto->get_locus_num());
     mutAll = RAND::RandBool(); //RAND::Uniform( _ploidy); <--- only diploids for now
     //assign an arbitrary allele value:
     do{
-      mut = (unsigned char) (RAND::Uniform(_allele_num));
+      mut = (unsigned char) (RAND::Uniform(_myProto->get_allele_num()));
     } while (mut == _sequence[mutAll][mutLocus]);
     _sequence[mutAll][mutLocus] = mut;
   }
@@ -764,10 +777,10 @@ void TTNeutralGenes::mutate_KAM ()
 inline void TTNeutralGenes::mutate_2all ()
 {
   unsigned int mutAll, mutLocus;
-  unsigned int NbMut = RAND::Binomial(_mut_rate, _2L);
+  unsigned int NbMut = _myProto->get_num_mutations();
 
   for( ; NbMut > 0; NbMut--) {
-    mutLocus = RAND::Uniform( _locus_num);
+    mutLocus = RAND::Uniform( _myProto->get_locus_num());
     mutAll = RAND::RandBool(); //RAND::Uniform( _ploidy); <--- only diploids for now
     _sequence[mutAll][mutLocus] = !_sequence[mutAll][mutLocus];
   }
@@ -880,8 +893,9 @@ void TTNeutralGenesFH::write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofs
 
       for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k)
         FH<<(unsigned int)(seq[0][k])+(unsigned int)(seq[1][k])<<" ";
-    }
-    else {
+
+    } else {
+
       for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
         for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
           FH<<(unsigned int)(seq[l][k]+1)<<" ";

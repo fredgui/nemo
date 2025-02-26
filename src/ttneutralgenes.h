@@ -39,6 +39,7 @@
 #include "datatable.h"
 #include "metapop.h"
 #include "binarystoragebuffer.h"
+#include "Uniform.h"
 
 class TTNeutralGenesFH;
 class TTNeutralGenesSH;
@@ -56,14 +57,6 @@ class TTNeutralGenes : public TTrait
 private:
   TProtoNeutralGenes* _myProto;
   //parameters:
-  unsigned int _allele_num;
-  unsigned int _locus_num;
-  unsigned int _ploidy;
-  double _mut_rate;
-  double _recomb_rate;
-  unsigned int _mut_model;
-  unsigned int _2L; //genome size (ploidy*num_locus)
-  unsigned short _init_model;
   void (TTNeutralGenes::* _mutate_func_ptr) (void);
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
 
@@ -75,32 +68,18 @@ private:
 public:
   
   TTNeutralGenes () 
-    : _myProto(0),_allele_num(0),_locus_num(0),_ploidy(2),_mut_rate(0),_recomb_rate(0),_mut_model(0),
-    _2L(0), _init_model(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
+    : _myProto(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
   
   TTNeutralGenes(const TTNeutralGenes& T) 
-    : _myProto(T._myProto),
-    _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
-    _recomb_rate(T._recomb_rate),_mut_model(T._mut_model), _2L(T._2L),
-    _init_model(T._init_model),_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), 
+    : _myProto(T._myProto),_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr),
     _sequence(0), _type(NTRL) { }
   
   virtual ~TTNeutralGenes ();
     
   ///@name Accessors
   ///@{
-  unsigned int    get_ploidy           ( )				const        {return _ploidy;}
-  unsigned int    get_locus_num        ( )        const        {return _locus_num;}
-  unsigned int    get_allele_num       ( )        const        {return _allele_num;}
-  
   void            set_proto          (TProtoNeutralGenes* proto) {_myProto = proto;}
-  void            set_locus_num        (int value)             {_locus_num = value;}
-  void            set_allele_num       (int value)             {_allele_num = value;}
-  void            set_mut_rate         (double value)          {_mut_rate = value;}
-  void            set_2L               (unsigned int val)      {_2L = val;}
-  void            set_recomb_rate      (double value)          {_recomb_rate = value;}
-  void            set_mut_model        (int value)             {_mut_model = value;}
-  void            set_init_model       (unsigned short val)    {_init_model = val;}
+  
   void            set_mut_func_ptr     (void(TTNeutralGenes::* theFunc)(void))
   {_mutate_func_ptr = theFunc;}
   void            set_inherit_func_ptr (void(TProtoNeutralGenes::* theFunc)(sex_t, unsigned char*, const unsigned char**))
@@ -126,13 +105,11 @@ public:
   virtual void    init_sequence        ( );
   virtual void    reset                ( );
   virtual void*   set_trait            (void* value)           {return NULL;}
-  inline virtual void**  get_sequence  ( )  const              {return (void**)_sequence;}
-  virtual double  get_allele_value     (int loc, int all)  const
-    {return ( !(loc<(int)_locus_num) || !(all<(int)_ploidy) ? 0 : (double)_sequence[all][loc]);}
-  virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
-    {assert(locus < _locus_num && allele < 2); _sequence[allele][locus] = (unsigned char)value;}
+  virtual void**  get_sequence         ( )  const              {return (void**)_sequence;}
+  virtual double  get_allele_value     (int loc, int all)  const ;
+  virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) ;
   virtual void    set_sequence         (void** seq);
-  inline virtual trait_t get_type      ( )  const              {return _type;}
+  virtual trait_t get_type             ( )  const              {return _type;}
   virtual void    set_value            ( )                     { }
   virtual void*   getValue             ( )	const              {return 0;}
   virtual void    inherit              (const TTrait* mother, const TTrait* father);
@@ -141,19 +118,8 @@ public:
   virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes(*this);}
   
   //implements StorableComponent
-  virtual void    store_data       (BinaryStorageBuffer* saver)  
-  {
-    for(unsigned int i = 0; i < _locus_num; ++i)
-      for(unsigned int j = 0; j < _ploidy; ++j)
-        saver->store(&_sequence[j][i], 1);
-  }
-  virtual bool    retrieve_data    (BinaryStorageBuffer* reader)
-  { 
-    for(unsigned int i = 0; i < _locus_num; ++i)
-      for(unsigned int j = 0; j < _ploidy; ++j)
-        reader->read(&_sequence[j][i], 1);
-    return true;
-  }
+  virtual void    store_data       (BinaryStorageBuffer* saver);
+  virtual bool    retrieve_data    (BinaryStorageBuffer* reader);
   ///@}
 };  
 // ----------------------------------------------------------------------------------------
@@ -170,7 +136,8 @@ private:
   unsigned int _ploidy;
   double _mut_rate;
   int _mut_model;
-  unsigned short _init_model;
+  unsigned int  _2L; //genome size (ploidy*num_locus)
+  unsigned int  _init_model;
   double _recomb_rate;
   void (TTNeutralGenes::* _mutate_func_ptr) (void);
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
@@ -191,6 +158,10 @@ public:
   unsigned int     get_ploidy           ( )					   {return _ploidy;}
   unsigned int     get_locus_num        ( )            {return _locus_num;}
   unsigned int     get_allele_num       ( )            {return _allele_num;}
+  double           get_mut_rate         ( )            {return _mut_rate;}
+  unsigned int     get_genome_size      ( )            {return _2L;}
+  unsigned int     get_num_mutations    ( )            {return RAND::Binomial( _mut_rate, _2L );}
+  unsigned int     get_init_model       ( )            {return _init_model;}
   
   TTNeutralGenesSH* get_stater () {return _stats;}
 
@@ -261,7 +232,6 @@ public:
   void write_FSTAT();
   void write_patch_FSTAT(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits);
   void write_Fst_i();
-//  void write_freq();
   void write_varcompWC();
   
   void setOutputOption(string opt);
