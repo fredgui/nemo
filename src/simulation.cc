@@ -130,11 +130,11 @@ bool SimRunner::init()
       return false;
 
     }
-    // else, set default run mode values:
+    // else, set default run mode values (skip):
   } else {
     _modeArg = "skip";
     _doRun = true;
-    _FileServices.setMode(0);
+    _FileServices.setMode(2);
     SILENT_RUN = false;
   }
   
