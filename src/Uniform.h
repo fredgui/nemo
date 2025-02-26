@@ -1,5 +1,4 @@
-/**  $Id: Uniform.h,v 1.15 2018/09/28 16:14:13 fred Exp $
-*
+/**
 *  @file Uniform.h
 *  Nemo2
 *

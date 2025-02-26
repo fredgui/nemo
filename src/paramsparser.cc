@@ -32,6 +32,7 @@
 #include <sstream>
 #include <streambuf>
 #include <fstream>
+#include <cstdint>
 #include <unistd.h>
 #include <errno.h>
 #include <assert.h>
@@ -1196,7 +1197,7 @@ string ParamsParser::rbernoul (const string& argstr)
   // compute the random deviates
   string out;
 
-  auto draw = [p](){return tstring::dble2str(RAND::Bernoulli(p));};
+  auto draw = [p](){return tstring::int2str(RAND::Bernoulli(p));};
 
   for(unsigned int i = 0; i < num_deviates -1; ++i)
     out += draw() + sep;

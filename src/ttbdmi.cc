@@ -3,8 +3,7 @@
  *  @file ttbdmi.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2025
  *
  *   This file is part of Nemo
  *
@@ -28,6 +27,7 @@
 
 #include <sstream>
 #include "ttbdmi.h"
+#include "tstring.h"
 
 unsigned int TProtoBDMI::_diploGenotTableCoding3x3[3][3] = {{0,1,2},{3,4,5},{6,7,8}};
 unsigned int TProtoBDMI::_diploGenotTableCoding4x4[4][4] = {{0,1,2,3},{4,5,6,7},{8,9,10,11},{12,13,14,15}};
@@ -722,7 +722,7 @@ void TTBDMI_FH::FHwrite ()
   for(int i = 0; i < _FHLinkedTrait->get_num_locus(); i++)
     FILE<<"loc"<<i+1<<" ";
   
-  FILE<<"age sex home ped isMigrant father mother ID\n";
+  FILE<<"W age sex home ped isMigrant father mother ID\n";
 
   for (int i = 0; i < patchNbr; ++i) {
     
@@ -751,16 +751,19 @@ void TTBDMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 {
   const bitstring* seq;
   Individual *ind;
-  for (unsigned int j = 0, size = patch->size(SEX, AGE); j < size; ++j) {
+  TT_BDMI* trait;
+ 
+ for (unsigned int j = 0, size = patch->size(SEX, AGE); j < size; ++j) {
     
     FH<<patch->getID()+1<<" ";
     ind = patch->get(SEX, AGE, j);
-    seq = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex))->get_genome_sequence();
+    trait = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex));
+    seq = trait->get_genome_sequence();
     
     for(int k = 0; k < _FHLinkedTrait->get_num_locus(); ++k)
       FH<<seq[0][k]<<" ";
     
-    FH <<AGE<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+    FH <<*(double*)trait->getValue()<<" "<<AGE<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
         << (ind->getFather() && ind->getMother() ?
             (ind->getFather()->getHome()!= patch->getID() ) + (ind->getMother()->getHome()!= patch->getID() ) : 0)
             <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
@@ -777,16 +780,18 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
 {
   const bitstring* seq;
   Individual *ind;
+  TT_BDMI* trait;
   for (unsigned int j = 0, size = patch->size(SEX, AGE); j < size; ++j) {
     
     FH<<patch->getID()+1<<" ";
     ind = patch->get(SEX, AGE, j);
-    seq = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex))->get_genome_sequence();
+    trait = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex));
+    seq = trait->get_genome_sequence();
     
     for(int k = 0; k < _FHLinkedTrait->get_num_locus(); ++k)
       FH<<seq[0][k]<<seq[1][k]<<" ";
     
-    FH <<AGE<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+    FH <<*(double*)trait->getValue()<<" "<<AGE<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
         << (ind->getFather() && ind->getMother() ?
             (ind->getFather()->getHome()!= patch->getID() ) + (ind->getMother()->getHome()!= patch->getID() ) : 0)
             <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
