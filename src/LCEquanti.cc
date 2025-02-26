@@ -3,7 +3,7 @@
  *  @file LCEquanti.cc
  *  Nemo2
  *
- *   Copyright (C) 2011 Frederic Guillaume
+ *   Copyright (C) 2011-2017 Frederic Guillaume
  *   frederic.guillaume@ieu.uzh.ch
  *
  *   This file is part of Nemo
@@ -76,7 +76,7 @@ bool LCE_QuantiInit::setParameters ( )
   
   if(_paramSet->isSet("quanti_init_freq")) {
     
-    if (_QuantiProto->get_allele_model() > 1) {
+    if (_QuantiProto->get_allele_model() > 2) {
       error("quanti_init::allelic model of quanti trait incompatible with initialization by allele frequency.\n");
       error("quanti_init::allelic model must be di-allelic instead of continuous.\n");
       return false;
@@ -107,46 +107,45 @@ void LCE_QuantiInit::execute ( )
   if(!(_popPtr->getCurrentGeneration() == 1)) return;
 
   unsigned int patchNbr = _popPtr->getPatchNbr();
-  
-  double *values = NULL; 
-  
+
   if (_doByTraitValue) {
     
-    values = new double[_nTraits];
+    double values[_nTraits];
     
     for (unsigned int i = 0; i < patchNbr ; i++) { 
       
-      _init_values.getRowView(i, _nTraits, values);  
+      _init_values.getRowView(i, _nTraits, &values[0]);
       
-      _QuantiProto->set_init_values(values, _nTraits); // the individuals use the proto to set the init values
+      _QuantiProto->set_init_values(&values[0], _nTraits); // the individuals use the proto to set the init values
 
-      init_trait_value(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values);
-      init_trait_value(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values);
-      init_trait_value(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values);
-      init_trait_value(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, values);
+      init_trait_value(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, &values[0]);
+      init_trait_value(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, &values[0]);
+      init_trait_value(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, &values[0]);
+      init_trait_value(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, &values[0]);
     }
   }
   
   if (_doByAlleleFreq) {
 
-    if(values) delete [] values;
+#ifdef _DEBUG_
+    message("--- Initializing trait QUANT by frequency ---\n");
+#endif
 
-    values = new double[_nLoci];
+    double ifreq[_nLoci];
 
     const TMatrix allele_val = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") )->get_diallele_values();
 
     for (unsigned int i = 0; i < patchNbr ; i++) { 
 
-      _init_freq.getRowView(i, _nLoci, values);  
+      _init_freq.getRowView(i, _nLoci, &ifreq[0]);
 
-      init_allele_freq(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, values, allele_val);
-      init_allele_freq(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, values, allele_val);
-      init_allele_freq(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, values, allele_val);
-      init_allele_freq(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, values, allele_val);
+      init_allele_freq(FEM, OFFSx, _popPtr->size(FEM, OFFSPRG, i), i, &ifreq[0], allele_val);
+      init_allele_freq(MAL, OFFSx, _popPtr->size(MAL, OFFSPRG, i), i, &ifreq[0], allele_val);
+      init_allele_freq(FEM, ADLTx, _popPtr->size(FEM, ADULTS, i), i, &ifreq[0], allele_val);
+      init_allele_freq(MAL, ADLTx, _popPtr->size(MAL, ADULTS, i), i, &ifreq[0], allele_val);
     }
   }
 
-  if(values) delete [] values;
 }
 // ----------------------------------------------------------------------------------------
 // LCE_QuantiInit::init_trait_value
@@ -167,46 +166,59 @@ void LCE_QuantiInit::init_trait_value(sex_t SEX, age_idx age, unsigned int size,
 // LCE_QuantiInit::init_allele_freq
 // ----------------------------------------------------------------------------------------
 void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, unsigned int deme,
-    double *values, const TMatrix& all_val)
+    double *ifreq, const TMatrix& all_val)
 { 
   if(!size) return;
   
   Individual* ind;
   TTQuanti* trait;
-  unsigned int num_A, num_a;
-  unsigned int *ind_A = 0, *ind_a = 0;
-  
+
   for(unsigned a = 0; a < 2; a++) {
     for(unsigned l = 0; l < _nLoci; ++l) {
 
-      num_A = (unsigned int)(size * values[l]);
-      num_a = size - num_A;
-      
-      ind_A = new unsigned int [num_A];
-      ind_a = new unsigned int [num_a];
-      
-      RAND::SampleSeqWithReciprocal(0, size, 1, num_A, (int*)ind_A, num_a, (int*)ind_a); //sample individuals within deme, without replacement
-      
-      for (unsigned int i = 0; i < num_A ; i++) {
-        ind = _popPtr->get(SEX, age, ind_A[i], deme);
+      if(size == 1) {  // just one individual in a patch
+
+        unsigned int allele;
+
+        if(RAND::Uniform() < ifreq[l])
+          allele = 0;
+        else
+          allele = 1;
+
+        ind = _popPtr->get(SEX, age, 0, deme);
         trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele_value(l, a, all_val.get(l,0));
+        trait->set_allele_value(l, a, all_val.get(l, allele));
+
+      } else {
+
+        unsigned int num_A, num_a;
+
+        num_A = (unsigned int)(size * ifreq[l]);
+
+        num_a = size - num_A;
+
+        int ind_A[num_A];
+        int ind_a[num_a];
+
+        RAND::SampleSeqWithReciprocal(0, size, 1, num_A, &ind_A[0], num_a, &ind_a[0]); //sample individuals within deme, without replacement
+
+        for (unsigned int i = 0; i < num_A ; i++) {
+          ind = _popPtr->get(SEX, age, ind_A[i], deme);
+          trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait->set_allele_value(l, a, all_val.get(l,0));
+        }
+
+        for (unsigned int i = 0; i < num_a ; i++) {
+          ind = _popPtr->get(SEX, age, ind_a[i], deme);
+          trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait->set_allele_value(l, a, all_val.get(l,1));
+        }
       }
-      for (unsigned int i = 0; i < num_a ; i++) {
-        ind = _popPtr->get(SEX, age, ind_a[i], deme);
-        trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele_value(l, a, all_val.get(l,1));
-      }
-      
-      delete [] ind_A;
-      delete [] ind_a;
     }
   }
   
   for (unsigned int i = 0; i < size; ++i) {
     _popPtr->get(SEX, age, i, deme)->setTraitValue(_LCELinkedTraitIndex);
-//    trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-//    trait->set_value();
   }
   
 }
