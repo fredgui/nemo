@@ -3212,6 +3212,9 @@ inline void TTQuanti_continuous::init ()
   _sequence[0] = new double [ _myProto->get_seq_length()];
   _sequence[1] = new double [ _myProto->get_seq_length()];
 
+  memset(_sequence[0], 0, _myProto->get_seq_length());
+  memset(_sequence[1], 0, _myProto->get_seq_length());
+
   _phenotypes = new double [_myProto->get_num_traits()];
 
   memset(_phenotypes, 0.0, _myProto->get_num_traits());
@@ -3821,6 +3824,40 @@ double TTQuanti_continuous_single::get_dominant_genotype (const unsigned int tra
 //                             TTQuanti_diallelic
 
 // ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic::init ()
+{
+  reset();
+
+  _sequence = new unsigned char* [2];
+  _sequence[0] = new unsigned char [_myProto->get_seq_length()];
+  _sequence[1] = new unsigned char [_myProto->get_seq_length()];
+
+  memset(_sequence[0], 0, _myProto->get_seq_length());
+  memset(_sequence[1], 0, _myProto->get_seq_length());
+
+  _phenotypes = new double [_myProto->get_num_traits()];
+
+  memset(_phenotypes, 0.0, _myProto->get_num_traits());
+}
+// ----------------------------------------------------------------------------------------
+// reset
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic::reset ()
+{
+  if(_sequence) {
+    delete [] _sequence[0]; _sequence[0] = NULL;
+    delete [] _sequence[1]; _sequence[1] = NULL;
+    delete [] _sequence;
+    _sequence = NULL;
+  }
+
+  if(_phenotypes) delete [] _phenotypes;
+  _phenotypes = NULL;
+
+}
+// ----------------------------------------------------------------------------------------
 // operator=
 // ----------------------------------------------------------------------------------------
 TTQuanti_diallelic& TTQuanti_diallelic::operator= (const TTrait& T)
@@ -3914,37 +3951,6 @@ inline void TTQuanti_diallelic::set_allele_value (unsigned int position, unsigne
 
   if( refval1 != value )
     _sequence[allele][position] ^= 1;
-}
-// ----------------------------------------------------------------------------------------
-// init
-// ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::init ()
-{
-  reset();
-
-  _sequence = new unsigned char* [2];
-  _sequence[0] = new unsigned char [_myProto->get_seq_length()];
-  _sequence[1] = new unsigned char [_myProto->get_seq_length()];
-
-  _phenotypes = new double [_myProto->get_num_traits()];
-
-  memset(_phenotypes, 0.0, _myProto->get_num_traits());
-}
-// ----------------------------------------------------------------------------------------
-// reset
-// ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::reset ()
-{
-  if(_sequence) {
-    delete [] _sequence[0]; _sequence[0] = NULL;
-    delete [] _sequence[1]; _sequence[1] = NULL;
-    delete [] _sequence;
-    _sequence = NULL;
-  }
-
-  if(_phenotypes) delete [] _phenotypes;
-  _phenotypes = NULL;
-
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype
