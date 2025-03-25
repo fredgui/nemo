@@ -564,20 +564,6 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
     } while (src_patch->size( SEX, ADLTx ) == 0);
 
   }
-//
-//  } else {
-//
-//    // try and catch a flying gamete...
-//
-//    do {
-//
-//      SourcePatch = LCE_Disperse_base::getMigrationPatchBackward(DispSex, LocalPatch);
-//      src_patch = _popPtr->getPatchPtr(SourcePatch);
-//
-//
-//    } while (src_patch->size( SEX, ADLTx ) == 0);
-//    //redraw if source patch is empty; we don't use DispSex because it may be different from the SEX we want (e.g. DispSex = mal for pollen dispersal with hermaphrodites where SEX = fem)
-//  }
 
   //set migrant counters for the stats
   if(LocalPatch != SourcePatch) {
@@ -613,7 +599,7 @@ bool LCE_Breed_Selection_Disperse::setParameters()
 
   if(get_parameter("mating_isWrightFisher")->isSet()) {
 
-    warning("parameter \"mating_isWrightFisher\" is meaningless with LCE \"breed_selection_disperse\", unsetting it.\n");
+    warning("parameter \"mating_isWrightFisher\" is not valid with LCE \"breed_selection_disperse\", un-setting it.\n");
 
     get_parameter("mating_isWrightFisher")->reset();
 
@@ -632,7 +618,7 @@ LCE \"aging\" is required with LCE \"breed_selection_disperse\" since Wright-Fis
   if(get_parameter("breed_selection_disperse_fitness_threshold")->isSet())
     _base_fitness = get_parameter_value("breed_selection_disperse_fitness_threshold");
   else
-    _base_fitness = 0.05;
+    _base_fitness = 0.01;
   
   unsigned int model = this->getDispersalModel();
   if(model == 2)
@@ -697,6 +683,19 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
   Patch* patch;
   unsigned int nfem, nmal;
   
+  //-----------------------------------------------------------------------------
+  // mean fitness may be too close or == zero because selection is too strong or mean phenotype is too far from optimum
+  // this is a problem in starting populations
+  if( _popPtr->getCurrentGeneration() == 1 && getMeanFitness(ADLTx) < 1e-08 && _popPtr->size(ADLTx) != 0) {
+    warning("The mean adult fitness in the initial generation is too close to zero, the simulation may hang indefinitely!");
+    warning("The breed_selection_disperse LCE will stall with zero fitness among reproducers.\n\
+             Please check the parameter values of your trait(s) under selection:\n\
+             e.g. check the initial trait and allelic values or initial allele \n\
+                  frequencies, and the selection parameters.\n");
+    abort();
+  }
+  //-----------------------------------------------------------------------------
+
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
     patch = _popPtr->getPatch(i);
@@ -704,23 +703,30 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
     if(patch->size(OFFSx) != 0) patch->flush(OFFSx, _popPtr);
     
     _mean_fitness = getMeanPatchFitness(ADLTx, i);
-//-----------------------------------------------------------------------------
-    // mean fitness may be zero because selection is too strong or mean phenotype is too far from optimum
-    // this is a problem only if a single population is modelled
-    // other in cases where colonisation is impossible will not cause the programme to hang
-    if(_mean_fitness == 0 && patch->size(ADLTx) != 0 && _popPtr->getPatchNbr() == 1) {
+
+    // catch the case of zero fitness in a population with one patch during a run
+    if( _mean_fitness == 0 && _popPtr->size(ADLTx) != 0 && _popPtr->getPatchNbr() == 1) {
       warning("The mean adult fitness in patch %i is zero! The simulation may hang indefinitely", i+1);
       warning("The breed_selection_disperse LCE will stall with zero\n\
-              fitness among reproducers. Please check the parameter values\n\
-              of your trait(s) under selection: e.g. check the initial trait\n\
-              values or initial allele frequencies, and the selection parameters.\n");
+                  fitness among reproducers. Please check the parameter values\n\
+                  of your trait(s) under selection:\n\
+                  e.g. check the change in local optimum, allele frequencies,\n\
+                  or selection parameters.\n");
       abort();
     }
-//-----------------------------------------------------------------------------
 
-    if(_mean_fitness != 0)
-      _scaling_factor = (_mean_fitness >= _base_fitness ? 1 : _base_fitness/_mean_fitness);
-    
+
+    if(_mean_fitness != 0) {
+
+      if(_mean_fitness < _base_fitness) {
+        warning("breed_selection_disperse::mean fitness is below the minimum fitness threshold set to %f, I'm resetting the fitness scaling factor to %f",
+            _base_fitness, _base_fitness/_mean_fitness);
+        _scaling_factor = _base_fitness/_mean_fitness;
+
+      } else
+        _scaling_factor = 1;
+    }
+
     // determine how many male and female offspring we need to produce
     nfem = (this->* _get_numFemOffspring)(patch);
     nmal = (this->* _get_numMalOffspring)(patch);
@@ -748,9 +754,9 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
 //    int viab_count;
   Individual *new_ind;
 
-////  cout<<"---- LCE_Breed_Selection_Disperse::do_breed ----\n";
-////
-////   cout<<"         ---- patch "<<patchID<<" ----\n";
+//  cout<<"---- LCE_Breed_Selection_Disperse::do_breed ----\n";
+//
+//   cout<<"         ---- patch "<<patchID<<" ----\n";
 //
 //   if(patch->size(SEX, ADLTx) == 0)
 //     cout<<"         @@@@@ EXTINCTION PATCH @@@@@\n";
@@ -800,11 +806,6 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
   // the sex patch size to check depends on the mating system; male for random mating, fem otherwise
   sex_t sex2check = (this->getMatingSystem() == 1 ? MAL : FEM);
 
-  // set p(father is local) = 0 if local patch is empty of males or females, dpdg on mating system
-//  if(patch->size(sex2check, ADLTx) == 0) { // dispersing sex can be MAL but with only females present
-//     disp_rate_connected_mal[0] = 0;
-//   }
-
 //  cout<<"\t - male dispersal:\n";
 
   for(unsigned int i = 0; i < disp_rate_connected_mal.size(); ++i){
@@ -833,8 +834,8 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
 
 //  cout<<"\t  generating "<<size<<" offspring\n ";
 
-  for(unsigned int j = 0; j < size; j++) {
-//        viab_count = (*counter);
+  for(unsigned int j = 0, viab_count; j < size; j++) {
+        viab_count = (*counter);
     do{
 
       // 1. choose the parents and create the offspring object (by recycling)
@@ -845,14 +846,20 @@ void LCE_Breed_Selection_Disperse::do_breed(sex_t SEX, unsigned int size, int* c
         new_ind = makeOffspringWithSelection(new_ind , patchID);
         (*counter)++;
       }
-//            if((*counter) - viab_count > 500) {
-//              warning("it took more than %i trials to get a fit offspring.",(*counter) - viab_count);
-//            }
+
+      viab_count++;
+
+      if( viab_count - (*counter) > 100) {
+        warning("it took more than %i trials to get a fit offspring.",viab_count - (*counter));
+      }
+
     } while (new_ind == NULL);
     
     patch->add(SEX, OFFSx, new_ind);
     if(patch->size(ADLTx) == 0) patch->nbKolonisers++;
   }
+
+//  cout << "done\n";
 
   gsl_ran_discrete_free(gsltable_fem);
   gsl_ran_discrete_free(gsltable_mal);
