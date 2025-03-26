@@ -360,7 +360,7 @@ bool TProtoQuanti::setParameters()
   message("\n_trait_size: %i\n", _trait_table.size());
 
   // print _locus_table (for debugging purposes only)
-  message("quant::pleiotropic degree per locus (_locus_table): \n");
+  message("quant::pleiotropic degree per locus (_locus_table) (first position in sequence of a locus : PD; for the first 25 loci): \n");
   for(unsigned int i = 0; i <_locus_table.size() && i < 25; ++i){
     message("  %i: %i \n", _locus_table[i][0], _locus_table[i][1]);
   }
@@ -1167,9 +1167,6 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
   // size of data used to store allelic values at a locus -- here non-pleiotropic
   _locusByteSize = _sizeofLocusType;
 
-  // _seq_length is equal to _num_locus
-  _seq_length = _num_locus;
-
     TMatrix tmp;
 
   if(_num_traits > 1) {
@@ -1187,6 +1184,9 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
 
       if( !(tmp.ncols() == _num_traits) )
         return error("\"quanti_loci_per_trait\" must hold a number of loci for each trait. Use \"quanti_loci\" if loci are equally distributed among traits.\n");
+
+      if(tmp.rowSum(0) != _num_locus)
+        return error("\"quanti_loci_per_trait\" must specify a total number of loci equal to \"quanti_loci\"\n");
 
 #ifdef _DEBUG_
     message("quant::found trait-specific number of loci.\n");
@@ -1225,6 +1225,10 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
 
     setTraitAndLocusTables_no_pleio(tmp);
   }
+
+  // _seq_length is equal to _num_locus
+  _seq_length = _num_locus;
+
   //-----------------------------------------------------------------------------------------
   // SET MUTATION MODEL
 
@@ -1350,6 +1354,8 @@ void TProtoQuanti::setTraitAndLocusTables_no_pleio   (TMatrix& numLoc)
 //---------------------------------------------------------------------------------------------
 bool TProtoQuanti::setDiallelicMutationModel ()
 {
+  static bool warn_allele_once = false;
+
   if (!get_parameter("quanti_allele_value")->isSet()) {
 
     return error("in \"quanti\" trait, \"quanti_allele_value\" is not set for the diallelic model.\n");
@@ -1369,7 +1375,10 @@ bool TProtoQuanti::setDiallelicMutationModel ()
       get_parameter("quanti_allele_value")->getMatrix(&tmp);
 
       if (tmp.ncols() != _num_locus) {
-        warning("\"quanti_allele_value\" has less values than the number of loci, allelic values will be recycled among loci.\n");
+        if(!warn_allele_once) {
+          warning("\"quanti_allele_value\" has less values than the number of loci, allelic values will be recycled among loci.\n");
+          warn_allele_once = true;
+        }
       }
 
       unsigned int nval = tmp.ncols();
@@ -2240,6 +2249,12 @@ void TProtoQuanti::set_mutation_matrix_decomposition(unsigned int loc, unsigned 
    double eval;
    //take square root of eigenvalues, will be used in Gaussian as stdev
    for(unsigned int i = 0; i < pleio_deg; i++) {
+
+     // check for positive matrix
+     if(gsl_vector_get(_eval[loc],i) < 0)
+       fatal("quanti::the mutation matrix is not a positive matrix (at least one eigenvalue is negative)\n\
+            Please correct the values inside the matrix provided in input.\n");
+
      eval = gsl_vector_get(_eval[loc],i);
      eval = (eval < 0.000001 ? 0 : eval);
      gsl_vector_set( _eval[loc], i, sqrt(eval) );
@@ -3024,9 +3039,9 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
   if(get_parameter("quanti_freq_output")->isSet()) {
 
-    if(get_allele_model() > 1) {
+    if(get_allele_model() > 2) {
 
-      error("option \"quanti_freq_output\" only works with di-allelic quantitative loci, ignoring option.\n");
+      error("option \"quanti_freq_output\" only works with di-allelic quantitative loci. This option will be ignored.\n");
 
     }else {
 
@@ -3035,6 +3050,10 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
       _freqExtractor->resetTable();
 
       Param* param = get_parameter("quanti_freq_logtime");
+
+      if(param->isMatrix())
+        fatal("parameter \"quanti_freq_logtime\" only accepts a single log-time value and not an array of values.\n\
+            A single '.qfreq' output file contains the allele frequencies computed every log-time generation.\n");
 
       logtime = (param->isSet() ? (int)param->getValue() : 0);
 
@@ -3556,14 +3575,11 @@ inline void TTQuanti_continuous_var_pleio::init_sequence ()
     initSD = sqrt(_myProto->get_init_variance(t)/(2*_myProto->get_num_locus(t)));
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(t); ++i){
-      //cout << "\t_init_value after after: " << myinit << endl;
       _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = myinit;
       _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = myinit; //ttable[i][j]
     }
-
     //add a random deviate to initial additive effect
     if(_myProto->get_doInitMutation() == 2) {
-
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) {
         _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] += RAND::Gaussian(initSD);
         _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] += RAND::Gaussian(initSD);
