@@ -56,7 +56,7 @@ Metapop::Metapop() : _mpimgr(0), _statHandler(), _writer(0),_loader(), _source(0
 _source_preserve(0), _source_load(0), _source_replicates(0), _source_replicate_digits(0),
 _source_start_at_replicate(1), _source_generation(0), _source_load_periodicity(0),
 _patchNbr(0), _patchK(0), _patchKfem(0), _patchKmal(0), _generations(0), _replicates(0),
-_currentGeneration(0), _currentReplicate(0), _currentAge(NONE), _requiredAge(0)
+_currentGeneration(0), _currentReplicate(0), _currentAge(NONE), _requiredAge(NONE)
 {
   set_paramset("population", true, this);
   ParamUpdater<Metapop>* upd = new ParamUpdater<Metapop>( &Metapop::updatePopulationParameters );
@@ -146,20 +146,20 @@ bool Metapop::setSourceParameters()
       _source_filetype = ".bin";
     
     _source_required_age = _paramSet->getArg("source_fill_age_class");
-    
+
     if(_source_required_age.length() == 0) _requiredAge = NONE;
     else if(_source_required_age == "OFFSPRG" || _source_required_age == "offspring" ||
-            _source_required_age == "0"){
+        _source_required_age == "0"){
       _requiredAge = OFFSPRG;
     } else if(_source_required_age=="ADULTS" || _source_required_age=="adults" ||
-              _source_required_age=="1") {
+        _source_required_age=="1") {
       _requiredAge = ADULTS;
     } else if(_source_required_age=="ALL" || _source_required_age=="all") {
-          _requiredAge = ALL;
+      _requiredAge = ALL;
     } else
-      _requiredAge = NONE; //for now...
-    
-    
+      _requiredAge = NONE;
+
+
     // source parameter override:
     // a set of parameters that need to be set from the values stored in the source
     // e.g. the fitness effects of the deleterious mutations
@@ -741,46 +741,53 @@ void Metapop::setPopulation(unsigned int currentReplicate, unsigned int replicat
     
     purgeRecyclingPOOL();
     
-    _source_load_periodicity = (unsigned int)ceil((double)replicates/_source_replicates);
+    if(_source_replicates >= replicates) {
+      _source_load_periodicity = 1;
+
+    } else if( _source_replicates != 0) {
+      _source_load_periodicity = (unsigned int)ceil((double)replicates/_source_replicates);
+
+    } else
+      _source_load_periodicity = replicates; // when _source_replicates == 0; create and load source pop only once for all replicates
     
-    // check whether we need to read in a new binary file
-    if(currentReplicate == 1 ||
-       _source_replicates >= replicates || //load from a different source every replicate
-       !(_source_replicates != 0 && (currentReplicate - 1) % _source_load_periodicity) ) {
-         //change source every _source_replicates-nth replicates
+    // check whether we need to read in a new (binary) source file, always do at first replicate
+    if( !( (currentReplicate - 1) % _source_load_periodicity) ) {
+
+      //change source every _source_load_periodicity-nth replicates
       
       // load the population from the input file
       // a new metapop object will be created to hold the individuals
       // from the source
       // _loader.extractPop() will be called
       // some current parameters may be reset to match parameter values in the source pop
-      
+
       loadSourcePopulation();
     }
     
-    if(_source_filetype == ".bin") {
-      // once the data is loaded in the _source Metapop, we can use it to fill in the current Metapop:
-      // this only applies to binary file loading, trait file loading is done directly
-      if(_source_preserve) {
 
-        //load in preserve mode
-        // i.e. make a copy of the saved pop
-        // the population structure in the source is preserved
-        // patches are loaded sequentially using the same patch index as in the source
-        // the number of individuals loaded per patch will match that of the source
 
-        setPopulationFromSourceInPreserveMode();
+    // once the data is loaded in the _source Metapop, we can use it to fill in the current Metapop:
+    // this only applies to binary file loading, trait file loading is done directly
+    if(_source_preserve) {
 
-      } else {
+      //load in preserve mode
+      // i.e. make a copy of the saved pop
+      // the population structure in the source is preserved
+      // patches are loaded sequentially using the same patch index as in the source
+      // the number of individuals loaded per patch will match that of the source
 
-        // the individuals are put in a big bag, destroying the existing structure
-        // individuals will be randomly drawn from this bag with replacement
+      setPopulationFromSourceInPreserveMode();
 
-        setPopulationFromSource();
+    } else {
 
-      }
+      // the individuals are put in a big bag, destroying the existing structure
+      // individuals will be randomly drawn from this bag with replacement
+
+      setPopulationFromSource();
 
     }
+
+
     
   } else {
     
@@ -1130,17 +1137,17 @@ void Metapop::loadPopFromBinarySource( string &filename )
 // ----------------------------------------------------------------------------------------
 void Metapop::loadPopFromTraitFile( string &filename )
 {
-  if(_source != NULL) _source = NULL;
-//
-//  _source = new Metapop();
-//  _source->setMPImanager( _mpimgr );
-//
-//  //the population's parameters from current params
-//  _source->set_paramsetFromCopy((*this->get_paramset()));
-//
-//  //we need this to be able to create new individuals in the source:
-//  _source->init( );
-//  _source->makePrototype(this->getTraitPrototypes());
+  if(_source != NULL) delete _source;
+
+  _source = new Metapop();
+  _source->setMPImanager( _mpimgr );
+
+  //the population's parameters from current params
+  _source->set_paramsetFromCopy((*this->get_paramset()));
+
+  //we need this to be able to create new individuals in the source:
+  _source->init( );
+  _source->makePrototype(this->getTraitPrototypes());
   
   //now read data from genotype file:
   FileServices *FS = SIMenv::MainSim->get_FileServices();
@@ -1150,29 +1157,21 @@ void Metapop::loadPopFromTraitFile( string &filename )
   if(!file)
     fatal("no file reader exists with source file extension \"%s\".\n",_source_filetype.c_str());
   
+  message("\n>>>> Reading trait's genetics from file \"%s\"\n", filename.c_str());
+
   //attach the source pop to the reader
-  file->set_pop_ptr(this);
+  file->set_pop_ptr(_source);
 
 //  cout << "\n --- pop size BEFORE loading inds from genotype file: "<<size()<<endl;
 
   //read the genotypes from files into the source metapop object
   file->FHread(filename);
   
+  if(_source->size() == 0)
+    fatal("source population in file \"%s\" is empty.\n",filename.c_str());
 
 //  cout << "\n --- pop size AFTER loading inds from genotype file: "<<size()<<endl;
 
-  if(size() == 0)
-      fatal("source population in file \"%s\" is empty.\n",filename.c_str());
-
-
-  if(size( ADULTS ) != 0)
-    _currentAge |= ADULTS;
-
-  if(size( OFFSPRG ) != 0)
-    _currentAge |= OFFSPRG;
-
-//  if(_source->size() == 0)
-//    fatal("source population in file \"%s\" is empty.\n",filename.c_str());
 }
 // ----------------------------------------------------------------------------------------
 //  Metapop::reset
