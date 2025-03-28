@@ -39,6 +39,8 @@
 #include "output.h"
 #include "tstring.h"
 #include "utils.h"
+
+#define FSTAT_EXTRA_INFO_LOCI 4
 // ----------------------------------------------------------------------------------------
 
 //                     N E U T R A L   T R A I T   P R O T O T Y P E
@@ -190,61 +192,59 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
   _writers.push_back( writer );
 
   // --- WRITERS ---
-  Param* param = get_parameter("ntrl_output_logtime");
-  TMatrix temp;
-  bool isMatrix = 0;
+  Param* param_logtime = get_parameter("ntrl_output_logtime");
+  TMatrix logtime_matrix;
+  bool logtime_isMatrix = 0;
 
-  if(param->isMatrix()) {
-    param->getMatrix(&temp);
-    isMatrix = 1;
+  if(param_logtime->isMatrix()) {
+    param_logtime->getMatrix(&logtime_matrix);
+    logtime_isMatrix = 1;
   }
 
   if( get_parameter("ntrl_save_genotype")->isSet() ) {
 
     writer = new TTNeutralGenesFH(this);
 
-    if(isMatrix)
-      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
+    if(logtime_isMatrix)
+      writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
 
     else
-      writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+      writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
     //                 rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
 
-    if(get_parameter("ntrl_save_genotype")->getArg().length() == 0 || //default mode is tabular
-        get_parameter("ntrl_save_genotype")->getArg() == "TAB" ||
-        get_parameter("ntrl_save_genotype")->getArg() == "tab"
-    )
+    // check the output file type
+    string file_type = get_parameter("ntrl_save_genotype")->getArg();
+
+    // lowercase the arg string:
+    std::for_each(file_type.begin(), file_type.end(), [](char& c){c = ::tolower(c);});
+
+    if(file_type.length() == 0 || //default mode is tabular
+        file_type == "tab")
     {
       writer->setOutputOption("allele");
       writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
-
     }
-    else if(get_parameter("ntrl_save_genotype")->getArg() == "snp_tab" ||
-            get_parameter("ntrl_save_genotype")->getArg() == "SNP_TAB")
+    else if(file_type == "snp_tab")
     {
       writer->setOutputOption("snp");
       writer->set_write_fct( &TTNeutralGenesFH::write_TAB );
     }
-    else if(get_parameter("ntrl_save_genotype")->getArg() == "FSTAT" ||
-        get_parameter("ntrl_save_genotype")->getArg() == "fstat")
+    else if(file_type == "fstat")
     {
 
       writer->set_write_fct( &TTNeutralGenesFH::write_FSTAT );
       writer->set_extension(".dat");
 
     }
-    else if(get_parameter("ntrl_save_genotype")->getArg() == "GENEPOP" ||
-        get_parameter("ntrl_save_genotype")->getArg() == "genepop")
+    else if(file_type == "genepop")
     {
-
       writer->set_write_fct( &TTNeutralGenesFH::write_GENEPOP );
-
     }
-    else if(get_parameter("ntrl_save_genotype")->getArg() == "PLINK" ||
-        get_parameter("ntrl_save_genotype")->getArg() == "plink")
+    else if(file_type == "plink")
     {
       writer->set_write_fct( &TTNeutralGenesFH::write_PLINK );
     }
+
     else
       fatal("parameter \"ntrl_save_genotype\" options are \"TAB\", \"SNP_TAB\", \"FSTAT\", \"GENEPOP\" or \"PLINK\".\n");
 
@@ -258,10 +258,10 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer = new TTNeutralGenesFH(this);
 
-    if(isMatrix)
-      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
+    if(logtime_isMatrix)
+      writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-    else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+    else writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
     writer->set_write_fct( &TTNeutralGenesFH::write_Fst_i );
 
@@ -279,10 +279,10 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     writer->set_extension(".freq");
 
-    if (isMatrix)
-      writer->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
+    if (logtime_isMatrix)
+      writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-    else writer->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+    else writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
     //check validity of output option:
 
@@ -1245,13 +1245,14 @@ void TTNeutralGenesFH::FHread (string& filename)
 { /** reads in only FSTAT format */
 
   // make sure we are using the whole pop, not a sub-sampled one:
-  Metapop *pop = get_service()->get_pop_ptr();
+//  Metapop *pop = get_service()->get_pop_ptr();
 
   unsigned int digit, nloci_infile, nall_infile, npatch_infile;
   //  unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_all   = _FHLinkedTrait->get_allele_num();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
-  unsigned int patchNbr = pop->getPatchNbr();
+  unsigned int patchNbr = _pop->getPatchNbr();
+  unsigned int extended_num_colums = 0;
 
   bool is_extended = false;
 
@@ -1263,30 +1264,49 @@ void TTNeutralGenesFH::FHread (string& filename)
 
   if(npatch_infile != patchNbr) fatal("number of patch in FSTAT file (%i) differs from simulation settings (%i)\n", npatch_infile, patchNbr);
 
-  if(nloci_infile != nb_locus && nloci_infile != nb_locus +4) {
+  if (nloci_infile > nb_locus) {
 
-    fatal("number of loci in FSTAT file (%i loci) differs from simulation settings (%i loci)\n",nloci_infile, nb_locus);
-
-  } else if (nloci_infile == nb_locus + 4) {
     is_extended = true;
+
+    extended_num_colums = nloci_infile - nb_locus;
+
+    if(extended_num_colums != FSTAT_EXTRA_INFO_LOCI) {
+      error("FSTAT input genotype file \"%s\" has a non-regular number of extra info loci of %i\n", filename.c_str(), extended_num_colums);
+      error("Nemo expects %i extra info loci in the extented FSTAT format (age, sex, ped, origin)\n", FSTAT_EXTRA_INFO_LOCI);
+      error("Extra info loci will be ignored\n");
+    }
+
   } else if (nloci_infile == nb_locus){
+
     is_extended = false;
+
   } else {
 
     error("when reading the first line of the input FSTAT file \"%s\" \n", filename.c_str());
-    fatal("please specify either (num locus) or (num locus + 5) as the second number on the first line of the input file.\n");
+    fatal("please specify either (num locus) or (num locus + %i) as the second number on the first line of the input file.\n", FSTAT_EXTRA_INFO_LOCI);
 
   }
+
+
 
   if(nall_infile != nb_all)  fatal("number of alleles in FSTAT file differs from simulation settings\n");
 
   digit = (int) pow(10.0,(double)digit);
+
   string str;
 
-  for(unsigned int i = 0; i < nloci_infile; ++i) {
-    FILE >> str; //we don't do anything with this here
-  }
 
+#ifdef _DEBUG_
+  message(">>>>  -- FSTAT%s file: \n", (is_extended ? " extended" : ""));
+  message(">>>>     %i patch, %i loci, %i alleles, %i digits \n", npatch_infile, nloci_infile, nall_infile, digit);
+#endif
+
+  // read the locus names
+  for(unsigned int i = 0; i < nloci_infile; ++i) {
+
+    FILE >> str;
+
+  }
 
   unsigned int patch, genot, all0, all1, age, sex, ped, origin;
   age_idx agex;
@@ -1353,31 +1373,49 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
 
     if(is_extended) {
 
-      FILE >> age >> sex >> ped >> origin;
-      //age index now saved in the FSTAT file
-      agex = (static_cast<age_idx> (age) == ADLTx ? ADLTx : OFFSx);
+      if(extended_num_colums == FSTAT_EXTRA_INFO_LOCI) {
+
+        FILE >> age >> sex >> ped >> origin;
+
+        //age index now saved in the FSTAT file
+        agex = (static_cast<age_idx> (age) == ADLTx ? ADLTx : OFFSx);
+
+        if(sex > 1)
+          fatal("in FSTAT input file at line %i, extra column \"sex\" has irregular value %i, must be 0 or 1\n", lnbr, sex);
+
+      } else { //irregular file
+       getline(FILE, str); // we ignore the extra fields, and use default values
+       agex = ADLTx;
+       sex = FEM;
+       ped = 0;
+       origin = 1;
+      }
 
     } else {
       // by default, individuals are adult females
       agex = ADLTx;
       sex = FEM;
       ped = 0;
-      origin = 0;
+      origin = 1;
 
     }
 
 
-    ind = pop->makeNewIndividual(0, 0, sex_t(sex), origin - 1);
+    ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
     ind->getTrait(_FHLinkedTraitIndex)->set_sequence((void**)seq);
 
-    pop->getPatch(patch-1)->add(sex_t(sex), agex, ind);
+    _pop->getPatch(patch-1)->add(sex_t(sex), agex, ind);
 
     lnbr++;
 
   }
 
   FILE.close();
+
+#ifdef _DEBUG_
+  message(">>>>     read FSTAT file with %i lines, %i individuals in pop \n", lnbr, _pop->size());
+#endif
 
   delete [] seq[0];
   delete [] seq[1];
