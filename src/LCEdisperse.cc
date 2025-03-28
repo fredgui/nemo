@@ -316,10 +316,10 @@ bool LCE_Disperse_base::setReducedMatricesBySex (sex_t SEX, Param& connectivity,
   rate.getVariableMatrix(&_reducedDispMatProba[SEX]);
 
   if(_reducedDispMat[SEX].size() != _npatch)
-    return error("The %s connectivity dispersal matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+    return error("The %s connectivity dispersal matrix must have as many rows (%i) as the number of patches in the population (%i)\n", sex.c_str(), _reducedDispMat[SEX].size(), _npatch);
 
   if(_reducedDispMatProba[SEX].size() != _npatch)
-    return error("The %s reduced dispersal rate matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+    return error("The %s reduced dispersal rate matrix must have as many rows (%i) as the number of patches in the population (%i)\n", sex.c_str(), _reducedDispMatProba[SEX].size(), _npatch);
 
   if (_reducedDispMat[SEX].size() != _reducedDispMatProba[SEX].size())
     return error("The %s connectivity and reduced dispersal matrices don't have same number of rows\n", sex.c_str());
@@ -1285,22 +1285,22 @@ unsigned int LCE_Disperse_base::getMigrationIndexGSLdiscrete  (gsl_ran_discrete_
 // ----------------------------------------------------------------------------------------
 vector<double> LCE_Disperse_base::getConnectedPatches (sex_t SEX, unsigned int local_patch)
 {
-  vector<double> cpatches = _reducedDispMat[SEX][local_patch];
+//  vector<double> cpatches = _reducedDispMat[SEX][local_patch];
 //
 //  cpatches.erase(cpatches.begin());
 
-  return cpatches;
+  return _reducedDispMat[SEX][local_patch];
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::getConnectedRates
 // ----------------------------------------------------------------------------------------
 vector<double> LCE_Disperse_base::getConnectedRates (sex_t SEX, unsigned int local_patch)
 {
-  vector<double> cpatches = _reducedDispMatProba[SEX][local_patch];
+//  vector<double> cpatches = _reducedDispMatProba[SEX][local_patch];
 
 //  cpatches.erase(cpatches.begin());
 
-  return cpatches;
+  return _reducedDispMatProba[SEX][local_patch];
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Disperse_base::getReducedDispersalRate
