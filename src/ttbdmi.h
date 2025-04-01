@@ -256,7 +256,7 @@ class TTBDMI_SH : public TraitStatHandler< TProtoBDMI, TTBDMI_SH > {
   
 public:
   TTBDMI_SH(TProtoBDMI* TP) : TraitStatHandler< TProtoBDMI, TTBDMI_SH > (TP),
-                               _patchFreq(0), _patchIcmp(0) {}
+  _freq(0), _freqIcomp(0), _patchFreq(0), _patchIcmp(0) {}
   
   virtual ~TTBDMI_SH(){if(_patchFreq)delete[]_patchFreq;if(_patchIcmp)delete[]_patchIcmp;}
   
