@@ -423,6 +423,16 @@ bool SimRunner::run ( )
       message("\n--- SIMULATION %i/%i ---- [ %s ]\n\n",sim,simnbre,_FileServices.getBaseFileName().c_str());
       message("    start: %s\n",_startTime);
       message("    mode: %s\n",_modeArg.c_str());
+      message("    population: 2 stages, %i patch%s",
+          _thePop->getPatchNbr(), (_thePop->getPatchNbr() > 1 ? "es" : ""));
+
+      // Wright-Fisher population?
+      if(get_LCE("breed")->get_parameter("mating_isWrightFisher")->isSet() ||
+          get_LCE("breed_selection")->get_parameter("mating_isWrightFisher")->isSet())
+        message(", Wright-Fisher\n");
+      else
+        message(", non Wright-Fisher\n");
+
       message("    traits: ");
       
       map<trait_t, TraitPrototype* >::iterator trait = _currentTraits.begin();
@@ -458,14 +468,6 @@ bool SimRunner::run ( )
     if(_thePop->isSourceLoad()) {
       message("    loading population from: %s (%s)\n",_thePop->getSourceName().c_str(),
               _thePop->getSourceFileType().c_str());
-
-      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster())
-      {
-        warning("be aware that the locus map positions saved\n\
-              in a binary file used to source a population are\n\
-              ignored, check init files for possible mismatch\n");
-//>>>> WARNING::
-      }
     } // endif isSourceLoad
     
     if ( _myenv->isMaster() ) message("\n");
