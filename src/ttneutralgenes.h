@@ -249,7 +249,7 @@ class TTNOhtaStats : public TraitFileHandler<TProtoNeutralGenes> {
   TMatrix _pairwiseCombs;
 
 public:
-  TTNOhtaStats(TProtoNeutralGenes* T) : TraitFileHandler<TProtoNeutralGenes>(T,".ohta") {}
+  TTNOhtaStats(TProtoNeutralGenes* T) : TraitFileHandler<TProtoNeutralGenes>(T,".nohta") {}
 
   virtual ~TTNOhtaStats () {}
   virtual void FHwrite ();

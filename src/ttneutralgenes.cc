@@ -854,7 +854,7 @@ void TTNeutralGenesFH::write_TAB ()
 
     } else {
       for (unsigned int j = 0; j < ploidy; ++j)
-        FILE<<" l"<<i+1<<"a"<<j+1;
+        FILE<<" l"<<i+1<<1<<j+1;
     }
   }
   //add names for the three last fields:
@@ -1031,7 +1031,7 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<<ind->getID();         // don't add +1 to keep IDs consistent across files
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -1055,7 +1055,7 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<<ind->getID();
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -1827,6 +1827,7 @@ void TTNOhtaStats::FHwrite()
   //    Only for diallelic mutation models
   //    Only for multi-population scenarios
   if ((!pop->isAlive()) || (nb_allele > 2) || (patchNbr < 2)) {
+    error("TTNOhtaStats::neutral trait and population are not compatible with Ohta stats (min. 2 patches, di-allelic loci), file will not be written.\n");
     return;
   }
 
@@ -1836,7 +1837,9 @@ void TTNOhtaStats::FHwrite()
 
   ostringstream REC;
   Individual* ind;
+  unsigned char** genes;
   Patch* current_patch;
+
   vector<double> Dis(num_comb, 0.0),
                  Dst(num_comb, 0.0),
                  Disp(num_comb, 0.0),
@@ -1845,17 +1848,21 @@ void TTNOhtaStats::FHwrite()
   vector< vector<double> > rSquare =  vector< vector<double> > (patchNbr, vector<double>(num_comb, 0.0));
 
   vector<bool> NA(num_comb, false);
-  vector<string> Gtypes, Htypes;
-  Gtypes.push_back("A"); Gtypes.push_back("a"); Gtypes.push_back("B"); Gtypes.push_back("b");
-  Htypes.push_back("AB"); Htypes.push_back("aB"); Htypes.push_back("Ab"); Htypes.push_back("ab");
+
   int total_size = 0;
+  int extant_patches = 0;
+
   vector<int> patchSizes(patchNbr, 0);
 
+  // pre-record patch sizes and number of extant patches
   for(int patch = 0; patch < patchNbr; patch++) {
+
     current_patch = pop->getPatch(patch);
+
     patchSizes[patch] = 2 * (current_patch->size(FEM, ADLTx) + current_patch->size(MAL, ADLTx));
-    if(!patchSizes[patch])
-      fatal("TTNOhtaStats::FHwrite() One of the patches is void of adults\n");
+
+    if(patchSizes[patch]) ++extant_patches;  // count patches with individuals
+
     total_size += patchSizes[patch];
   }
 
@@ -1864,18 +1871,22 @@ void TTNOhtaStats::FHwrite()
   fflush(stdout);
 #endif
 
+
+  unsigned int a1, a2;
+  unsigned int twoLocHapMap[2][2] = {{0,1},{2,3}}; // genot: AB, Ab, aB, ab; A = 0, a = 1, B = 2, b = 3
+  unsigned int reverseHapMap[4][2] = {{0,2},{0,3},{1,2},{1,3}}; // AB -> {0,2} ...
+
+  vector< double > meanGenoFreq(4,0.0); // allele counter at the two loci,0 = [0], 1 = [1], 0 = [2], 1 = [3]
+  vector< double > meanHapFreq(4,0.0);  // genotype counter
+
+  vector< vector< double > > genoFreq = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
+  vector< vector< double > > hapFreq  = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
+
   //  cycling through all pairwise locus combinations
   for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
 
     size_t loc1 = _pairwiseCombs.get(pcomb,0),
            loc2 = _pairwiseCombs.get(pcomb,1);
-
-    unsigned char** genes;
-    map< string, double> meanGenoFreqMap;
-    map< string, double> meanHapFreqMap;
-    vector< map< string, double > > genoFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
-    vector< map< string, double > > hapFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
-    string twoLocHap;
 
     char refLoc1, refLoc2;
 
@@ -1889,166 +1900,133 @@ void TTNOhtaStats::FHwrite()
     refLoc1 = genes[0][loc1];
     refLoc2 = genes[0][loc2];
 
+    meanGenoFreq.assign(4, 0.0);
+    meanHapFreq.assign(4,0.0);
+
     for(int patch = 0; patch < patchNbr; patch++) {
+
       current_patch = pop->getPatch(patch);
 
-      //  All adult females in a patch
-      for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
-        ind = current_patch->get(FEM, ADLTx, j);
-        genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+      genoFreq[patch].assign(4,0.0);
+      hapFreq[patch].assign(4,0.0);
 
-        //  Homologous copy 1
-        //  locus 1
-        if (genes[0][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+      if(patchSizes[patch] == 0) continue;
 
-        //  locus 2
-        if (genes[0][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+      //  All adults in a patch
+      for(unsigned int s =0; s < 2; ++s) { // two sexes
 
-        ++hapFreqMap[patch][twoLocHap];
+        for(unsigned int j = 0, size = current_patch->size(sex_t(s), ADLTx); j < size; j++) {
 
-        //  Homologous copy 2
-        //  locus 1
-        if (genes[1][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ind = current_patch->get(sex_t(s), ADLTx, j);
 
-        //  locus 2
-        if (genes[1][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+          genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
 
-        ++hapFreqMap[patch][twoLocHap];
-      } //  All females
+          //  Homologous copy 1
+          //  locus 1
+          if (genes[0][loc1] == refLoc1) {
+            ++genoFreq[patch][0];
+            a1 = 0;
+          }
+          else {
+            ++genoFreq[patch][1];
+            a1 = 1;
+          }
 
-      //  All adult males in a patch
-      for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
-        ind = current_patch->get(MAL, ADLTx, j);
-        genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+          //  locus 2
+          if (genes[0][loc2] == refLoc2) {
+            ++genoFreq[patch][2];
+            a2 = 0;
+          }
+          else {
+            ++genoFreq[patch][3];
+            a2 = 1;
+          }
 
-        //  Homologous copy 1
-        //  locus 1
-        if (genes[0][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ++hapFreq[patch][twoLocHapMap[a1][a2]];
 
-        //  locus 2
-        if (genes[0][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+          //  Homologous copy 2
+          //  locus 1
+          if (genes[1][loc1] == refLoc1) {
+            ++genoFreq[patch][0];
+            a1 = 0;
+          }
+          else {
+            ++genoFreq[patch][1];
+            a1 = 1;
+          }
 
-        ++hapFreqMap[patch][twoLocHap];
+          //  locus 2
+          if (genes[1][loc2] == refLoc2) {
+            ++genoFreq[patch][2];
+            a2 = 0;
+          }
+          else {
+            ++genoFreq[patch][3];
+            a2 = 1;
+          }
 
-        //  Homologous copy 2
-        //  locus 1
-        if (genes[1][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ++hapFreq[patch][twoLocHapMap[a1][a2]];
+        } //  All individuals
+      } // two sexes
 
-        //  locus 2
-        if (genes[1][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
-
-        ++hapFreqMap[patch][twoLocHap];
-      } //  All males
-
-      for (size_t geno = 0; geno < Gtypes.size(); geno++) {
-        genoFreqMap[patch][Gtypes[geno]] /= patchSizes[patch];
-        meanGenoFreqMap[Gtypes[geno]] += genoFreqMap[patch][Gtypes[geno]];
+      for (size_t geno = 0; geno < 4; geno++) {
+        genoFreq[patch][geno] /= patchSizes[patch];
+        meanGenoFreq[geno] += genoFreq[patch][geno];
       }
 
-      for (size_t hap = 0; hap < Htypes.size(); hap++) {
-        hapFreqMap[patch][Htypes[hap]] /= patchSizes[patch];
-        meanHapFreqMap[Htypes[hap]] += hapFreqMap[patch][Htypes[hap]];
+      for (size_t hap = 0; hap < 4; hap++) {
+        hapFreq[patch][hap] /= patchSizes[patch];
+        meanHapFreq[hap] += hapFreq[patch][hap];
       }
     } //  All patches
 
-    //  condition valid only for TWO patches! Needs to be extended...
-    if ((genoFreqMap[0]["A"] == genoFreqMap[1]["A"]) || (genoFreqMap[0]["B"] == genoFreqMap[1]["B"]))
+    for (size_t geno = 0; geno < 4; geno++)
+       meanGenoFreq[geno] /= extant_patches;
+
+     for (size_t hap = 0; hap < 4; hap++)
+       meanHapFreq[hap] /= extant_patches;
+
+    //  eliminate pairs with fixed alleles
+    if ( !(meanGenoFreq[0]*meanGenoFreq[1]) && !(meanGenoFreq[2] * meanGenoFreq[3]))
       NA[pcomb] = true;
 
     if (!NA[pcomb]) {
-      for (size_t geno = 0; geno < Gtypes.size(); geno++)
-        meanGenoFreqMap[Gtypes[geno]] /= patchNbr;
-
-      for (size_t hap = 0; hap < Htypes.size(); hap++)
-        meanHapFreqMap[Htypes[hap]] /= patchNbr;
 
       for(int patch = 0; patch < patchNbr; patch++) {
-        for (size_t hap = 0; hap < Htypes.size(); hap++) {
+
+        if(!patchSizes[patch]) continue;
+
+        for (size_t hap = 0; hap < 4; hap++) {
           //  Ohta (1982), Eq. 10
-          Dis[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] -
-                            (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]), 2);
+          Dis[pcomb] += pow(hapFreq[patch][hap] -
+                            (genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]), 2);
 
           //  Ohta (1982), Eq. 11
-          Dst[pcomb] += pow((genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) -
-                            (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+          Dst[pcomb] += pow((genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) -
+                            (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
 
           //  Ohta (1982), Eq. 12
-          Disp[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] - meanHapFreqMap[Htypes[hap]], 2);
+          Disp[pcomb] += pow(hapFreq[patch][hap] - meanHapFreq[hap], 2);
 
           //  Ohta (1982), Eq. 13
-          Dstp[pcomb] += pow(meanHapFreqMap[Htypes[hap]] -
-                             (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+          Dstp[pcomb] += pow(meanHapFreq[hap] -
+                             (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
         }
 
-        double denom = genoFreqMap[patch]["A"] * genoFreqMap[patch]["a"] * genoFreqMap[patch]["B"] * genoFreqMap[patch]["b"];
+        double denom = genoFreq[patch][0] * genoFreq[patch][1] * genoFreq[patch][2] * genoFreq[patch][3];
+
         if (denom == 0.0)
           rSquare[patch][pcomb] = 0;
         else
-          rSquare[patch][pcomb] = pow(hapFreqMap[patch]["AB"] - genoFreqMap[patch]["A"]*genoFreqMap[patch]["B"], 2)
+          rSquare[patch][pcomb] = pow(hapFreq[patch][0] - genoFreq[patch][0]*genoFreq[patch][2], 2)
                             / denom;
       }
 
       //  Ohta (1982), Eq. 10-13
-      Dis[pcomb] /= patchNbr;
-      Dst[pcomb] /= patchNbr;
-      Disp[pcomb] /= patchNbr;
-      Dstp[pcomb] /= patchNbr;
+      Dis[pcomb] /= extant_patches;
+      Dst[pcomb] /= extant_patches;
+      Disp[pcomb] /= extant_patches;
+      Dstp[pcomb] /= extant_patches;
 
     }
 
@@ -2057,19 +2035,19 @@ void TTNOhtaStats::FHwrite()
 //    for(int patch = 0; patch < patchNbr; patch++) {
 //      cout << "Patch " << patch+1 << endl;
 //      for (size_t geno = 0; geno < Gtypes.size(); geno++)
-//        cout << Gtypes[geno] << " : " << genoFreqMap[patch][Gtypes[geno]] << endl;
+//        cout << geno << " : " << genoFreq[patch][geno] << endl;
 //      for (size_t hap = 0; hap < Htypes.size(); hap++)
-//        cout << Htypes[hap] << " : " << hapFreqMap[patch][Htypes[hap]] << endl;
+//        cout << hap << " : " << hapFreq[patch][hap] << endl;
 //      for (size_t hap = 0; hap < Htypes.size(); hap++)
-//        cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) << endl;
+//        cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : " << (genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) << endl;
 //    }
 //    cout << "*****************" << endl;
 //    for (size_t geno = 0; geno < Gtypes.size(); geno++)
-//      cout << Gtypes[geno] << " : " << meanGenoFreqMap[Gtypes[geno]] << endl;
+//      cout << geno << " : " << meanGenoFreq[geno] << endl;
 //    for (size_t hap = 0; hap < Htypes.size(); hap++)
-//      cout << Htypes[hap] << " : " << meanHapFreqMap[Htypes[hap]] << endl;
+//      cout << hap << " : " << meanHapFreq[hap] << endl;
 //    for (size_t hap = 0; hap < Htypes.size(); hap++)
-//      cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]) << endl;
+//      cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : " << (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]) << endl;
 //    cout << "*****************" << endl;
 
   } //  All pairwise locus combinations
@@ -2087,7 +2065,6 @@ void TTNOhtaStats::FHwrite()
   fflush(stdout);
 #endif
 
-//  FILE << "loc1\tloc2\tEij\tDst\tDis\tDstp\tDisp";
   FILE << "loc1\tloc2\tDst\tDis\tDstp\tDisp";
   for(int patch = 0; patch < patchNbr; patch++)
     FILE << "\tr_" << patch+1;
@@ -2096,7 +2073,6 @@ void TTNOhtaStats::FHwrite()
   for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
     if (!NA[pcomb]) {
       FILE << _pairwiseCombs.get(pcomb,0)+1 << "\t" << _pairwiseCombs.get(pcomb,1)+1 << "\t"
-//           << "0\t"
            << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
       for(int patch = 0; patch < patchNbr; patch++)
         FILE << "\t" << rSquare[patch][pcomb];
@@ -2129,7 +2105,7 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
 #ifdef _DEBUG_
   message("-TTNeutralGenesSH::setStatRecorders ");
 #endif
-  if(token.compare("coa") == 0) {
+  if(token == "coa") {
 
     add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
@@ -2139,19 +2115,19 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
     add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
 
-  } else if(token.compare("adlt.coa") == 0) {
+  } else if(token == "adlt.coa") {
 
     add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
     add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
 
-  } else if(token.compare("off.coa") == 0) {
+  } else if(token == "off.coa") {
 
     add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
     add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
 
-  } else if(token.compare("adlt.coa.persex") == 0) {
+  } else if(token == "adlt.coa.persex") {
 
     add("Female Theta      (adult)","adlt.theta",ADULTS,0,0,
         &TTNeutralGenesSH::getMeanTheta, 0, 0, &TTNeutralGenesSH::setAdults_Theta);
@@ -2159,53 +2135,53 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
     add("Male Theta        (adult)","adlt.thetaMM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_MM,0,0,0);
     add("Female-Male Theta (adult)","adlt.thetaFM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_FM,0,0,0);
 
-  } else if(token.compare("adlt.coa.within") == 0) {
+  } else if(token == "adlt.coa.within") {
 
     add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaWithin);
 
-  } else if(token.compare("off.coa.within") == 0) {
+  } else if(token == "off.coa.within") {
 
     add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
         &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaWithin);
 
-  } else if(token.compare("adlt.coa.between") == 0) {
+  } else if(token == "adlt.coa.between") {
 
     add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,
         &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setAdultsCoaBetween);
 
-  } else if(token.compare("off.coa.between") == 0) {
+  } else if(token == "off.coa.between") {
 
     add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,
         &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setOffsprgCoaBetween);
 
-  } else if(token.compare("coa.matrix") == 0) {
+  } else if(token == "coa.matrix") {
 
     setCoaMatrixRecorders(OFFSPRG, 3);
     setCoaMatrixRecorders(ADULTS, 3);
 
-  } else if(token.compare("off.coa.matrix") == 0) {
+  } else if(token == "off.coa.matrix") {
 
     setCoaMatrixRecorders(OFFSPRG, 3);
 
-  } else if(token.compare("adlt.coa.matrix") == 0) {
+  } else if(token == "adlt.coa.matrix") {
 
     setCoaMatrixRecorders(ADULTS, 3);
 
-  } else if(token.compare("coa.matrix.within") == 0) {
+  } else if(token == "coa.matrix.within") {
 
     setCoaMatrixRecorders(OFFSPRG, 1);
     setCoaMatrixRecorders(ADULTS, 1);
 
-  } else if(token.compare("off.coa.matrix.within") == 0) {
+  } else if(token == "off.coa.matrix.within") {
 
     setCoaMatrixRecorders(OFFSPRG, 1);
 
-  } else if(token.compare("adlt.coa.matrix.within") == 0) {
+  } else if(token == "adlt.coa.matrix.within") {
 
     setCoaMatrixRecorders(ADULTS, 1);
 
-  } else if(token.compare("sibcoa") == 0) {
+  } else if(token == "sibcoa") {
 
     add("Proportion of full-sib offspring","prop.fsib",OFFSPRG,0,0,
         0,&TTNeutralGenesSH::getSibProportions,0,&TTNeutralGenesSH::setSibStats);
@@ -2242,15 +2218,15 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
     //
     //    setFreqRecordersPerPatch(ADULTS);
 
-  } else if(token.compare("offsprgfstat") == 0 || token.compare("off.fstat") == 0) {
+  } else if(token == "offsprgfstat" || token == "off.fstat") {
 
     setFstatRecorders(OFFSPRG);
 
-  } else if(token.compare("adultfstat") == 0 || token.compare("adlt.fstat") == 0) {
+  } else if(token == "adultfstat" || token == "adlt.fstat") {
 
     setFstatRecorders(ADULTS);
 
-  } else if(token.compare("fstat") == 0) {
+  } else if(token == "fstat") {
 
     setFstatRecorders(ALL);
 
@@ -2266,106 +2242,106 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
 
     setFstat2Recorders(ALL);
 
-  } else if(token.compare("fstWC") == 0 || token.compare("fstatWC") == 0) {
+  } else if(token == "fstWC" || token == "fstatWC") {
 
     setFstatWCRecorders(ALL);
 
-  } else if(token.compare("off.fstWC") == 0 || token.compare("off.fstatWC") == 0) {
+  } else if(token == "off.fstWC" || token == "off.fstatWC") {
 
     setFstatWCRecorders(OFFSPRG);
 
-  } else if(token.compare("adlt.fstWC") == 0 || token.compare("adlt.fstatWC") == 0) {
+  } else if(token == "adlt.fstWC" || token == "adlt.fstatWC") {
 
     setFstatWCRecorders(ADULTS);
 
-  } else if(token.compare("weighted.fst") == 0) {
+  } else if(token == "weighted.fst") {
 
     setFstMatrixRecorders(OFFSPRG, 0);
     setFstMatrixRecorders(ADULTS, 0);
 
-  } else if(token.compare("off.weighted.fst") == 0) {
+  } else if(token == "off.weighted.fst") {
 
     setFstMatrixRecorders(OFFSPRG, 0);
 
-  } else if(token.compare("adlt.weighted.fst") == 0) {
+  } else if(token == "adlt.weighted.fst") {
 
     setFstMatrixRecorders(ADULTS, 0);
 
-  } else if(token.compare("weighted.fst.matrix") == 0) {
+  } else if(token == "weighted.fst.matrix") {
 
     setFstMatrixRecorders(OFFSPRG, 3);
     setFstMatrixRecorders(ADULTS, 3);
 
-  } else if(token.compare("off.weighted.fst.matrix") == 0) {
+  } else if(token == "off.weighted.fst.matrix") {
 
     setFstMatrixRecorders(OFFSPRG, 3);
 
-  } else if(token.compare("adlt.weighted.fst.matrix") == 0) {
+  } else if(token == "adlt.weighted.fst.matrix") {
 
     setFstMatrixRecorders(ADULTS, 3);
 
-  } else if(token.compare("weighted.fst.within") == 0) {
+  } else if(token == "weighted.fst.within") {
 
     setFstMatrixRecorders(OFFSPRG, 1);
     setFstMatrixRecorders(ADULTS, 1);
 
-  } else if(token.compare("off.weighted.fst.within") == 0) {
+  } else if(token == "off.weighted.fst.within") {
 
     setFstMatrixRecorders(OFFSPRG, 1);
 
-  } else if(token.compare("adlt.weighted.fst.within") == 0) {
+  } else if(token == "adlt.weighted.fst.within") {
 
     setFstMatrixRecorders(ADULTS, 1);
 
-  } else if(token.compare("adlt.NeiDistance") == 0) {
+  } else if(token == "adlt.NeiDistance") {
 
     setNeiGeneticDistanceRecorders(ADULTS, true);
 
-  } else if(token.compare("off.NeiDistance") == 0) {
+  } else if(token == "off.NeiDistance") {
 
     setNeiGeneticDistanceRecorders(OFFSPRG, true);
 
-  } else if(token.compare("NeiDistance") == 0) {
+  } else if(token == "NeiDistance") {
 
     setNeiGeneticDistanceRecorders(ADULTS, true);
     setNeiGeneticDistanceRecorders(OFFSPRG, true);
 
-  } else if(token.compare("mean.NeiDistance") == 0) {
+  } else if(token == "mean.NeiDistance") {
 
     setNeiGeneticDistanceRecorders(ADULTS, false);
     setNeiGeneticDistanceRecorders(OFFSPRG, false);
 
-  } else if(token.compare("adlt.mean.NeiDistance") == 0) {
+  } else if(token == "adlt.mean.NeiDistance") {
 
     setNeiGeneticDistanceRecorders(ADULTS, false);
 
-  } else if(token.compare("off.mean.NeiDistance") == 0) {
+  } else if(token == "off.mean.NeiDistance") {
 
     setNeiGeneticDistanceRecorders(OFFSPRG, false);
 
-  } else if(token.compare("Dxy") == 0) {
+  } else if(token == "Dxy") {
 
     setDxyRecorders(ADULTS, false);
     setDxyRecorders(OFFSPRG, false);
 
-  } else if(token.compare("off.Dxy") == 0) {
+  } else if(token == "off.Dxy") {
 
     setDxyRecorders(OFFSPRG, false);
 
-  } else if(token.compare("adlt.Dxy") == 0) {
+  } else if(token == "adlt.Dxy") {
 
     setDxyRecorders(ADULTS, false);
 
-  } else if(token.compare("Dxy.patch") == 0) {
+  } else if(token == "Dxy.patch") {
 
     setDxyRecorders(ADULTS, true);
     setDxyRecorders(OFFSPRG, true);
 
-  } else if(token.compare("off.Dxy.patch") == 0) {
+  } else if(token == "off.Dxy.patch") {
 
     setDxyRecorders(OFFSPRG, true);
 
-  } else if(token.compare("adlt.Dxy.patch") == 0) {
+  } else if(token == "adlt.Dxy.patch") {
 
     setDxyRecorders(ADULTS, true);
 
