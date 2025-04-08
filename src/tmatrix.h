@@ -174,7 +174,7 @@ public:
   }
 
   /**Reset the existing matrix to the new dimensions and copies the array, which has to be of the same total length.**/
-  void reset (unsigned int rows, unsigned int cols, double* array) {
+  void reset (unsigned int rows, unsigned int cols, const double* array) {
     reset(rows, cols);
     memcpy(_val, array, _length * sizeof(double));
   }  
@@ -204,18 +204,18 @@ public:
    *@param dims an array of at least 2 elements to store the row [0] and column [1] numbers. May be NULL.
    *@return the total size of the matrix
    **/
-  unsigned int get_dims (unsigned int* dims) {
+  unsigned int get_dims (unsigned int* dims) const {
     if(dims != NULL) { dims[0] = _rows; dims[1] = _cols; }
     return _length;
   }
   /**Gives the number of rows.*/
-  unsigned int getNbRows ( ) {return _rows;}
-  unsigned int nrows () {return _rows;}
+  unsigned int getNbRows ( ) const {return _rows;}
+  unsigned int nrows () const {return _rows;}
   /**Gives the number of columns.*/
-  unsigned int getNbCols ( ) {return _cols;}
-  unsigned int ncols () {return _cols;}
+  unsigned int getNbCols ( ) const {return _cols;}
+  unsigned int ncols () const {return _cols;}
   /**Returns the number of elements in the matrix.*/
-  unsigned int length    ( ) {return _length;}
+  unsigned int length    ( ) const {return _length;}
   /**Gives access to a column of the matrix.
    @param col index of col to view
    @param n size of the storing array passed, must be equal to no. of rows
