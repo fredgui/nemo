@@ -32,6 +32,7 @@
 
 #include <cmath>
 #include <vector>
+#include <set>
 #include "ttrait_with_map.h"
 #include "filehandler.h"
 #include "stathandler.h"
@@ -429,7 +430,7 @@ public:
                                     {return _allele_value.get(locus, allele);}
   double                    get_seq_diallele_value (unsigned int position, unsigned int allele)
                                     {return _sequence_diallele_values[allele][position];}
-  double                    get_init_value (unsigned int i)     {return _init_value[i]; }
+  double                    get_init_value (unsigned int i)     {return _init_value.get(0,i); }
   double                    get_init_variance (unsigned int i)  {return _init_variance.get(0,i);}
   unsigned int              get_doInitMutation ()               {return _doInitMutation;}
   TTQuantiSH*               get_stater  ()                      {return _stats;}
@@ -459,7 +460,7 @@ public:
   unsigned int              get_dominance_model                 () {return _dominance_model;}
   double                    get_dominance                       (unsigned int locus, unsigned int trait)
                                                                    {return _dominance_effects.get(trait, locus); }
-  TMatrix                   get_dominance_effects               () {return _dominance_effects;}
+//  TMatrix                   get_dominance_effects               () {return _dominance_effects;}
 
   double                    get_trait_mutation_variance         (unsigned int trait);
 
@@ -536,14 +537,14 @@ public:
     
   // EPISTASIS
   bool                      setEpistasisParameters               ();
-  double                    get_epistatic_mean                   () {return _epistatic_mean;}
-  double                    get_epistatic_variance               () {return _epistatic_variance;}
-  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
-  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
-  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
+//  double                    get_epistatic_mean                   () {return _epistatic_mean;}
+//  double                    get_epistatic_variance               () {return _epistatic_variance;}
+//  double                    get_epistatic_prop_large             () {return _epistatic_prop_large;}
+//  double                    get_epistatic_large_mean             () {return _epistatic_large_mean;}
+//  double                    get_epistatic_large_variance         () {return _epistatic_large_variance;}
   unsigned int              get_num_epi_coefs                    () {return _num_epi_coefs;}
   bool                      do_epistasis                         () {return _epistasis;}
-  const vector< double >&   get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
+  const TMatrix&            get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
   const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
 
   //implements TraitPrototype:
@@ -588,7 +589,7 @@ private:
 
   TMatrix         _allele_value;  // num locus x 2
   double*         _sequence_diallele_values[2];
-  double*         _init_value;   // num traits
+  TMatrix         _init_value;    // initial value of each trait
   TMatrix         _init_variance; // initial variance of each trait
   double*         _phenotypes;   // num traits
   
@@ -607,9 +608,7 @@ private:
 
   // dominance
   unsigned int    _dominance_model;
-  TMatrix         _dominance_sd;
   TMatrix         _dominance_effects;
-  bool            _dominance_is_constant;
   
   //recombination:
   bool*           _all_chooser;
@@ -641,13 +640,13 @@ private:
 
   // EPISTASIS
   bool                      _epistasis;
-  double                    _epistatic_mean,
-                            _epistatic_variance,
-                            _epistatic_prop_large,
-                            _epistatic_large_mean,
-                            _epistatic_large_variance;
+//  double                    _epistatic_mean,
+//                            _epistatic_variance,
+//                            _epistatic_prop_large,
+//                            _epistatic_large_mean,
+//                            _epistatic_large_variance;
   unsigned int              _num_epi_coefs;
-  vector< double >          _epistatic_coefs_matrix;
+  TMatrix                   _epistatic_coefs_matrix;
   TMatrix                   _epistatic_coefs_indices;
 
 
@@ -700,27 +699,35 @@ private:
  */
 // ------------------------------------------------------------------------------
 class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
-  
-  double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect;
-  double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
 
-  unsigned int _num_locus, _nb_trait, _patchNbr;
-  bool _eVar;
+  double _VaH;
+  double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect, *_meanEffectSize;
+  double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
+  double **_pmeanL, **_pVaL, **_pmeanEpiL;
+
+
+  unsigned int _num_locus, _num_trait, _patchNbr;
+  bool _eVar, _epistats, _alleleStats;
+
+  set< long int > *_uniqueEffectSizes;
+  map<long int, int> *_countUniqueEffects;
 
   gsl_matrix *_G, *_evec;
   gsl_vector *_eval;
   gsl_eigen_symmv_workspace *_ws;
   
-  DataTable< double > _phenoTable, _genoTable;
+  DataTable< double > _phenoTable, _genoTable, _lociTable, _lociRefTable;
   unsigned int _table_set_gen, _table_set_age, _table_set_repl;
 
 public:
 
     TTQuantiSH(TProtoQuanti* TP) 
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
-    _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0),
-    _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
-    _num_locus(0), _nb_trait(0),_patchNbr(0), _eVar(0),_G(0),_evec(0),_eval(0),_ws(0),
+    _VaH(0), _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0), _meanEffectSize(0),
+    _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0), _pmeanL(0), _pVaL(0), _pmeanEpiL(0),
+    _num_locus(0), _num_trait(0),_patchNbr(0), _eVar(0), _epistats(0), _alleleStats(0),
+    _uniqueEffectSizes(0), _countUniqueEffects(0),
+    _G(0), _evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
     {}
   
@@ -744,6 +751,8 @@ public:
   void addEigenVect1PerPatch (age_t AGE);
   void addEigenStatsPerPatcg (age_t AGE);
   void addSkewPerPatch(age_t AGE);
+  void addQuantiEpistasis (age_t AGE);
+  void addEffectStats (age_t AGE);
 
   void   setDataTables             (age_t AGE);
   void   setAdultStats             ( ) {setStats(ADULTS);}
@@ -758,7 +767,10 @@ public:
   double getCovar                  (unsigned int i) {return _covar[i];}
   double getEigenValue             (unsigned int i) {return _eigval[i];}
   double getEigenVectorElt         (unsigned int t1, unsigned int t2) {return _eigvect[t2][t1];}//eigenvectors arranged column-wise
-  
+  double getVaH                    () {return _VaH;}
+  double getNbAlleles              (unsigned int i) {return double(_uniqueEffectSizes[i].size()/_num_locus);}
+  double getMeanEffectSize         (unsigned int i) {return _meanEffectSize[i];}
+
   double getMeanPhenotPerPatch     (unsigned int i, unsigned int p) {return _pmeanP[i][p];}
   double getVaPerPatch             (unsigned int i, unsigned int p) {return _pVa[i][p];}
   double getVpPerPatch             (unsigned int i, unsigned int p) {return _pVp[i][p];}
@@ -766,6 +778,7 @@ public:
   double getCovarPerPatch          (unsigned int p, unsigned int i) {return _pcovar[p][i];}
   double getEigenVectorEltPerPatch (unsigned int p, unsigned int v) {return _peigvect[p][v];}
   double getSkewPerPatch           (unsigned int i, unsigned int p);
+
   vector<double> getSNPalleleFreqInPatch  (Patch* patch, const age_idx AGE);
   vector<double> getVaWithDominance (Patch* curPop, const age_idx AGE);
   vector<double> getVaNoDominance   (Patch* curPop, const age_idx AGE);
@@ -826,7 +839,7 @@ class TTQOhtaStats : public TraitFileHandler<TProtoQuanti> {
   TMatrix _pairwiseCombs;
 
 public:
-  TTQOhtaStats(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".ohta") {}
+  TTQOhtaStats(TProtoQuanti* T) : TraitFileHandler<TProtoQuanti>(T,".qohta") {}
 
   virtual ~TTQOhtaStats () {}
   virtual void FHwrite ();

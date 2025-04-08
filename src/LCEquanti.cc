@@ -171,14 +171,15 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   if(!size) return;
   
   Individual* ind;
-  TTQuanti* trait;
+  TTQuanti_diallelic* trait;
 
-  for(unsigned a = 0; a < 2; a++) {
-    for(unsigned l = 0; l < _nLoci; ++l) {
 
-      if(size == 1) {  // just one individual in a patch
+  if(size == 1) {  // just one individual in a patch
 
-        unsigned int allele;
+    unsigned int allele;
+
+    for(unsigned a = 0; a < 2; a++) {
+      for(unsigned l = 0; l < _nLoci; ++l) {
 
         if(RAND::Uniform() < ifreq[l])
           allele = 0;
@@ -186,12 +187,17 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
           allele = 1;
 
         ind = _popPtr->get(SEX, age, 0, deme);
-        trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele_value(l, a, all_val.get(l, allele));
+        trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+        trait->set_allele_bit(l, a, bool(allele));
+      }
+    }
 
-      } else {
+  } else {
 
-        unsigned int num_A, num_a;
+    unsigned int num_A, num_a;
+
+    for(unsigned a = 0; a < 2; a++) {
+      for(unsigned l = 0; l < _nLoci; ++l) {
 
         num_A = (unsigned int)(size * ifreq[l]);
 
@@ -204,14 +210,14 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
 
         for (unsigned int i = 0; i < num_A ; i++) {
           ind = _popPtr->get(SEX, age, ind_A[i], deme);
-          trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-          trait->set_allele_value(l, a, all_val.get(l,0));
+          trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait->set_allele_bit(l, a, 0);
         }
 
         for (unsigned int i = 0; i < num_a ; i++) {
           ind = _popPtr->get(SEX, age, ind_a[i], deme);
-          trait = dynamic_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
-          trait->set_allele_value(l, a, all_val.get(l,1));
+          trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait->set_allele_bit(l, a, 1);
         }
       }
     }

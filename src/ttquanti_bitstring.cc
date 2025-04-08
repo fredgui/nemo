@@ -296,7 +296,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) { // process trait-wise
@@ -447,16 +447,12 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
-        //      if (i % 2 == 0){
-        //        _sequence[0][ i ] = _myProto->get_allele_value(i, 0); //set with the positive allele value
-        //        _sequence[1][ i ] = _myProto->get_allele_value(i, 0);
-        //      }
         if(i%2) { // odd locus
           _sequence[1][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
           _sequence[0][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1);
@@ -612,7 +608,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {

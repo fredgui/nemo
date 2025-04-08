@@ -73,27 +73,24 @@ TProtoQuanti::TProtoQuanti() :
         _ws(0),
         _mutation_rate(0),
         _genomic_mutation_rate(0),
-        _init_value(0),
         _phenotypes(0),
         _doInitMutation(0),
         _mutationVarianceIsLocusSpecific(0),
-         _mutationEffectIsFixedDiAllele(0),
+        _mutationEffectIsFixedDiAllele(0),
         _h2_setTime(0),
         _h2_isBroad(0),
         _pleio_type(0),
         _dominance_model(0),
-        _dominance_sd(),
-        _dominance_is_constant(0),
         _all_chooser(0),
         _locusByteSize(0),
         _sizeofLocusType(0),
         _eVariance(0),
         _epistasis(false),
-        _epistatic_mean(0),
-        _epistatic_variance(0),
-        _epistatic_prop_large(0),
-        _epistatic_large_mean(0),
-        _epistatic_large_variance(0),
+//        _epistatic_mean(0),
+//        _epistatic_variance(0),
+//        _epistatic_prop_large(0),
+//        _epistatic_large_mean(0),
+//        _epistatic_large_variance(0),
         _num_epi_coefs(0),
         _inherit_fun_ptr(0),
         _mutation_func_ptr(0),
@@ -130,23 +127,23 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_mutation_variance",DBL,false,false,0,0, 0); // accept locus-specific values
 
   // pleiotropy
-  add_parameter("quanti_pleiotropy", STR, false, false, 0,0, 0); // MANDATORY
+  add_parameter("quanti_pleiotropy", STR, false, false, 0,0, 0); // optional
   add_parameter("quanti_mutation_correlation",DBL,false,false,0,0, 0);  // accept locus-specific values
   add_parameter("quanti_mutation_matrix",MAT,false,false,0,0, 0);
   add_parameter("quanti_pleio_matrix",INT,false,true,0,1); // allows user to set pleiotropic degree of loci
 
   //dominance
-  add_parameter("quanti_dominance_model", INT, false, true, 0, 1, 0);
+//  add_parameter("quanti_dominance_model", INT, false, true, 0, 1, 0);
   add_parameter("quanti_dominance_mean", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_sd", DBL, false, false, 0, 0, 0);
   add_parameter("quanti_dominance_effects", DBL, false, false, 0, 0, 0);
 
   //epsistasis
-  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
+//  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
+//  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
+//  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
+//  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
+//  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
   add_parameter("quanti_epistatic_coefs", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
@@ -184,7 +181,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _ws(0),
         _mutation_rate(T._mutation_rate),
         _genomic_mutation_rate(T._genomic_mutation_rate),
-        _init_value(0),
         _phenotypes(0),
         _h2_setTime(0),
         _h2_isBroad(0),
@@ -193,18 +189,16 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _mutationVarianceIsLocusSpecific(0),
         _mutationEffectIsFixedDiAllele(0),
         _dominance_model(0),
-        _dominance_sd(),
-        _dominance_is_constant(0),
         _all_chooser(0),
         _locusByteSize(0),
         _sizeofLocusType(T._sizeofLocusType),
         _eVariance(0),
         _epistasis(T._epistasis),
-        _epistatic_mean(T._epistatic_mean),
-        _epistatic_variance(T._epistatic_variance),
-        _epistatic_prop_large(T._epistatic_prop_large),
-        _epistatic_large_mean(T._epistatic_large_mean),
-        _epistatic_large_variance(T._epistatic_large_variance),
+//        _epistatic_mean(T._epistatic_mean),
+//        _epistatic_variance(T._epistatic_variance),
+//        _epistatic_prop_large(T._epistatic_prop_large),
+//        _epistatic_large_mean(T._epistatic_large_mean),
+//        _epistatic_large_variance(T._epistatic_large_variance),
         _num_epi_coefs(T._num_epi_coefs),
         _inherit_fun_ptr(0),
         _mutation_func_ptr(0),
@@ -227,7 +221,7 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
   _sequence_diallele_values[1] = NULL;
 
   _epistatic_coefs_indices.copy(T._epistatic_coefs_indices);
-  _epistatic_coefs_matrix.assign(T._epistatic_coefs_matrix.begin(), T._epistatic_coefs_matrix.end());
+  _epistatic_coefs_matrix.copy(T._epistatic_coefs_matrix);
 
 }
 // ----------------------------------------------------------------------------------------
@@ -237,13 +231,12 @@ TProtoQuanti::~TProtoQuanti ()
 {
   deallocate_gsl_mutation_matrix_space();
 
-  if(_stats != NULL){delete _stats; _stats = NULL;}
-  if(_writer != NULL){delete _writer; _writer = NULL;}
+  if(_stats){delete _stats; _stats = NULL;}
+  if(_writer){delete _writer; _writer = NULL;}
   if(_reader) delete _reader;
-  if(_freqExtractor != NULL){delete _freqExtractor; _freqExtractor = NULL;}
+  if(_freqExtractor){delete _freqExtractor; _freqExtractor = NULL;}
   if(_ohtaStats) {delete _ohtaStats; _ohtaStats = NULL;}
   if(_all_chooser) {delete [] _all_chooser; _all_chooser = NULL;}
-  if(_init_value) {delete[] _init_value;_init_value = NULL;}
 
   if(_sequence_diallele_values[0]) {
     delete [] _sequence_diallele_values[0];
@@ -396,36 +389,46 @@ bool TProtoQuanti::setParameters()
   if( !setDominanceParameters() ) return false;
 
   //---------------------------------------------------------------------------------------
-  // set pointers to genotype value setter
-
-  // set pointer to dominance case by default
-  // will be reset to additive case if no dominance is selected (model 0)
-  // epistasis is hidden in the additive and dominance value setter of the "epistatic" classes
-  // epistasis is thus allowed on top of dominance
-
-  _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
-
-  switch( _dominance_model) {
-
-  case 0: // no dominance, reset pointers to additive case
-    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
-    _getGenotypeWithDominance = 0;
-    break;
-
-  case 1:  // h dominance model
-    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_h;
-    break;
-
-  case 2: // k dominance model
-    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
-
-    break;
-  }
+  // EPISTASIS
+  if( !setEpistasisParameters() ) return false;
 
 
   //---------------------------------------------------------------------------------------
-  // EPISTASIS
-  if( !setEpistasisParameters() ) return false;
+  // set pointers to genotype value setter
+
+  // epistasis is hidden in the additive and dominance value setter of the "epistatic" classes
+  // epistasis is thus allowed on top of dominance
+
+
+  // set function pointers to default k-dominance model if dominance is added
+  if(_dominance_model) {
+
+    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_dominance;
+    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
+
+  } else {
+
+    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
+    _getGenotypeWithDominance = 0;
+
+  }
+
+//  switch( _dominance_model) {
+//
+//  case 0: // no dominance, reset pointers to additive case
+//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
+//    _getGenotypeWithDominance = 0;
+//    break;
+//
+//  case 1:  // h dominance model
+//    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_h;
+//    break;
+//
+//  case 2: // k dominance model
+//    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
+//
+//    break;
+//  }
 
 
   //---------------------------------------------------------------------------------------
@@ -611,34 +614,18 @@ bool TProtoQuanti::setInitialValuesParams () {
 
   //---------------------------------------------------------------------------------------------
   // INITIAL VALUES:
-  //  temporary TMatrix for parameters read-in
-  TMatrix tmp_mat;
-
-  if(_init_value != NULL) {
-    delete [] _init_value;
-    _init_value = NULL;
-  }
 
   if(get_parameter("quanti_init_value")->isSet()) {
 
-    get_parameter("quanti_init_value")->getMatrix(&tmp_mat);
+    get_parameter("quanti_init_value")->getMatrix(&_init_value);
 
-    if(tmp_mat.getNbRows() != 1 || tmp_mat.getNbCols() != _num_traits) {
+    if(_init_value.nrows() != 1 || _init_value.ncols() != _num_traits) {
       return error("\"quanti_init_value\" must be an array of length equal to the number of traits!\n");
     }
 
-    _init_value = new double [_num_traits];
-
-    for(unsigned int i = 0; i < _num_traits; i++)
-      _init_value[i] = tmp_mat.get(0,i);
-
   }
   else {
-
-    _init_value = new double [_num_traits];
-
-    for(unsigned int i = 0; i < _num_traits; i++)
-      _init_value[i] = 0.0;
+    _init_value.reset(1,_num_traits, 0.0);
   }
 
   if(get_parameter("quanti_init_model")->isSet()) {
@@ -646,7 +633,7 @@ bool TProtoQuanti::setInitialValuesParams () {
     _doInitMutation = (unsigned int)get_parameter_value("quanti_init_model");
 
   } else {
-    _doInitMutation = 1;
+    _doInitMutation = 0;
   }
 
   if(get_parameter("quanti_init_variance")->isSet()) {
@@ -655,12 +642,21 @@ bool TProtoQuanti::setInitialValuesParams () {
 
       get_parameter("quanti_init_variance")->getMatrix(&_init_variance);
 
+      if(_init_variance.nrows() != 1 || _init_variance.ncols() != _num_traits) {
+        return error("\"quanti_init_variance\" must be an array of length equal to the number of traits!\n");
+      }
+
     } else {
     _init_variance.reset(1, _num_traits, get_parameter_value("quanti_init_variance"));
     }
 
   }
-  else {
+  else { // initial variance is not set
+
+    // verify that the initial variance is set when needed
+    if(_doInitMutation == 2 && _allele_model > 2)
+      return error("the initial trait variance must be set with \"quanti_init_variance\" for init model 2 and continuous allelic model.\n");
+
     _init_variance.reset(1, _num_traits, 0.0);
   }
 
@@ -714,111 +710,106 @@ bool TProtoQuanti::setEpistasisParameters()
 
   _epistasis = false;
 
-  if(get_parameter("quanti_epistatic_mean")->isSet()) {
-    _epistatic_mean = get_parameter_value("quanti_epistatic_mean");
-    _epistasis = true;
-  }
-  else
-    _epistatic_mean = 0;
-
-  if(get_parameter("quanti_epistatic_variance")->isSet()) {
-    _epistatic_variance = sqrt(get_parameter_value("quanti_epistatic_variance"));
-    _epistasis = true;
-  }
-  else
-    _epistatic_variance = 0;
-
-  if(get_parameter("quanti_epistatic_prop_large")->isSet())
-    _epistatic_prop_large = get_parameter_value("quanti_epistatic_prop_large");
-  else
-    _epistatic_prop_large = 0;
-
-  if(get_parameter("quanti_epistatic_large_mean")->isSet())
-    _epistatic_large_mean = get_parameter_value("quanti_epistatic_large_mean");
-  else
-    _epistatic_large_mean = 0;
-
-  if(get_parameter("quanti_epistatic_large_variance")->isSet())
-    _epistatic_large_variance = sqrt(get_parameter_value("quanti_epistatic_large_variance"));
-  else
-    _epistatic_large_variance = 0;
-
-  if(get_parameter("quanti_epistatic_coefs")->isSet())
-    _epistasis = true;
-
-  if (!_epistasis)  return true; // exit normally, there is no epistasis to deal with
-
+//  if(get_parameter("quanti_epistatic_mean")->isSet()) {
+//    _epistatic_mean = get_parameter_value("quanti_epistatic_mean");
+//    _epistasis = true;
+//  }
+//  else
+//    _epistatic_mean = 0;
+//
+//  if(get_parameter("quanti_epistatic_variance")->isSet()) {
+//    _epistatic_variance = sqrt(get_parameter_value("quanti_epistatic_variance"));
+//    _epistasis = true;
+//  }
+//  else
+//    _epistatic_variance = 0;
+//
+//  if(get_parameter("quanti_epistatic_prop_large")->isSet())
+//    _epistatic_prop_large = get_parameter_value("quanti_epistatic_prop_large");
+//  else
+//    _epistatic_prop_large = 0;
+//
+//  if(get_parameter("quanti_epistatic_large_mean")->isSet())
+//    _epistatic_large_mean = get_parameter_value("quanti_epistatic_large_mean");
+//  else
+//    _epistatic_large_mean = 0;
+//
+//  if(get_parameter("quanti_epistatic_large_variance")->isSet())
+//    _epistatic_large_variance = sqrt(get_parameter_value("quanti_epistatic_large_variance"));
+//  else
+//    _epistatic_large_variance = 0;
+//
   // set epistatic coefficients:
-
-  _num_epi_coefs = nChooseK(_num_locus, 2);
-
-  _epistatic_coefs_matrix.assign(_num_epi_coefs, 0.0);
-
   if(get_parameter("quanti_epistatic_coefs")->isSet()) {
 
-    TMatrix readEpiCoefs;
-    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
-
-    if(readEpiCoefs.nrows() > 1)
-      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
+    _num_epi_coefs = nChooseK(_num_locus, 2);
 
     unsigned int num_interact = _num_locus*(_num_locus-1)/2.0; //num of pairwise interactions
 
     assert(num_interact == _num_epi_coefs);
 
-    if(readEpiCoefs.ncols() != num_interact){
+    _epistatic_coefs_matrix.reset(1, _num_epi_coefs, 0.0);
 
-      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\" "
-          "must equal the total number of pairwise locus interactions (%i for %i loci).\n", num_interact, _num_locus);
+    TMatrix readEpiCoefs;
 
-    } else {
+    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
 
-      for (unsigned int i = 0; i < readEpiCoefs.ncols(); i++)
-        _epistatic_coefs_matrix[i] = readEpiCoefs.get(0,i);
+    if(readEpiCoefs.nrows() > 1)
+      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
 
-      _num_epi_coefs = _epistatic_coefs_matrix.size();
+    if(readEpiCoefs.ncols() > _num_epi_coefs){
+
+      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\
+must be at least equal the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
+
     }
 
+    _epistatic_coefs_matrix.copy_recycle(readEpiCoefs);
 
+    assert(_epistatic_coefs_matrix.length() == _num_epi_coefs);
+
+    //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
+    //  and has dimensions nbCoefs x 2
+    _epistatic_coefs_indices.copy(nChooseKVec(_num_locus, 2));
+
+    _epistasis = true;
   }
-  else {
-
-    for (unsigned int i = 0; i < _num_epi_coefs; i++)
-      _epistatic_coefs_matrix[i] = _epistatic_mean + RAND::Gaussian(_epistatic_variance);
-  }
-
-  // reset the epistatic coefficient to larger values if desired
-  if (_epistatic_large_mean || _epistatic_large_variance) {
-
-    unsigned int quantiLargeNum = (unsigned int) floor(_epistatic_prop_large * _num_epi_coefs);
-
-    for (unsigned int i = 0, randLoc = 0; i < quantiLargeNum; i++) {
-
-      randLoc = RAND::Uniform(_num_epi_coefs);
-
-      _epistatic_coefs_matrix[randLoc] = _epistatic_large_mean + RAND::Gaussian(_epistatic_large_variance);
-    }
-  }
-
-  //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
-  //  and has dimensions nbCoefs x 2
-  _epistatic_coefs_indices.copy(nChooseKVec(_num_locus, 2));
-
-  if(!get_parameter("quanti_epistatic_coefs")->isSet()) {
-    //  Record the epistatic coefficients when randomly set
-    ostringstream coefs;
-    coefs << "{{";
-
-    for (unsigned int i = 0; i < _num_epi_coefs-1; i++)
-      coefs << _epistatic_coefs_matrix[i] << ", ";
-    coefs << _epistatic_coefs_matrix[_num_epi_coefs-1];
-
-    coefs << "}}";
-
-    Param* coefsParam = get_parameter("quanti_epistatic_coefs");
-    coefsParam->setArg(coefs.str());
-    coefsParam->setIsSet(true);
-  }
+//  else {
+//
+//    for (unsigned int i = 0; i < _num_epi_coefs; i++)
+//      _epistatic_coefs_matrix[i] = _epistatic_mean + RAND::Gaussian(_epistatic_variance);
+//  }
+//
+//  // reset the epistatic coefficient to larger values if desired
+//  if (_epistatic_large_mean || _epistatic_large_variance) {
+//
+//    unsigned int quantiLargeNum = (unsigned int) floor(_epistatic_prop_large * _num_epi_coefs);
+//
+//    for (unsigned int i = 0, randLoc = 0; i < quantiLargeNum; i++) {
+//
+//      randLoc = RAND::Uniform(_num_epi_coefs);
+//
+//      _epistatic_coefs_matrix[randLoc] = _epistatic_large_mean + RAND::Gaussian(_epistatic_large_variance);
+//    }
+//  }
+//
+//
+//  if(!get_parameter("quanti_epistatic_coefs")->isSet()) {
+//    //  Record the epistatic coefficients when randomly set
+//    ostringstream coefs;
+//    coefs << "{{";
+//
+//    for (unsigned int i = 0; i < _num_epi_coefs-1; i++)
+//      coefs << _epistatic_coefs_matrix[i] << ", ";
+//
+//    coefs << _epistatic_coefs_matrix[_num_epi_coefs-1];
+//
+//    coefs << "}}";
+//
+//    Param* coefsParam = get_parameter("quanti_epistatic_coefs");
+//    coefsParam->setArg(coefs.str());
+//    coefsParam->setIsSet(true);
+//  }
 
   return true;
 }
@@ -1388,33 +1379,49 @@ bool TProtoQuanti::setDiallelicMutationModel ()
 
       double a1, a2;
 
-      if (tmp.nrows() == 1) { // only 'a' is provided, store +a and -a allelic values
+      if (tmp.nrows() == 1) { // only 'a' is provided
 
-        if(_allele_model != 1) // not the diallelic_symmetrical model
-          return error("\"quanti_allele_value\" must hold the two alternative allelic values at\
- the quantitative loci with model \"diallelic_asymmetrical\". Only one value is currently provided.");
+//        if(_allele_model != 1) // not the diallelic_symmetrical model
+//          return error("\"quanti_allele_value\" must hold the two alternative allelic values at\
+// the quantitative loci with model \"diallelic_asymmetrical\". Only one value is currently provided.");
 
-        for (unsigned i = 0; i < _num_locus; ++i) {
+        if(_allele_model == 1) { // store +a and -a allelic values, with +a at position 0
+          for (unsigned i = 0; i < _num_locus; ++i) {
 
-          a1 = tmp.get(0, i % nval); // recycle allelic values among loci, if necessary
-          if(a1 < 0) a1 = -1.0*a1;
-          a2 = -1.0*a1;
+            a1 = tmp.get(0, i % nval); // recycle allelic values among loci, if necessary
 
-          _allele_value.set(i, 0, a1);
-          _allele_value.set(i, 1, a2);
+            if(a1 < 0) a1 = -1.0*a1;  // we need the positive value in the first position
+
+            a2 = -1.0*a1;
+
+            _allele_value.set(i, 0, a1);
+            _allele_value.set(i, 1, a2);
+          }
         }
+        else if (_allele_model == 2)  // "asymmetrical case, create allele values {0, a}
+        {
+          for (unsigned i = 0; i < _num_locus; ++i) {
+
+               a1 = tmp.get(0, i % nval); // recycle allelic values among loci, if necessary
+               _allele_value.set(i, 0, 0.0); // first allele is the ancestral allele with value 0
+               _allele_value.set(i, 1, a1);  // second allele is the derived allele with a != 0
+             }
+        } else
+          return error("parameter \"quanti_allele_value\" should only be used with the \"diallelic\" allele models.\n ");
 
       } else if (tmp.nrows() == 2) { // store A and a allelic values, a != -A
 
-        if(_allele_model != 2) // not the diallelic_asymmetrical model
-          return error("\"quanti_allele_value\" should hold only one of the alternative allelic values at\
- the quantitative loci with model \"diallelic_symmetrical\". Two values per locus are currently provided.");
+//        if(_allele_model != 2) // not the diallelic_asymmetrical model
+//          return error("\"quanti_allele_value\" should hold only one of the alternative allelic values at\
+// the quantitative loci with model \"diallelic\". Two values per locus are currently provided.");
 
         for (unsigned i = 0; i < _num_locus; ++i) {
 
           a1 = tmp.get(0, i % nval); // recycle allelic values among loci
           a2 = tmp.get(1, i % nval);
-          if(a1 < a2) {
+
+          //smallest first; but we keep the "ancestral" allele (value 0, if provided) at position 0 in all cases
+          if(a1 != 0.0 && a1 > a2) {
             a1 = a2;
             a2 = tmp.get(0, i % nval);
           }
@@ -2285,94 +2292,40 @@ bool TProtoQuanti::setDominanceParameters ()
   message("quant::setting dominance parameters\n");
 #endif
 
-   if(get_parameter("quanti_dominance_model")->isSet())
-   {
+  _dominance_model = 0; // no dominance by default
+  _dominance_effects.reset();
 
+  //// set dominance effects explicitly -----------------------------------------------
+  if(get_parameter("quanti_dominance_effects")->isSet())
+  {
 
-     _dominance_model = get_parameter_value("quanti_dominance_model") + 1; // internally, model 0 = no dominance
-     // note that the bounds for the model values are set and checked by construction of the parameters
+    _dominance_effects.reset(_num_traits, _num_locus);
 
-     // check and set the dominance effects, either explicitly from input or from the mean and sd provided above
-     if( !get_parameter("quanti_dominance_mean")->isSet() )
-     {
+    if(get_parameter("quanti_dominance_effects")->isMatrix())
+    {
 
-       return error("the dominance at QTLs needs to be set with \"quanti_dominance_mean\"\n");
+      get_parameter("quanti_dominance_effects")->getMatrix(&tmp_mat);
 
-     } else {
-       //// set dominance effects at random -----------------------------------------------
+      if(tmp_mat.nrows() > _num_traits)
+        return error("the dominance effect matrix must hold at most as many rows as the number of quantitative loci.\n");
 
-       // one row per trait, one column per locus; trait x locus matrix
-       _dominance_effects.reset(_num_traits, _num_locus);
+      if(tmp_mat.ncols() > _num_locus)
+        return error("the dominance effect matrix must hold at most as many columns as the number of quantitative traits.\n");
 
-       if(get_parameter("quanti_dominance_mean")->isMatrix())
-       {
+      _dominance_effects.copy_recycle(tmp_mat);
 
-         get_parameter("quanti_dominance_mean")->getMatrix(&tmp_mat);
+    }
+    else {
+      _dominance_effects.assign( get_parameter_value("quanti_dominance_effects") );
+    }
 
-        _dominance_effects.copy_recycle(tmp_mat);
-
-      }
-      else {
-        _dominance_effects.assign( get_parameter_value("quanti_dominance_mean") );
-      }
-
-      // variance of the dominance effect across QTLs
-      if( !get_parameter("quanti_dominance_sd")->isSet() )
-      {
-
-        _dominance_sd.reset(1, 1, 0.0); //set to 0 by default.
-
-        _dominance_is_constant = true;
-
-      } else { // sd parameter is set
-
-        // one row per trait, one column per locus; trait x locus matrix
-        _dominance_sd.reset(_num_traits, _num_locus);
-
-        _dominance_is_constant = false;
-
-        if(get_parameter("quanti_dominance_sd")->isMatrix())
-        {
-          get_parameter("quanti_dominance_sd")->getMatrix(&tmp_mat);
-
-          _dominance_sd.copy_recycle(tmp_mat);
-
-        }
-        else {
-
-          double sd = get_parameter_value("quanti_dominance_sd");
-
-          if(sd == 0.0) _dominance_is_constant = true;
-
-          _dominance_sd.assign( sd );
-        }
-      }
-
-      if( !_dominance_is_constant) { // add a gaussian deviate
-        for(unsigned int i = 0; i < _num_traits; ++i)
-          for(unsigned int j = 0; j < _num_locus; ++j)
-            _dominance_effects.plus(i, j, RAND::Gaussian(_dominance_sd.get(i, j)));
-      }
-
-    } // end random dominance setting
-  }
-  else { //no model specified in input
-
-    _dominance_model = 0;
-    _dominance_sd.reset();
-    _dominance_effects.reset(); //empty it when no dominance required
-
-    if(get_parameter("quanti_dominance_mean")->isSet())
-      return error("the mean dominance effect at QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
-
-    if(get_parameter("quanti_dominance_sd")->isSet())
-      return error("the stdev of dominance effects across QTLs is set but the dominance model is missing (\"quanti_dominance_model\")\n");
-
+    // set dominance flag active
+    _dominance_model = 1; // internally, model 0 = no dominance
   }
 
 
 #ifdef _DEBUG_
-  message("quant::dominance model set to \"%s\"\n", (_dominance_model == 0 ? " no" : _dominance_model == 1 ? "0-h" : "1-k"));
+  message("quant::dominance is set ? \"%s\"\n", (_dominance_model == 0 ? " no" : "yes"));
   if(_dominance_model) {
 
     message("quant::dominance coefficients (trait x locus table, 20 first loci):\n");
@@ -2514,10 +2467,8 @@ void TProtoQuanti::set_init_values (const double *values, unsigned int nval)
 {
   assert(nval == _num_traits);
 
-  if(!_init_value) _init_value = new double[_num_traits]; //potential for memory leak!! @TODO remove allocation of _init_value
+  _init_value.reset(1, _num_traits, values);
 
-  for(unsigned int i = 0; i < nval; ++i)
-    _init_value[i] = values[i];
 }
 // ----------------------------------------------------------------------------------------
 // set_trait_value_VE
@@ -2553,7 +2504,9 @@ double TProtoQuanti::set_genotype_value_dominance (const TTQuanti* ind, const un
 double TProtoQuanti::get_genotype_with_dominance (const double a1, const double a2,
     const unsigned int locus, const unsigned int trait)
 {
-  return (this->*_getGenotypeWithDominance)( a1 , a2, get_dominance(locus, trait));
+  // let's use the "k" model by default, it's the fastest:
+  return get_genotype_dominance_k( a1 , a2, get_dominance(locus, trait));
+//  return (this->*_getGenotypeWithDominance)( a1 , a2, get_dominance(locus, trait));
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype_dominance_h
@@ -2934,7 +2887,7 @@ TTQuanti* TProtoQuanti::hatch()
 
   if(_pleio_type == 0) { //non-pleiotropic cases
 
-    if(_allele_model <= 2) {
+    if(_allele_model <= 2) { // diallelic
 
       if(_epistasis) {
         kid = new TTQuanti_diallelic_no_pleio_epistasis();
@@ -2945,7 +2898,7 @@ TTQuanti* TProtoQuanti::hatch()
         kid = new TTQuanti_diallelic_bitstring_no_pleio();
       }
 
-    } else {
+    } else { // continious
 
       if(_epistasis)
         kid = new TTQuanti_continuous_no_pleio_epistasis();
@@ -3374,7 +3327,7 @@ inline void TTQuanti_continuous_full_pleio::init_sequence ()
   double my_init[_myProto->get_num_traits()];
 
   for(unsigned int j = 0; j < _myProto->get_num_traits(); j++)
-    my_init[j] = _myProto->_init_value[j] / (2*_myProto->get_num_locus());
+    my_init[j] = _myProto->get_init_value(j) / (2*_myProto->get_num_locus());
 
   unsigned int pos = 0;
 
@@ -4081,16 +4034,6 @@ inline void TTQuanti_diallelic_no_pleio::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    bool chrm = false;
-//
-//    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
-//
-//      chrm = RAND::RandBool(); //vary the position of + and - alleles among loci
-//
-//      _sequence[ chrm  ][ i ] = 1;
-//      _sequence[ !chrm ][ i ] = 0;
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
@@ -4243,21 +4186,13 @@ inline void TTQuanti_diallelic_full_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
-
+  // option 0; check which allele index needs to be set from init value matrix
   if (_myProto->get_doInitMutation() == 0){
-//
-//    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
-//
-//      chrm = RAND::RandBool();
-//
-//      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
-//      _sequence[ !chrm ][ i ] = 0;
-//
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
 
+    // option 1: random allele at each position
   } else  if (_myProto->get_doInitMutation() == 1) {
 
     for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
@@ -4422,15 +4357,6 @@ inline void TTQuanti_diallelic_var_pleio::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
-//
-//      chrm = RAND::RandBool();
-//
-//      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
-//      _sequence[ !chrm ][ i ] = 0;
-//
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
@@ -4516,59 +4442,92 @@ void TTQuanti_diallelic_var_pleio::show_up  ()
 void TTQuantiSH::resetPtrs ( )
 {
 
-  if(_G != NULL) gsl_matrix_free(_G);
-  if(_eval != NULL) gsl_vector_free(_eval);
-  if(_evec != NULL) gsl_matrix_free(_evec);
-  if(_ws != NULL)  gsl_eigen_symmv_free (_ws);
+  if(_G)    gsl_matrix_free(_G);
+  if(_eval) gsl_vector_free(_eval);
+  if(_evec) gsl_matrix_free(_evec);
+  if(_ws)   gsl_eigen_symmv_free (_ws);
 
-  if(_meanP != NULL) delete [] _meanP;
-  if(_meanG != NULL) delete [] _meanG;
-  if(_Va != NULL) delete [] _Va;
-  if(_Vg != NULL) delete [] _Vg;
-  if(_Vb != NULL) delete [] _Vb;
-  if(_Vp != NULL) delete [] _Vp;
-  if(_covar != NULL) delete [] _covar;
-  _covar = 0;
-  if(_eigval != NULL) delete [] _eigval;
+  if(_meanP) delete [] _meanP; _meanP = NULL;
+  if(_meanG) delete [] _meanG; _meanG = NULL;
+  if(_Va)    delete [] _Va;    _Va = NULL;
+  if(_Vg)    delete [] _Vg;    _Vg = NULL;
+  if(_Vb)    delete [] _Vb;    _Vb = NULL;
+  if(_Vp)    delete [] _Vp;    _Vp = NULL;
 
 
-  if(_eigvect) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _eigvect[i];
-    delete [] _eigvect;
-  }
   if(_pVa) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _pVa[i];
-    delete [] _pVa;
+    for(unsigned int i=0; i < _num_trait; ++i) delete [] _pVa[i];
+    delete [] _pVa; _pVa = NULL;
   }
   if(_pVp) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _pVp[i];
-    delete [] _pVp;
+    for(unsigned int i=0; i < _num_trait; ++i) delete [] _pVp[i];
+    delete [] _pVp; _pVp = NULL;
   }
   if(_pmeanP) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _pmeanP[i];
-    delete [] _pmeanP;
+    for(unsigned int i=0; i < _num_trait; ++i) delete [] _pmeanP[i];
+    delete [] _pmeanP; _pmeanP = NULL;
   }
   if(_pmeanG) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _pmeanG[i];
-    delete [] _pmeanG;
+    for(unsigned int i=0; i < _num_trait; ++i) delete [] _pmeanG[i];
+    delete [] _pmeanG; _pmeanG = NULL;
   }
+
+  // tables whose allocation depends on trait options need to be set to NULL
+
+//  if(_eigval) delete [] _eigval;
+//  _eigval = NULL;
+//
+//  if(_eigvect) {
+//    for(unsigned int i=0; i < _num_trait; ++i) delete [] _eigvect[i];
+//    delete [] _eigvect;
+//    _eigvect = NULL;
+//  }
+
   if(_peigval) {
-    for(unsigned int i=0; i < _nb_trait; ++i) delete [] _peigval[i];
+    for(unsigned int i=0; i < _num_trait; ++i) delete [] _peigval[i];
     delete [] _peigval;
+    _peigval = NULL;
   }
 
-  if(_pcovar != NULL) {
-    for(unsigned int i = 0; i < (_nb_trait*(_nb_trait - 1)/2); i++) delete [] _pcovar[i];
+  if(_covar) delete [] _covar;
+  _covar = NULL;
+
+  if(_pcovar) {
+    for(unsigned int i = 0; i < (_num_trait*(_num_trait - 1)/2); i++) delete [] _pcovar[i];
     delete [] _pcovar;
-    _pcovar = 0;
+    _pcovar = NULL;
   }
 
-  if(_peigvect != NULL) {
+  if(_peigvect) {
     for(unsigned int i = 0; i < _patchNbr; i++) delete [] _peigvect[i];
     delete []  _peigvect;
-    _peigvect = 0;
+    _peigvect = NULL;
   }
 
+  if(_pVaL) {
+    for(unsigned int i=0; i < _num_locus; ++i) delete [] _pVaL[i];
+    delete [] _pVaL;
+    _pVaL = NULL;
+  }
+  if(_pmeanL) {
+    for(unsigned int i=0; i < _num_locus; ++i) delete [] _pmeanL[i];
+    delete [] _pmeanL;
+    _pmeanL = NULL;
+  }
+  if(_pmeanEpiL) {
+    for(unsigned int i=0; i < _num_locus; ++i) delete [] _pmeanEpiL[i];
+    delete [] _pmeanEpiL;
+    _pmeanEpiL = NULL;
+  }
+
+  if(_meanEffectSize) delete [] _meanEffectSize;
+  _meanEffectSize = NULL;
+
+  if(_countUniqueEffects) delete [] _countUniqueEffects;
+  _countUniqueEffects = NULL;
+
+  if(_meanEffectSize) delete [] _meanEffectSize;
+  _meanEffectSize = NULL;
 }
 // ----------------------------------------------------------------------------------------
 // init
@@ -4586,56 +4545,75 @@ void TTQuantiSH::init()
   if(_patchNbr != _pop->getPatchNbr())
     _patchNbr = _pop->getPatchNbr();
 
-  if(_nb_trait != _SHLinkedTrait->get_num_traits())
-    _nb_trait = _SHLinkedTrait->get_num_traits();
+  if(_num_trait != _SHLinkedTrait->get_num_traits())
+    _num_trait = _SHLinkedTrait->get_num_traits();
 
   if(_num_locus != _SHLinkedTrait->get_num_locus())
     _num_locus = _SHLinkedTrait->get_num_locus();
 
-  _G = gsl_matrix_alloc(_nb_trait,_nb_trait);
-  _eval = gsl_vector_alloc (_nb_trait);
-  _evec = gsl_matrix_alloc (_nb_trait, _nb_trait);
-  _ws = gsl_eigen_symmv_alloc (_nb_trait);
+  _meanP = new double [_num_trait];
+  _meanG = new double [_num_trait];
+  _Va = new double [_num_trait];
+  _Vg = new double [_num_trait];
+  _Vb = new double [_num_trait];
+  _Vp = new double [_num_trait];
+//  _eigval = new double [_num_trait];  // this was used to store the among-patch D-matrix eigenvalues
+  _uniqueEffectSizes = new set<long int> [_num_trait];
+  _countUniqueEffects = new map<long int, int> [_num_trait];
+  _meanEffectSize = new double [_num_trait];
 
-  _meanP = new double [_nb_trait];
-  _meanG = new double [_nb_trait];
-  _Va = new double [_nb_trait];
-  _Vg = new double [_nb_trait];
-  _Vb = new double [_nb_trait];
-  _Vp = new double [_nb_trait];
-  _eigval = new double [_nb_trait];
 
-  _eigvect = new double* [_nb_trait];
-  _pVa = new double* [_nb_trait];
-  _pVp = new double* [_nb_trait];
-  _pmeanP = new double* [_nb_trait];
-  _pmeanG = new double* [_nb_trait];
-  _peigval = new double* [_nb_trait];
+  _pVa = new double* [_num_trait];
+  _pVp = new double* [_num_trait];
+  _pmeanP = new double* [_num_trait];
+  _pmeanG = new double* [_num_trait];
 
-  for(unsigned int i=0; i < _nb_trait; ++i) {
-
-    _eigvect[i]  = new double [_nb_trait];
+  for(unsigned int i=0; i < _num_trait; ++i) {
 
     _pVa[i] = new double [_patchNbr];
     _pVp[i] = new double [_patchNbr];
     _pmeanP[i] = new double [_patchNbr];
     _pmeanG[i] = new double [_patchNbr];
-    _peigval[i] = new double [_patchNbr];
 
   }
 
-  _peigvect = new double* [_patchNbr];
-  for(unsigned int i = 0; i < _patchNbr; i++)
-    _peigvect[i] = new double [_nb_trait*_nb_trait];
+
+  _pVaL = new double* [_num_locus];
+  _pmeanL = new double* [_num_locus];
+  _pmeanEpiL = new double* [_num_locus];
+  for(unsigned int i=0; i < _num_locus; ++i) {
+    _pVaL[i] = new double [_patchNbr];
+    _pmeanL[i] = new double [_patchNbr];
+    _pmeanEpiL[i] = new double [_patchNbr];
+  }
 
 
-  if(_nb_trait > 1) {
 
-    _covar = new double [_nb_trait*(_nb_trait -1)/2];
+  if(_num_trait > 1) {
 
-    _pcovar = new double* [_nb_trait*(_nb_trait - 1)/2];
+    _G = gsl_matrix_alloc(_num_trait,_num_trait);
+    _eval = gsl_vector_alloc (_num_trait);
+    _evec = gsl_matrix_alloc (_num_trait, _num_trait);
+    _ws = gsl_eigen_symmv_alloc (_num_trait);
 
-    for(unsigned int i = 0; i < _nb_trait*(_nb_trait - 1)/2; i++)
+    _peigval = new double* [_num_trait];
+//    _eigvect = new double* [_num_trait];
+
+    for(unsigned int i=0; i < _num_trait; ++i) {
+//       _eigvect[i]  = new double [_num_trait];
+       _peigval[i] = new double [_patchNbr];
+    }
+
+    _peigvect = new double* [_patchNbr];
+
+    for(unsigned int i = 0; i < _patchNbr; i++)
+      _peigvect[i] = new double [_num_trait*_num_trait];
+
+    _covar = new double [_num_trait*(_num_trait -1)/2];
+
+    _pcovar = new double* [_num_trait*(_num_trait - 1)/2];
+
+    for(unsigned int i = 0; i < _num_trait*(_num_trait - 1)/2; i++)
       _pcovar[i] = new double [_patchNbr];
 
   }
@@ -4672,12 +4650,12 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
 
   if(sub_token == "quanti") {
     addQuanti(AGE);
-  } else if(sub_token == "quanti.eigen") {  //based on Vb; among-patch (D) matrix
-    addEigen(AGE);
-  } else if(sub_token == "quanti.eigenvalues") {  //based on Vb; among-patch (D) matrix
-    addEigenValues(AGE);
-  } else if(sub_token == "quanti.eigenvect1") {  //based on Vb; among-patch (D) matrix
-    addEigenVect1(AGE);
+//  } else if(sub_token == "quanti.eigen") {  //based on Vb; among-patch (D) matrix
+//    addEigen(AGE);
+//  } else if(sub_token == "quanti.eigenvalues") {  //based on Vb; among-patch (D) matrix
+//    addEigenValues(AGE);
+//  } else if(sub_token == "quanti.eigenvect1") {  //based on Vb; among-patch (D) matrix
+//    addEigenVect1(AGE);
   } else if(sub_token == "quanti.patch") {
     addQuantiPerPatch(AGE);
   } else if(sub_token == "quanti.mean.patch") {
@@ -4694,6 +4672,12 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
     addEigenVect1PerPatch(AGE);
   } else if(sub_token == "quanti.skew.patch") {
     addSkewPerPatch(AGE);
+  } else if((sub_token == "quanti.epistasis") && (_SHLinkedTrait->do_epistasis())) {
+    addQuantiEpistasis(AGE);
+    _epistats = true;
+  } else if(sub_token == "quanti.effect.stats") {
+    addEffectStats(AGE);
+    _alleleStats = true;
   } else
     return false;
 
@@ -4719,20 +4703,20 @@ void TTQuantiSH::addQuanti (age_t AGE)
 
   add("",suffix + "q1",AGE,0,0,0,&TTQuantiSH::getMeanPhenot,0,setter);
 
-  for(unsigned int i = 1; i < _nb_trait; i++) {
+  for(unsigned int i = 1; i < _num_trait; i++) {
     t1 = tstring::int2str(i+1);
     add("", name + t1,AGE,i,0,0,&TTQuantiSH::getMeanPhenot,0,0);
   }
 
-  //Va, no dominance
-  if(_SHLinkedTrait->get_dominance_model() == 0) {
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+  //Va, no dominance, no epistasis
+  if(_SHLinkedTrait->get_dominance_model() == 0 && !_SHLinkedTrait->do_epistasis()) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       t1 = tstring::int2str(i+1);
       add("", name + t1 +".Va",AGE,i,0,0,&TTQuantiSH::getVa,0,0);
     }
   } else {
-    //if dominance, then what we record is Vg, not Va
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    //if dominance or epistasis, then what we record is Vg, not Va
+    for(unsigned int i = 0; i < _num_trait; i++) {
           t1 = tstring::int2str(i+1);
           add("", name + t1 +".Vg",AGE,i,0,0,&TTQuantiSH::getVa,0,0);
         }
@@ -4740,28 +4724,28 @@ void TTQuantiSH::addQuanti (age_t AGE)
 
   //Vp
   if(_eVar) {
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       t1 = tstring::int2str(i+1);
       add("", name + t1 +".Vp",AGE,i,0,0,&TTQuantiSH::getVp,0,0);
     }
   }
   //Vb
   if(_pop->getPatchNbr() > 1){
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       t1 = tstring::int2str(i+1);
       add("", name + t1 +".Vb",AGE,i,0,0,&TTQuantiSH::getVb,0,0);
     }
     //Qst
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       t1 = tstring::int2str(i+1);
       add("", name + t1 +".Qst",AGE,i,0,0,&TTQuantiSH::getQst,0,0);
     }
   }
 
-  if (_nb_trait > 1) {
+  if (_num_trait > 1) {
     unsigned int c = 0;
-    for(unsigned int t = 0; t < _nb_trait; ++t) {
-      for(unsigned int v = t + 1; v < _nb_trait; ++v) {
+    for(unsigned int t = 0; t < _num_trait; ++t) {
+      for(unsigned int v = t + 1; v < _num_trait; ++v) {
         t1 = tstring::int2str((t+1)*10+(v+1));
         add("", name + t1 +".cov", AGE, c++, 0,0,&TTQuantiSH::getCovar,0,0);
       }
@@ -4773,7 +4757,7 @@ void TTQuantiSH::addQuanti (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigen (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -4791,11 +4775,11 @@ void TTQuantiSH::addEigen (age_t AGE)
 
   add("", suffix + "q.eval1",AGE,0,0,0,&TTQuantiSH::getEigenValue, 0, setter); //this one calls the setter
 
-  for(unsigned int t = 1; t < _nb_trait; ++t)
+  for(unsigned int t = 1; t < _num_trait; ++t)
     add("", suffix + "q.eval" + tstring::int2str(t+1),AGE,t,0,0,&TTQuantiSH::getEigenValue, 0, 0);
 
-  for(unsigned int t = 0; t< _nb_trait; ++t)
-    for(unsigned int v = 0; v < _nb_trait; ++v)
+  for(unsigned int t = 0; t< _num_trait; ++t)
+    for(unsigned int v = 0; v < _num_trait; ++v)
       add("", suffix + "q.evect" + tstring::int2str((t+1)*10+(v+1)),AGE,t,v,0,0,&TTQuantiSH::getEigenVectorElt,0);
 
 }
@@ -4804,7 +4788,7 @@ void TTQuantiSH::addEigen (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigenValues (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -4822,7 +4806,7 @@ void TTQuantiSH::addEigenValues (age_t AGE)
 
   add("", suffix + "q.eval1",AGE,0,0,0,&TTQuantiSH::getEigenValue, 0, setter);
 
-  for(unsigned int t = 1; t < _nb_trait; ++t)
+  for(unsigned int t = 1; t < _num_trait; ++t)
     add("", suffix + "q.eval" + tstring::int2str(t+1),AGE,t,0,0,&TTQuantiSH::getEigenValue, 0, 0);
 
 
@@ -4832,7 +4816,7 @@ void TTQuantiSH::addEigenValues (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigenVect1 (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -4850,7 +4834,7 @@ void TTQuantiSH::addEigenVect1 (age_t AGE)
 
   add("", suffix + "q.evect11",AGE,0,0,0,0,&TTQuantiSH::getEigenVectorElt,setter);
 
-  for(unsigned int v = 1; v < _nb_trait; ++v)
+  for(unsigned int v = 1; v < _num_trait; ++v)
     add("", suffix + "q.evect1" + tstring::int2str(v+1),AGE,0,v,0,0,&TTQuantiSH::getEigenVectorElt,0);
 
 }
@@ -4897,7 +4881,7 @@ void TTQuantiSH::addAvgPerPatch (age_t AGE)
       &TTQuantiSH::getMeanPhenotPerPatch, setter);
 
   for(unsigned int p = 0; p < patchNbr; p++) {
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       if(p == 0 && i == 0) continue;
       name = "Mean phenotype of trait " + tstring::int2str(i+1) + " in patch " + tstring::int2str(p+1);
       t1 = "q" + tstring::int2str(i+1);
@@ -4924,27 +4908,34 @@ void TTQuantiSH::addVarPerPatch (age_t AGE)
   string name;
   string patch;
   string t1;
+  string Vtype;
+
+
+  if(_SHLinkedTrait->get_dominance_model() == 0 || _SHLinkedTrait->do_epistasis())
+    Vtype = "Vg.";
+  else
+    Vtype = "Va.";
 
   void (TTQuantiSH::* setter) (void) = (AGE == ADULTS ?
       &TTQuantiSH::setAdultStats :
       &TTQuantiSH::setOffsprgStats);
 
-  add("Genetic variance of trait 1 in patch 1", suffix + "Va.q1.p1",  AGE, 0, 0, 0, 0,
+  add("Genetic variance of trait 1 in patch 1", suffix + Vtype + "q1.p1",  AGE, 0, 0, 0, 0,
       &TTQuantiSH::getVaPerPatch, setter);
 
   for(unsigned int p = 0; p < patchNbr; p++) {
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       if(p == 0 && i == 0) continue;
       name = "Genetic variance of trait " + tstring::int2str(i+1) + " in patch " + tstring::int2str(p+1);
       t1 = "q" + tstring::int2str(i+1);
       patch = ".p" + tstring::int2str(p+1);
-      add(name, suffix + "Va." + t1 + patch, AGE, i, p, 0, 0, &TTQuantiSH::getVaPerPatch, 0);
+      add(name, suffix + Vtype + t1 + patch, AGE, i, p, 0, 0, &TTQuantiSH::getVaPerPatch, 0);
     }
   }
 
   if(_eVar) {
     for(unsigned int p = 0; p < patchNbr; p++) {
-      for(unsigned int i = 0; i < _nb_trait; i++) {
+      for(unsigned int i = 0; i < _num_trait; i++) {
         name = "Phenotypic variance of trait " + tstring::int2str(i+1) + " in patch " + tstring::int2str(p+1);
         t1 = "q" + tstring::int2str(i+1);
         patch = ".p" + tstring::int2str(p+1);
@@ -4958,7 +4949,7 @@ void TTQuantiSH::addVarPerPatch (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addCovarPerPatch (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     //    warning("not recording traits covariance with only one \"quanti\" trait!");
     return;
   }
@@ -4984,8 +4975,8 @@ void TTQuantiSH::addCovarPerPatch (age_t AGE)
   for(unsigned int p = 0; p < patchNbr; p++) {
     patch = ".p" + tstring::int2str(p+1);
     c = 0;
-    for(unsigned int t = 0; t < _nb_trait; ++t) {
-      for(unsigned int v = t + 1; v < _nb_trait; ++v){
+    for(unsigned int t = 0; t < _num_trait; ++t) {
+      for(unsigned int v = t + 1; v < _num_trait; ++v){
         if(p==0 && t==0 && v==1) {c++; continue;} //this on is already recorder above
         cov = tstring::int2str((t+1)*10+v+1);
         add("", suffix + "cov.q" + cov + patch,  AGE, c++, p, 0, 0, &TTQuantiSH::getCovarPerPatch, 0);
@@ -4999,7 +4990,7 @@ void TTQuantiSH::addCovarPerPatch (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigenPerPatch (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -5024,7 +5015,7 @@ void TTQuantiSH::addEigenPerPatch (age_t AGE)
 
   for(unsigned int p = 0; p < patchNbr; ++p) {
     patch = ".p" + tstring::int2str(p+1);
-    for(unsigned int t = 0; t < _nb_trait; ++t) {
+    for(unsigned int t = 0; t < _num_trait; ++t) {
       if(p==0 && t==0) continue;
       add("", suffix + "qeval" + tstring::int2str(t+1) + patch,  AGE, t, p, 0, 0, &TTQuantiSH::getEigenValuePerPatch,0);
     }
@@ -5032,8 +5023,8 @@ void TTQuantiSH::addEigenPerPatch (age_t AGE)
   for(unsigned int p = 0; p < patchNbr; ++p) {
     patch = ".p" + tstring::int2str(p+1);
     pv = 0;
-    for(unsigned int t = 0; t < _nb_trait; ++t)
-      for(unsigned int v = 0; v < _nb_trait; ++v)
+    for(unsigned int t = 0; t < _num_trait; ++t)
+      for(unsigned int v = 0; v < _num_trait; ++v)
         add("", suffix + "qevect" + tstring::int2str((t+1)*10+v+1) + patch,  AGE, p, pv++, 0, 0, &TTQuantiSH::getEigenVectorEltPerPatch,0);
   }
 
@@ -5043,7 +5034,7 @@ void TTQuantiSH::addEigenPerPatch (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigenValuesPerPatch (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -5066,7 +5057,7 @@ void TTQuantiSH::addEigenValuesPerPatch (age_t AGE)
 
   for(unsigned int p = 0; p < patchNbr; ++p) {
     patch = ".p" + tstring::int2str(p+1);
-    for(unsigned int t = 0; t < _nb_trait; ++t) {
+    for(unsigned int t = 0; t < _num_trait; ++t) {
       if(p==0 && t==0) continue;
       add("", suffix + "qeval" + tstring::int2str(t+1) + patch,  AGE, t, p, 0, 0, &TTQuantiSH::getEigenValuePerPatch,0);
     }
@@ -5077,7 +5068,7 @@ void TTQuantiSH::addEigenValuesPerPatch (age_t AGE)
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::addEigenVect1PerPatch (age_t AGE)
 {
-  if(_nb_trait < 2) {
+  if(_num_trait < 2) {
     warning("not recording G-matrix eigen stats with only one \"quanti\" trait!\n");
     return;
   }
@@ -5104,8 +5095,8 @@ void TTQuantiSH::addEigenVect1PerPatch (age_t AGE)
   for(unsigned int p = 0; p < patchNbr; ++p) {
     patch = ".p" + tstring::int2str(p+1);
     pv = 0;
-    //    for(unsigned int t = 0; t < _nb_trait; ++t)
-    for(unsigned int v = 0; v < _nb_trait; ++v){
+    //    for(unsigned int t = 0; t < _num_trait; ++t)
+    for(unsigned int v = 0; v < _num_trait; ++v){
       if(p==0 && v==0) {pv++; continue;}
       add("", suffix + "qevect1" + tstring::int2str(v+1) + patch,  AGE, p, pv++, 0, 0, &TTQuantiSH::getEigenVectorEltPerPatch,0);
     }
@@ -5137,7 +5128,7 @@ void TTQuantiSH::addSkewPerPatch(age_t AGE)
       &TTQuantiSH::getSkewPerPatch, setter);
 
   for(unsigned int p = 0; p < patchNbr; p++) {
-    for(unsigned int i = 0; i < _nb_trait; i++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
       if(p == 0 && i == 0) continue;
       name = "Genetic skew of trait " + tstring::int2str(i+1) + " in patch " + tstring::int2str(p+1);
       t1 = "q" + tstring::int2str(i+1);
@@ -5163,50 +5154,191 @@ double TTQuantiSH::getSkewPerPatch (unsigned int i, unsigned int p)
   return skew / patch_size;
 }
 // ----------------------------------------------------------------------------------------
+// addQuantiEpistasis
+// ----------------------------------------------------------------------------------------
+void TTQuantiSH::addQuantiEpistasis (age_t AGE)
+{
+  if (AGE == ALL) {
+    addQuantiEpistasis(ADULTS);
+    addQuantiEpistasis(OFFSPRG);
+    return;
+  }
+
+  string suffix = (AGE == ADULTS ? "adlt.":"off.");
+  string name = suffix + "q";
+  string t1, t2;
+
+  void (TTQuantiSH::* setter) (void) = (AGE == ADULTS ?
+                                        &TTQuantiSH::setAdultStats : &TTQuantiSH::setOffsprgStats);
+
+  add("",suffix + "q1.VaH",AGE,0,0,&TTQuantiSH::getVaH,0,0,setter);
+
+//  for(unsigned int i = 1; i < _num_trait; i++) {
+//    t1 = tstring::int2str(i+1);
+//    add("", name + t1 + ".std",AGE,i,0,0,&TTQuantiSH::getVaH,0,0);
+//  }
+}
+// ----------------------------------------------------------------------------------------
+// addEffectStats
+// ----------------------------------------------------------------------------------------
+void TTQuantiSH::addEffectStats (age_t AGE)
+{
+  if (AGE == ALL) {
+    addEffectStats(ADULTS);
+    addEffectStats(OFFSPRG);
+    return;
+  }
+
+  string suffix = (AGE == ADULTS ? "adlt.":"off.");
+  string name = suffix + "q";
+  string t1, t2;
+
+  void (TTQuantiSH::* setter) (void) = (AGE == ADULTS ?
+                                        &TTQuantiSH::setAdultStats : &TTQuantiSH::setOffsprgStats);
+
+  add("",suffix + "q1.alleles",AGE,0,0,0,&TTQuantiSH::getNbAlleles,0,setter);
+
+  //Alleles
+  for(unsigned int i = 1; i < _num_trait; i++) {
+    t1 = tstring::int2str(i+1);
+    add("", name + t1 +".alleles",AGE,i,0,0,&TTQuantiSH::getNbAlleles,0,0);
+  }
+
+  //MeanEffect
+  for(unsigned int i = 0; i < _num_trait; i++) {
+    t1 = tstring::int2str(i+1);
+    add("", name + t1 +".mean.effect",AGE,i,0,0,&TTQuantiSH::getMeanEffectSize,0,0);
+  }
+}
+// ----------------------------------------------------------------------------------------
 // setDataTables
 // ----------------------------------------------------------------------------------------
 void TTQuantiSH::setDataTables(age_t AGE)
 {
   unsigned int **sizes;
+  unsigned int **lsizes;
   unsigned int nb_patch = _pop->getPatchNbr();
+  const TMatrix& epiCoefs = _SHLinkedTrait->get_epi_coefs();
+  const TMatrix& epiCoefsIdxs = _SHLinkedTrait->get_epi_coef_index();
 
-  sizes = new unsigned int * [_nb_trait];
+  sizes = new unsigned int * [_num_trait];
 
-  for(unsigned int i = 0; i < _nb_trait; ++i) {
+  for(unsigned int i = 0; i < _num_trait; ++i) {
     sizes[i] = new unsigned int [nb_patch];
     for(unsigned int j = 0; j < nb_patch; ++j)
       sizes[i][j] = _pop->size(AGE, j);
   }
 
-  _phenoTable.update(_nb_trait, nb_patch, sizes);
-  _genoTable.update(_nb_trait, nb_patch, sizes);
+  _phenoTable.update(_num_trait, nb_patch, sizes);
+  _genoTable.update(_num_trait, nb_patch, sizes);
 
-  for(unsigned int i = 0; i < _nb_trait; ++i)
+  for(unsigned int i = 0; i < _num_trait; ++i)
     delete [] sizes[i];
   delete [] sizes;
 
   Patch* patch;
   age_idx age = (AGE == ADULTS ? ADLTx : OFFSx);
 
-  for(unsigned int i = 0, n; i < nb_patch; i++) {
+
+  if (_epistats) {
+
+    lsizes = new unsigned int * [_num_locus];
+
+    for(unsigned int i = 0; i < _num_locus; ++i) {
+      lsizes[i] = new unsigned int [_patchNbr];
+      for(unsigned int j = 0; j < _patchNbr; ++j)
+        lsizes[i][j] = _pop->size(AGE, j);
+    }
+
+    _lociTable.update(_num_locus, _patchNbr, lsizes);
+    _lociRefTable.update(_num_locus, _patchNbr, lsizes);
+
+    for(unsigned int i = 0; i < _num_locus; ++i)
+      delete [] lsizes[i];
+    delete [] lsizes;
+  }
+
+  if (_alleleStats) {
+    for(unsigned int k = 0; k < _num_trait; k++) {
+      _uniqueEffectSizes[k].clear();
+      _countUniqueEffects[k].clear();
+    }
+  }
+
+  for(unsigned int i = 0, n, m; i < nb_patch; i++) {
 
     patch = _pop->getPatch(i);
 
-    n=0;
+    n = 0, m = 0;
 
     if ((patch->size(MAL, age)+patch->size(FEM, age)) != _phenoTable.size(0,i)) {
       fatal("problem while recording quanti trait values; table size doesn't match patch size.\n");
     }
     store_quanti_trait_values(patch, i, patch->size(MAL, age), &n, MAL, age, &_phenoTable, &_genoTable,
-        _nb_trait, _SHLinkedTraitIndex);
+        _num_trait, _SHLinkedTraitIndex);
 
     store_quanti_trait_values(patch, i, patch->size(FEM, age), &n, FEM, age, &_phenoTable, &_genoTable,
-        _nb_trait, _SHLinkedTraitIndex);
+        _num_trait, _SHLinkedTraitIndex);
 
     if (n != _phenoTable.size(0,i) || n != _genoTable.size(0,i)) {
       fatal("problem while recording quanti trait values; size counter doesn't match table size.\n");
     }
-  }
+
+
+    unsigned int loc;
+    TTQuanti_diallelic *trait;
+
+    if (_epistats) {
+
+      for(unsigned int s = 0; s < 2; ++s) {
+
+        for(unsigned int j = 0; j < patch->size(sex_t(s), age); ++j) {
+
+          trait = dynamic_cast<TTQuanti_diallelic*> (patch->get(sex_t(s), age, j)->getTrait(_SHLinkedTraitIndex));
+
+          //  "Relative pairwise epistasis factor", cf. second term of Eq.2 from Carter et al. (2005, TPB)
+          map< int, double > epiFacPerLocus;
+
+          for(unsigned int l = 0; l < epiCoefs.length(); l++) {
+
+            epiFacPerLocus[epiCoefsIdxs.get(l,0)] +=
+                epiCoefs.get(0,l) * (trait->get_allele_value(epiCoefsIdxs.get(l,1), 0) + trait->get_allele_value(epiCoefsIdxs.get(l,1), 1));
+
+            epiFacPerLocus[epiCoefsIdxs.get(l,1)] +=
+                epiCoefs.get(0,l) * (trait->get_allele_value(epiCoefsIdxs.get(l,0), 0) + trait->get_allele_value(epiCoefsIdxs.get(l,0), 1));
+          }
+
+          for(unsigned int l = 0; l < _num_locus; l++) {
+            _lociTable.set(l, i, m, trait->get_allele_value(l, 0) +   trait->get_allele_value(l, 1));
+            _lociRefTable.set(l, i, m, 1 + epiFacPerLocus[l]);
+          }
+          m++;
+        }
+      }
+    } // end epistasis
+
+    if (_alleleStats) {
+
+      for(unsigned int s = 0; s < 2; ++s) {
+
+        for(unsigned int j = 0; j < patch->size(MAL, age); ++j) {
+
+          trait = dynamic_cast<TTQuanti_diallelic*> (patch->get(MAL, age, j)->getTrait(_SHLinkedTraitIndex));
+
+          for(unsigned int k = 0; k < _num_trait; k++) {
+            for(unsigned int l = 0; l < _num_locus; l++) {
+              loc = l * _num_trait + k;
+              _uniqueEffectSizes[k].insert(trait->get_allele_value(loc, 0) * 1000000);
+              _uniqueEffectSizes[k].insert(trait->get_allele_value(loc, 1) * 1000000);
+              ++_countUniqueEffects[k][trait->get_allele_value(loc, 0) * 1000000];
+              ++_countUniqueEffects[k][trait->get_allele_value(loc, 1) * 1000000];
+            }
+          }
+        } // end for each individual
+      } // end for each sex
+    } //allele stats
+
+  } // end for patches
 }
 // ----------------------------------------------------------------------------------------
 // store_trait_values
@@ -5244,7 +5376,7 @@ void TTQuantiSH::setStats (age_t AGE)
 
   unsigned int pop_size = _pop->size(AGE);
   unsigned int patch_size;
-  double *phenot1, *genot1, *genot2;
+  double *phenot1, *genot1, *genot2, *meanL, *meanEpiL;
 
   unsigned int nb_patch = _pop->getPatchNbr();
 
@@ -5267,7 +5399,7 @@ void TTQuantiSH::setStats (age_t AGE)
 
     patch_size = _pop->size(AGE, j);
 
-    for(unsigned int t=0; t < _nb_trait; t++) {
+    for(unsigned int t=0; t < _num_trait; t++) {
 
       phenot1 = _phenoTable.getClassWithinGroup(t,j);
       genot1  = _genoTable.getClassWithinGroup(t,j);
@@ -5279,15 +5411,25 @@ void TTQuantiSH::setStats (age_t AGE)
 
     }
 
-    if(_nb_trait > 1) {
+    if (_epistats) { // note: this works for one trait only
+      for(unsigned int l=0; l < _num_locus; l++) {
+        meanL = _lociTable.getClassWithinGroup(l,j);
+        _pmeanL[l][j] = my_mean(meanL, patch_size);
+        _pVaL[l][j] = my_variance_with_fixed_mean(meanL, patch_size, _pmeanL[l][j]);
+        meanEpiL = _lociRefTable.getClassWithinGroup(l,j);
+        _pmeanEpiL[l][j] = my_mean(meanEpiL, patch_size);
+      }
+    }
+
+    if(_num_trait > 1) {
       c = 0;
       //    calculate the covariances and G, need to adjust dimensions in class declaration
-      for(unsigned int t1 = 0; t1 < _nb_trait; t1++) {
+      for(unsigned int t1 = 0; t1 < _num_trait; t1++) {
         //      set the diagonal elements of G here
 
         gsl_matrix_set(_G, t1, t1, _pVa[t1][j]);
 
-        for(unsigned int t2 = t1 + 1; t2 < _nb_trait; t2++) {
+        for(unsigned int t2 = t1 + 1; t2 < _num_trait; t2++) {
 
           genot1  = _genoTable.getClassWithinGroup(t1,j);
           genot2  = _genoTable.getClassWithinGroup(t2,j);
@@ -5305,9 +5447,9 @@ void TTQuantiSH::setStats (age_t AGE)
 
       pv = 0;
 
-      for(unsigned int t = 0; t < _nb_trait; t++) {
+      for(unsigned int t = 0; t < _num_trait; t++) {
         _peigval[t][j] = gsl_vector_get (_eval, t);
-        for(unsigned int v = 0; v < _nb_trait; v++)
+        for(unsigned int v = 0; v < _num_trait; v++)
           _peigvect[j][pv++] = gsl_matrix_get (_evec, v, t); //read eigenvectors column-wise
       }
     }
@@ -5317,7 +5459,7 @@ void TTQuantiSH::setStats (age_t AGE)
   c = 0; //reset covariance positioner
 
   //among demes stats:
-  for(unsigned int t1 = 0; t1 < _nb_trait; t1++) {
+  for(unsigned int t1 = 0; t1 < _num_trait; t1++) {
 
     phenot1 = _phenoTable.getGroup(t1);
     genot1  = _genoTable.getGroup(t1);
@@ -5332,33 +5474,52 @@ void TTQuantiSH::setStats (age_t AGE)
 
     _Vb[t1] = my_variance_with_fixed_mean_no_nan (_pmeanG[t1], nb_patch,  meanGamong1); //variance of patch means
 
-    gsl_matrix_set(_G, t1, t1, _Vb[t1]); //_G here becomes the D-matrix, the among-deme (Difference) covariance matrix
+    //_G here becomes the D-matrix, the among-deme (Difference) covariance matrix
+    // DEPRECATED
+//    gsl_matrix_set(_G, t1, t1, _Vb[t1]);
 
-    for(unsigned int t2 = t1 + 1; t2 < _nb_trait; t2++) {
+    for(unsigned int t2 = t1 + 1; t2 < _num_trait; t2++) {
 
       _covar[c] = my_covariance_no_nan(_pmeanG[t1], _pmeanG[t2], nb_patch, nb_patch);
 
-      gsl_matrix_set(_G, t1, t2, _covar[c]);
-      gsl_matrix_set(_G, t2, t1, _covar[c]);
+//      gsl_matrix_set(_G, t1, t2, _covar[c]);
+//      gsl_matrix_set(_G, t2, t1, _covar[c]);
 
       //set covariance to the mean covariance within patch for recording
       _covar[c] = my_mean_no_nan (_pcovar[c], nb_patch);
 
       c++;
     }
+
+    if (_alleleStats) {
+      for (set<long int>::iterator it = _uniqueEffectSizes[t1].begin(); it != _uniqueEffectSizes[t1].end(); it++)
+        _meanEffectSize[t1] += *it * _countUniqueEffects[t1][*it] / 1000000;
+      _meanEffectSize[t1] /= (_num_locus * pop_size);
+    }
+
+
   } //_end_ for trait
 
-  if(_nb_trait > 1) {
-    gsl_eigen_symmv (_G, _eval, _evec, _ws);
-    gsl_eigen_symmv_sort (_eval, _evec, GSL_EIGEN_SORT_VAL_DESC);
-
-    for(unsigned int t1 = 0; t1 < _nb_trait; t1++) {
-      _eigval[t1] = gsl_vector_get (_eval, t1);
-      for(unsigned int t2 = 0; t2 < _nb_trait; t2++) {
-        _eigvect[t2][t1] = gsl_matrix_get (_evec, t2, t1);
-      }
+  if (_epistats) {
+    _VaH = 0;
+    for(unsigned int l=0; l < _num_locus; l++) {
+      _VaH += pow(_pmeanEpiL[l][0], 2) * _pVaL[l][0];
     }
   }
+
+  // This is for the D-matrix, among-patch divergence matrix
+  // DEPRECATED
+//  if(_num_trait > 1) {
+//    gsl_eigen_symmv (_G, _eval, _evec, _ws);
+//    gsl_eigen_symmv_sort (_eval, _evec, GSL_EIGEN_SORT_VAL_DESC);
+//
+//    for(unsigned int t1 = 0; t1 < _num_trait; t1++) {
+//      _eigval[t1] = gsl_vector_get (_eval, t1);
+//      for(unsigned int t2 = 0; t2 < _num_trait; t2++) {
+//        _eigvect[t2][t1] = gsl_matrix_get (_evec, t2, t1);
+//      }
+//    }
+//  }
 
 #else
   fatal("install the GSL library to get the quanti stats!\n");
@@ -5396,7 +5557,7 @@ vector<double> TTQuantiSH::getSNPalleleFreqInPatch  (Patch* patch, age_idx AGE)
 
       Qtrait = dynamic_cast<TTQuanti*>(ind->getTrait(_SHLinkedTraitIndex));
 
-      //compute allele freq at all positions, we count allele 0 (freq 'p' is for trait-increasing allele)
+      //compute allele freq at all positions, we count allele 0 (freq 'p' is for trait-increasing allele in diallelic model)
       for(unsigned int i = 0; i < seqLength; ++i) {
         snp_tab[i] +=  !Qtrait->get_allele_bit(i, 0) + !Qtrait->get_allele_bit(i, 1);
       }
@@ -5422,18 +5583,18 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
       sizeM = patch->size(MAL, AGE);
   unsigned int size  = sizeF + sizeM;
 
-  if(!size) {return vector<double>(_nb_trait, -1.0);}
+  if(!size) {return vector<double>(_num_trait, -1.0);}
 
   TTQuanti* trait;
 
   double G, meanG;
 
-  vector< double > varA(_nb_trait, 0.0);
+  vector< double > varA(_num_trait, 0.0);
 
   double *genot = new double[size];
 
   /// CYCLE THROUGH ALL TRAITS
-  for(unsigned int TRAIT = 0; TRAIT < _nb_trait; ++TRAIT)
+  for(unsigned int TRAIT = 0; TRAIT < _num_trait; ++TRAIT)
   {
 
     meanG = 0;
@@ -5491,7 +5652,7 @@ vector<double> TTQuantiSH::getVaNoDominance   (Patch* patch, const age_idx AGE)
 
     for(unsigned int l = 0, pos; l < _num_locus; ++l)
     {
-      pos = l * _nb_trait + TRAIT;
+      pos = l * _num_trait + TRAIT;
       a = abs(allele_value.get(l,0) - allele_value.get(l,1))/2;
       d = allele_value.get(l,0)+allele_value.get(l,1);
       avG = a + d*(1-2*freqs[pos]);
@@ -5527,7 +5688,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 #endif
 
   if(!size)
-    return vector<double>(_nb_trait, -1.0);
+    return vector<double>(_num_trait, -1.0);
 
 
   //compute the allele frequencies:
@@ -5543,10 +5704,10 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
   double *genot = new double[size];
 
-  vector< double > varA(_nb_trait, 0.0);
+  vector< double > varA(_num_trait, 0.0);
 
   /// CYCLE THROUGH ALL TRAITS
-  for(unsigned int TRAIT = 0; TRAIT < _nb_trait; ++TRAIT)
+  for(unsigned int TRAIT = 0; TRAIT < _num_trait; ++TRAIT)
   {
 
     numLocus = _SHLinkedTrait->get_num_locus(TRAIT);
@@ -5589,7 +5750,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
         for(unsigned int l = 0; l < numLocus; ++l)
         {
-          pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT); //l * _nb_trait + TRAIT;
+          pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT); //l * _num_trait + TRAIT;
 
           a1 = trait->get_allele_bit(pos, 0);
           a2 = trait->get_allele_bit(pos, 1);
@@ -5638,7 +5799,7 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 //    for(unsigned int l = 0; l < _num_locus; ++l)
 //    {
 //
-//      pos = l * _nb_trait + TRAIT;
+//      pos = l * _num_trait + TRAIT;
 //
 //      // average excess of each allele; the frequency table contains the frequency of the first allele only
 //      // here, we condition on the genotype being present in the population, in case HW equilibrium is not reached
@@ -5663,16 +5824,19 @@ vector<double> TTQuantiSH::getVaWithDominance(Patch* patch, const age_idx AGE)
 
 
     // check form general formula Va = 2pq[a + d(q-p)]^2 !! q here is 1-freqs[pos], freq of smaller allele (reducing value) which has index [1]
-    double Vacheck = 0, a, d,avG, VDcheck = 0, vd;
+    double Vacheck = 0, a, d,avG, VDcheck = 0, vd, p, q, pq;
     for(unsigned int l = 0; l < numLocus; ++l)
     {
       // the freq vector has same arrangement of loci as the quanti sequence in the genome
       pos = _SHLinkedTrait->get_locus_seq_pos(l, TRAIT);
+      p = freqs[pos];
+      q = 1 - freqs[pos];
+      pq= p*q;
       a = abs(genotypeValues[0][l] - genotypeValues[2][l])/2.0;
       d = genotypeValues[1][l];
-      avG = a + d*(1-2*freqs[pos]); //'freqs' stores 'p' not 'q', at same location in the array as loci in the sequences
-      Vacheck += 2*freqs[pos]*(1 - freqs[pos])*avG*avG;
-      vd = 2*freqs[pos]*(1 - freqs[pos])*d;
+      avG = a + d*(1-2*p); //'freqs' stores 'p' not 'q', at same location in the array as loci in the sequences
+      Vacheck += 2*pq*avG*avG;
+      vd = 2*pq*d;
       VDcheck += vd*vd;
     }
 
@@ -5768,6 +5932,7 @@ void TTQuantiFH::write_TABLE()
 
   bool print_additive_genotype = (_FHLinkedTrait->get_dominance_model() != 0);
 
+  // NOTE: it is not possible to separate total genotypic value from pure additive value in the epistatic case
 
   // First column is the patch ID:
   FILE<<"pop ";
@@ -5807,26 +5972,26 @@ void TTQuantiFH::write_TABLE()
   FILE<<"age sex home ped isMigrant father mother ID\n";
 
   // add the dominance effects if any:
-  if(_FHLinkedTrait->get_dominance_model() != 0 && print_gene) {
-    FILE<< "NA ";
-    for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits(); k++) {
-      for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k); l++) {
-
-        LOCUS = _FHLinkedTrait->get_locus_ID(l, k);
-
-        if(print_gene == 1) {
-          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " NA ";
-        } else {
-          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " ";
-        }
-      }
-    }
-
-    FILE << "NA "; //phenotype
-    if(print_genotype) FILE<<"NA ";
-    if(print_additive_genotype) FILE<<"NA ";
-    FILE << "NA NA NA NA NA NA NA NA\n";
-  }
+//  if(_FHLinkedTrait->get_dominance_model() != 0 && print_gene) {
+//    FILE<< "NA ";
+//    for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits(); k++) {
+//      for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k); l++) {
+//
+//        LOCUS = _FHLinkedTrait->get_locus_ID(l, k);
+//
+//        if(print_gene == 1) {
+//          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " NA ";
+//        } else {
+//          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " ";
+//        }
+//      }
+//    }
+//
+//    FILE << "NA "; //phenotype
+//    if(print_genotype) FILE<<"NA ";
+//    if(print_additive_genotype) FILE<<"NA ";
+//    FILE << "NA NA NA NA NA NA NA NA\n";
+//  }
 
   Patch* current_patch;
 
@@ -6085,7 +6250,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<<ind->getID();       // don't add +1 to keep IDs consistent across files
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -6118,7 +6283,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<<ind->getID();
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -6179,7 +6344,7 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<< ind->getID();
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -6201,7 +6366,7 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
         <<" "<< ind->getID();
 
     if(Ax == OFFSx)
-      FH<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+      FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
     else
       FH<<" 0 0"; //parents not in file for adults
 
@@ -6364,7 +6529,9 @@ void TTQFreqExtractor::FHwrite()
 
   const TMatrix& snp_allele = _FHLinkedTrait->get_diallele_values();
 
+  bool _isAsymmetrical = _FHLinkedTrait->get_allele_model() == 2;
 
+  unsigned int BIT = _isAsymmetrical;  // read the derived allele value at position 1 in asymmetrical model
   unsigned int loc, rec;
   unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
   unsigned int seqLength = _FHLinkedTrait->get_seq_length();
@@ -6389,7 +6556,7 @@ void TTQFreqExtractor::FHwrite()
 
           LOCUS = _FHLinkedTrait->get_locus_ID(l,k);
 
-          REC<<i+1<<" "<<k+1<<" "<<LOCUS+1<<" "<<snp_allele.get( LOCUS, 0);  //only '+' or 'A' allele
+          REC<<i+1<<" "<<k+1<<" "<<LOCUS+1<<" "<<snp_allele.get( LOCUS, BIT );  //only '+' or 'A' allele, depends on allele model
 
           _records.push_back(REC.str());
 
@@ -6452,7 +6619,10 @@ void TTQFreqExtractor::FHwrite()
 
         current = _records[ rec ];
 
-        _records[ rec ] = _records[ rec ] + " " + tstring::dble2str(1.0 - (snp_tab[loc] * inv2N) ); // we report 'p' (1-q)
+        if(_isAsymmetrical)
+          _records[ rec ] = _records[ rec ] + " " + tstring::dble2str( snp_tab[loc] * inv2N ); // we report the count of 1's (referred as 'q' above)
+        else
+          _records[ rec ] = _records[ rec ] + " " + tstring::dble2str(1.0 - (snp_tab[loc] * inv2N) ); // we report the count of 0's, or 'p' = (1-q)
 
         rec++;
       }
@@ -6490,6 +6660,7 @@ void TTQOhtaStats::FHwrite()
   int patchNbr = pop->getPatchNbr();
   unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
   unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
+  TTQuanti_diallelic* trait;
 
   //  Output Ohta stats :
   //    Only if pop alive
@@ -6497,8 +6668,10 @@ void TTQOhtaStats::FHwrite()
   //    Only for a single trait
   //    Only for multi-population scenarios
   if ((!pop->isAlive()) || (_FHLinkedTrait->get_allele_model() > 2)
-        || (nb_trait > 1) || (patchNbr < 2))
-    return;
+        || (nb_trait > 1) || (patchNbr < 2)) {
+    error("TTQOhtaStats::quanti trait and population are not compatible with Ohta stats (min. 2 patches, one di-allelic trait), file will not be written.\n");
+    return ;
+  }
 
   _pairwiseCombs.copy(nChooseKVec(nb_locus, 2));
 
@@ -6507,7 +6680,7 @@ void TTQOhtaStats::FHwrite()
   ostringstream REC;
   Individual* ind;
   Patch* current_patch;
-//  double **snp_allele = _FHLinkedTrait->get_allele_values();
+
   vector<double> Dis(num_comb, 0.0),
                  Dst(num_comb, 0.0),
                  Disp(num_comb, 0.0),
@@ -6516,225 +6689,197 @@ void TTQOhtaStats::FHwrite()
   vector< vector<double> > rSquare =  vector< vector<double> > (patchNbr, vector<double>(num_comb, 0.0));
 
   vector<bool> NA(num_comb, false);
-  vector<string> Gtypes, Htypes;
-  Gtypes.push_back("A"); Gtypes.push_back("a"); Gtypes.push_back("B"); Gtypes.push_back("b");
-  Htypes.push_back("AB"); Htypes.push_back("aB"); Htypes.push_back("Ab"); Htypes.push_back("ab");
+
   int total_size = 0;
+  int extant_patches = 0;
+
   vector<int> patchSizes(patchNbr, 0);
 
+
+  // pre-record patch sizes and number of extant patches
   for(int patch = 0; patch < patchNbr; patch++) {
+
     current_patch = pop->getPatch(patch);
+
     patchSizes[patch] = 2 * (current_patch->size(FEM, ADLTx) + current_patch->size(MAL, ADLTx));
-    if(!patchSizes[patch])
-      fatal("TTQOhtaStats::FHwrite() One of the patches is void of adults\n");
+
+    if(patchSizes[patch]) ++extant_patches;  // count patches with individuals
+
     total_size += patchSizes[patch];
   }
 
+#ifdef _DEBUG_
+  message("TTQOhtaStats::FHwrite:: computing association stats of %i combinations\n", num_comb);
+  fflush(stdout);
+#endif
 
-  //  cycling through all pairwise locus combinations
+  unsigned int a1, a2;
+  unsigned int twoLocHapMap[2][2] = {{0,1},{2,3}}; // genot: AB, Ab, aB, ab; A = 0, a = 1, B = 2, b = 3
+  unsigned int reverseHapMap[4][2] = {{0,2},{0,3},{1,2},{1,3}}; // AB -> {0,2} ...
+
+  vector< double > meanGenoFreq(4,0.0); // allele counter at the two loci,"A" = [0], "a" = [1], "B" = [2], "b" = [3]
+  vector< double > meanHapFreq(4,0.0);  // genotype counter
+
+  vector< vector< double > > genoFreq = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
+  vector< vector< double > > hapFreq  = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
+
+ //  cycling through all pairwise locus combinations
   for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
 
     size_t loc1 = _pairwiseCombs.get(pcomb,0),
            loc2 = _pairwiseCombs.get(pcomb,1);
 
-    double **genes;
-    map< string, double> meanGenoFreqMap;
-    map< string, double> meanHapFreqMap;
-    vector< map< string, double > > genoFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
-    vector< map< string, double > > hapFreqMap = vector< map< string, double > >(patchNbr, map< string, double >());
-    string twoLocHap;
-
-    double refLoc1, refLoc2;
-    current_patch = pop->getPatch(0);
-    ind = current_patch->get(FEM, ADLTx, 0);
-    genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
-    //  reference alleles from the first female adult of the first patch
-    refLoc1 = genes[0][loc1];
-    refLoc2 = genes[0][loc2];
-    //  reference alleles from the quanti_allele_value setting
-//    refLoc1 = snp_allele[loc1][0];
-//    refLoc2 = snp_allele[loc2][0];
+    meanGenoFreq.assign(4, 0.0);
+    meanHapFreq.assign(4,0.0);
 
     for(int patch = 0; patch < patchNbr; patch++) {
+
       current_patch = pop->getPatch(patch);
 
-      //  All adult females in a patch
-      for(unsigned int j = 0, size = current_patch->size(FEM, ADLTx); j < size; j++) {
-        ind = current_patch->get(FEM, ADLTx, j);
-        genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+      genoFreq[patch].assign(4,0.0);
+      hapFreq[patch].assign(4,0.0);
 
-        //  Homologous copy 1
-        //  locus 1
-        if (genes[0][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+      if(patchSizes[patch] == 0) continue;
 
-        //  locus 2
-        if (genes[0][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+      // @TODO adapt Ohta stat output for any age class not only adults
+      //  All adults in a patch
+      for(unsigned int s =0; s < 2; ++s) { // two sexes
 
-        ++hapFreqMap[patch][twoLocHap];
+        for(unsigned int j = 0, size = current_patch->size(sex_t(s), ADLTx); j < size; j++) {
 
-        //  Homologous copy 2
-        //  locus 1
-        if (genes[1][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ind = current_patch->get(sex_t(s), ADLTx, j);
 
-        //  locus 2
-        if (genes[1][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+          trait = dynamic_cast<TTQuanti_diallelic*>( ind->getTrait(_FHLinkedTraitIndex));
 
-        ++hapFreqMap[patch][twoLocHap];
-      } //  All females
+          //  Homologous copy 1
+          //  locus 1;  "A" = 0, "a" = 1
+          if ( !trait->get_allele_bit(loc1, 0) ) { //reference allele is allele '0'
+            ++genoFreq[patch][0];
+            a1 = 0;
+          }
+          else {
+            ++genoFreq[patch][1];
+            a1 = 1;
+          }
 
-      //  All adult males in a patch
-      for(unsigned int j = 0, size = current_patch->size(MAL, ADLTx); j < size; j++) {
-        ind = current_patch->get(MAL, ADLTx, j);
-        genes = (double**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+          //  locus 2
+          if (!trait->get_allele_bit(loc2, 0)) {
+            ++genoFreq[patch][2];
+            a2 = 0;
+          }
+          else {
+            ++genoFreq[patch][3];
+            a2 = 1;
+          }
 
-        //  Homologous copy 1
-        //  locus 1
-        if (genes[0][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ++hapFreq[patch][ twoLocHapMap[a1][a2] ];
 
-        //  locus 2
-        if (genes[0][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
+          //  Homologous copy 2
+          //  locus 1
+          if (!trait->get_allele_bit(loc1, 1)) {
+            ++genoFreq[patch][0];
+            a1 = 0;
+          }
+          else {
+            ++genoFreq[patch][1];
+            a1 = 1;
+          }
 
-        ++hapFreqMap[patch][twoLocHap];
+          //  locus 2
+          if (!trait->get_allele_bit(loc2, 1)) {
+            ++genoFreq[patch][2];
+            a2 = 0;
+          }
+          else {
+            ++genoFreq[patch][3];
+            a2 = 1;
+          }
 
-        //  Homologous copy 2
-        //  locus 1
-        if (genes[1][loc1] == refLoc1) {
-          ++genoFreqMap[patch]["A"];
-          twoLocHap = "A";
-        }
-        else {
-          ++genoFreqMap[patch]["a"];
-          twoLocHap = "a";
-        }
+          ++hapFreq[patch][ twoLocHapMap[a1][a2] ];
+        } // all individuals
+      } // two sexes
 
-        //  locus 2
-        if (genes[1][loc2] == refLoc2) {
-          ++genoFreqMap[patch]["B"];
-          twoLocHap += "B";
-        }
-        else {
-          ++genoFreqMap[patch]["b"];
-          twoLocHap += "b";
-        }
 
-        ++hapFreqMap[patch][twoLocHap];
-      } //  All males
-
-      for (size_t geno = 0; geno < Gtypes.size(); geno++) {
-        genoFreqMap[patch][Gtypes[geno]] /= patchSizes[patch];
-        meanGenoFreqMap[Gtypes[geno]] += genoFreqMap[patch][Gtypes[geno]];
+      for (size_t geno = 0; geno < 4; geno++) {
+        genoFreq[patch][geno] /= patchSizes[patch];
+        meanGenoFreq[ geno ] += genoFreq[patch][ geno ];
       }
 
-      for (size_t hap = 0; hap < Htypes.size(); hap++) {
-        hapFreqMap[patch][Htypes[hap]] /= patchSizes[patch];
-        meanHapFreqMap[Htypes[hap]] += hapFreqMap[patch][Htypes[hap]];
+      for (size_t hap = 0; hap < 4; hap++) {
+        hapFreq[patch][hap] /= patchSizes[patch];
+        meanHapFreq[hap] += hapFreq[patch][hap];
       }
     } //  All patches
 
-    //  condition valid only for TWO patches! Needs to be extended...
-    if ((genoFreqMap[0]["A"] == genoFreqMap[1]["A"]) || (genoFreqMap[0]["B"] == genoFreqMap[1]["B"]))
+    for (size_t geno = 0; geno < 4; geno++)
+      meanGenoFreq[geno] /= extant_patches;
+
+    for (size_t hap = 0; hap < 4; hap++)
+      meanHapFreq[hap] /= extant_patches;
+
+    //  eliminate pairs with fixed alleles
+    if ( !(meanGenoFreq[0]*meanGenoFreq[1]) && !(meanGenoFreq[2] * meanGenoFreq[3]))
       NA[pcomb] = true;
 
     if (!NA[pcomb]) {
-      for (size_t geno = 0; geno < Gtypes.size(); geno++)
-        meanGenoFreqMap[Gtypes[geno]] /= patchNbr;
-
-      for (size_t hap = 0; hap < Htypes.size(); hap++)
-        meanHapFreqMap[Htypes[hap]] /= patchNbr;
 
       for(int patch = 0; patch < patchNbr; patch++) {
-        for (size_t hap = 0; hap < Htypes.size(); hap++) {
+
+        if(!patchSizes[patch]) continue;
+
+        for (size_t hap = 0; hap < 4; hap++) {
           //  Ohta (1982), Eq. 10
-          Dis[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] -
-                            (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]), 2);
+          Dis[pcomb] += pow(hapFreq[patch][hap] -
+                            (genoFreq[patch][ reverseHapMap[hap][0] ] * genoFreq[patch][ reverseHapMap[hap][1]] ), 2);
 
           //  Ohta (1982), Eq. 11
-          Dst[pcomb] += pow((genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) -
-                            (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+          Dst[pcomb] += pow((genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) -
+                            (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
 
           //  Ohta (1982), Eq. 12
-          Disp[pcomb] += pow(hapFreqMap[patch][Htypes[hap]] - meanHapFreqMap[Htypes[hap]], 2);
+          Disp[pcomb] += pow(hapFreq[patch][hap] - meanHapFreq[hap], 2);
 
           //  Ohta (1982), Eq. 13
-          Dstp[pcomb] += pow(meanHapFreqMap[Htypes[hap]] -
-                             (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]), 2);
+          Dstp[pcomb] += pow(meanHapFreq[hap] -
+                             (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
         }
 
-        double denom = genoFreqMap[patch]["A"] * genoFreqMap[patch]["a"] * genoFreqMap[patch]["B"] * genoFreqMap[patch]["b"];
+        double denom = genoFreq[patch][0] * genoFreq[patch][1] * genoFreq[patch][2] * genoFreq[patch][3];
+
         if (denom == 0.0)
           rSquare[patch][pcomb] = 0;
         else
-          rSquare[patch][pcomb] = pow(hapFreqMap[patch]["AB"] - genoFreqMap[patch]["A"]*genoFreqMap[patch]["B"], 2)
+          rSquare[patch][pcomb] = pow(hapFreq[patch][0] - genoFreq[patch][0]*genoFreq[patch][2], 2)   // p(AB) - p(A)*p(B)
                             / denom;
       }
 
       //  Ohta (1982), Eq. 10-13
-      Dis[pcomb] /= patchNbr;
-      Dst[pcomb] /= patchNbr;
-      Disp[pcomb] /= patchNbr;
-      Dstp[pcomb] /= patchNbr;
+      Dis[pcomb] /= extant_patches;
+      Dst[pcomb] /= extant_patches;
+      Disp[pcomb] /= extant_patches;
+      Dstp[pcomb] /= extant_patches;
     }
 
 //    cout << "\nLocus " << loc1+1 << " and locus " << loc2+1 << endl;
 //    cout << "\"A allele\" : " << refLoc1 << "\n\"B allele\" : " << refLoc2 << endl;
 //    for(int patch = 0; patch < patchNbr; patch++) {
 //      cout << "Patch " << patch+1 << endl;
-//      for (size_t geno = 0; geno < Gtypes.size(); geno++)
-//        cout << Gtypes[geno] << " : " << genoFreqMap[patch][Gtypes[geno]] << endl;
-//      for (size_t hap = 0; hap < Htypes.size(); hap++)
-//        cout << Htypes[hap] << " : " << hapFreqMap[patch][Htypes[hap]] << endl;
-//      for (size_t hap = 0; hap < Htypes.size(); hap++)
-//        cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (genoFreqMap[patch][Htypes[hap].substr(0,1)] * genoFreqMap[patch][Htypes[hap].substr(1,1)]) << endl;
+//      for (size_t geno = 0; geno < 4; geno++)
+//        cout << geno << " : " << genoFreq[patch][geno] << endl;
+//      for (size_t hap = 0; hap < 4; hap++)
+//        cout << hap << " : " << hapFreq[patch][hap] << endl;
+//      for (size_t hap = 0; hap < 4; hap++)
+//        cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : "
+//        << (genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) << endl;
 //    }
 //    cout << "*****************" << endl;
-//    for (size_t geno = 0; geno < Gtypes.size(); geno++)
-//      cout << Gtypes[geno] << " : " << meanGenoFreqMap[Gtypes[geno]] << endl;
-//    for (size_t hap = 0; hap < Htypes.size(); hap++)
-//      cout << Htypes[hap] << " : " << meanHapFreqMap[Htypes[hap]] << endl;
-//    for (size_t hap = 0; hap < Htypes.size(); hap++)
-//      cout << "Exp_" << Htypes[hap].substr(0,1) << Htypes[hap].substr(1,1) << " : " << (meanGenoFreqMap[Htypes[hap].substr(0,1)] * meanGenoFreqMap[Htypes[hap].substr(1,1)]) << endl;
+//    for (size_t geno = 0; geno < 4; geno++)
+//      cout << geno << " : " << meanGenoFreq[geno] << endl;
+//    for (size_t hap = 0; hap < 4; hap++)
+//      cout << hap << " : " << meanHapFreq[hap] << endl;
+//    for (size_t hap = 0; hap < 4; hap++)
+//      cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : "
+//      << (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]) << endl;
 //    cout << "*****************" << endl;
 
   } //  All pairwise locus combinations
@@ -6747,9 +6892,12 @@ void TTQOhtaStats::FHwrite()
 
   if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
 
-  // currently removing the output of the epistatic effects from the Ohta stat output
+  #ifdef _DEBUG_
+  message("TTQOhtaStats::FHwrite (%s)\n",filename.c_str());
+  fflush(stdout);
+#endif
 
-//  FILE << "loc1\tloc2\tEij\tDst\tDis\tDstp\tDisp";
+  // FG v2.4.0 removed the epistatic effects from the Ohta file, should be saved in the logfile
 
   FILE << "loc1\tloc2\tDst\tDis\tDstp\tDisp";
 
@@ -6757,30 +6905,15 @@ void TTQOhtaStats::FHwrite()
     FILE << "\tr_" << patch+1;
   FILE << endl;
 
-//  if (_FHLinkedTrait->do_epistasis()) {
-//    for (size_t pcomb = 0; pcomb < _pairwiseCombs.size(); pcomb++) {
-//      if (!NA[pcomb]) {
-//        FILE << _pairwiseCombs[pcomb][0]+1 << "\t" << _pairwiseCombs[pcomb][1]+1 << "\t"
-////             << (*epiCoefs)[pcomb] << "\t"
-//             << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
-//        for(int patch = 0; patch < patchNbr; patch++)
-//          FILE << "\t" << rSquare[patch][pcomb];
-//        FILE << endl;
-//      }
-//    }
-//  }
-//  else {
-    for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
-      if (!NA[pcomb]) {
-        FILE << _pairwiseCombs.get(pcomb,0)+1 << "\t" << _pairwiseCombs.get(pcomb,1)+1 << "\t"
-//             << "0\t"
-             << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
-        for(int patch = 0; patch < patchNbr; patch++)
-          FILE << "\t" << rSquare[patch][pcomb];
-        FILE << endl;
-      }
+  for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
+    if (!NA[pcomb]) {
+      FILE << _pairwiseCombs.get(pcomb,0)+1 << "\t" << _pairwiseCombs.get(pcomb,1)+1 << "\t"
+          << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
+      for(int patch = 0; patch < patchNbr; patch++)
+        FILE << "\t" << rSquare[patch][pcomb];
+      FILE << endl;
     }
-//  }
+  }
 
   FILE.close();
 }

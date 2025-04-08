@@ -83,22 +83,22 @@ inline double TTQuanti_continuous_full_pleio_epistasis::get_epistatic_genotype (
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * genotypes[pos0] * genotypes[pos1];
+    genotype += epi_coef.get(0,i) * genotypes[pos0] * genotypes[pos1];
 
   }
 
@@ -296,22 +296,22 @@ inline double TTQuanti_diallelic_full_pleio_epistasis::get_epistatic_genotype (c
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length() ; ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
 
   }
 
@@ -357,15 +357,6 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
-//
-//      chrm = RAND::RandBool();
-//
-//      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
-//      _sequence[ !chrm ][ i ] = 0;
-//
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
@@ -482,22 +473,22 @@ inline double TTQuanti_continuous_no_pleio_epistasis::get_epistatic_genotype (co
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
 
   }
 
@@ -673,18 +664,18 @@ inline double TTQuanti_diallelic_no_pleio_epistasis::get_epistatic_genotype (con
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
   }
 
   return genotype;
@@ -727,16 +718,6 @@ inline void TTQuanti_diallelic_no_pleio_epistasis::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    bool chrm = false;
-//
-//    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
-//
-//      chrm = RAND::RandBool(); //vary the position of + and - alleles among loci
-//
-//      _sequence[ chrm  ][ i ] = 1;
-//      _sequence[ !chrm ][ i ] = 0;
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
