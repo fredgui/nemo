@@ -559,7 +559,7 @@ Individual* LCE_Breed_Disperse::get_parent(sex_t SEX, sex_t DispSex, Patch *loca
 
       SourcePatch = LCE_Disperse_base::getReducedDispersalPatchID(DispSex, LocalPatch, index);
 
-      src_patch = _popPtr->getPatchPtr(SourcePatch);
+      src_patch = _popPtr->getPatchPtr(SourcePatch);  // checked version of getPatch, safe to use if SourcePatch if outside range
 
     } while (src_patch->size( SEX, ADLTx ) == 0);
 

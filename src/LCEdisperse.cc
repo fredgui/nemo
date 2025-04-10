@@ -338,6 +338,9 @@ bool LCE_Disperse_base::setReducedMatricesBySex (sex_t SEX, Param& connectivity,
 
       _reducedDispMat[SEX][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
 
+      if(_reducedDispMatProba[SEX][i][j] < 0 )
+       return error("elements of the reduced dispersal matrix for the %s cannot be negative (row %i, column %i)!\n", (SEX==FEM?"females":"males"), i,j);
+
       row_sum += _reducedDispMatProba[SEX][i][j];
     }
 
@@ -415,8 +418,13 @@ bool LCE_Disperse_base::checkForwardDispersalMatrix (TMatrix* mat)
 
   for(unsigned int i = 0; i < mat->getNbRows(); ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbCols(); ++j)
+    for(unsigned int j = 0; j < mat->getNbCols(); ++j) {
+
+      if(mat->get(i,j) < 0 )
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+
       cntr += mat->get(i,j);
+    }
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("the elements of row %i of the dispersal matrix do not sum to 1!\n",i+1);
       error("sum of row %i is: %f\n",i+1, cntr);
@@ -434,8 +442,14 @@ bool LCE_Disperse_base::checkBackwardDispersalMatrix (TMatrix* mat)
 
   for(unsigned int i = 0; i < mat->getNbCols(); ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbRows(); ++j)
+    for(unsigned int j = 0; j < mat->getNbRows(); ++j) {
+
+      if(mat->get(i,j) < 0 )
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+
       cntr += mat->get(j,i);
+    }
+
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("The elements of column %i of the dispersal matrix do not sum to 1!\n",i+1);
       error("sum of row %i is: %f\n",i+1, cntr);
@@ -1320,7 +1334,7 @@ unsigned int LCE_Disperse_base::getReducedDispersalPatchID    (sex_t SEX, unsign
   if(col < _reducedDispMat[SEX][row].size())
     return _reducedDispMat[SEX][row][col];
   else
-    return -1.0;
+    return -1;
 }
 // ------------------------------------------------------------------------------
 
