@@ -94,7 +94,8 @@ public:
   //accessors
   void                      set_proto  (TProtoQuanti* proto)        {_myProto = proto;}
   TProtoQuanti*             get_proto  ()                           {return _myProto;}
-  void                      set_phenotype (unsigned int trait, double value);
+  double                    get_phenotype         (unsigned int trai);
+  void                      set_phenotype         (unsigned int trait, double value);
 
 protected:
 
@@ -737,27 +738,30 @@ public:
   
   virtual void init ( );
   
-  virtual bool      setStatRecorders (std::string& token);
-  void addQuanti (age_t AGE);
-  void addEigen (age_t AGE);
-  void addEigenValues (age_t AGE);
-  void addEigenVect1 (age_t AGE);
-  void addQuantiPerPatch (age_t AGE);
-  void addAvgPerPatch (age_t AGE);
-  void addVarPerPatch (age_t AGE);
-  void addCovarPerPatch (age_t AGE);
-  void addEigenPerPatch (age_t AGE);
-  void addEigenValuesPerPatch (age_t AGE);
-  void addEigenVect1PerPatch (age_t AGE);
-  void addEigenStatsPerPatcg (age_t AGE);
-  void addSkewPerPatch(age_t AGE);
-  void addQuantiEpistasis (age_t AGE);
-  void addEffectStats (age_t AGE);
+  virtual bool setStatRecorders    (std::string& token);
+
+  void addQuanti                   (age_t AGE);
+  void addEigen                    (age_t AGE);
+  void addEigenValues              (age_t AGE);
+  void addEigenVect1               (age_t AGE);
+  void addQuantiPerPatch           (age_t AGE);
+  void addAvgPerPatch              (age_t AGE);
+  void addGenotPerPatch            (age_t AGE);
+  void addVarPerPatch              (age_t AGE);
+  void addCovarPerPatch            (age_t AGE);
+  void addEigenPerPatch            (age_t AGE);
+  void addEigenValuesPerPatch      (age_t AGE);
+  void addEigenVect1PerPatch       (age_t AGE);
+  void addEigenStatsPerPatcg       (age_t AGE);
+  void addSkewPerPatch             (age_t AGE);
+  void addQuantiEpistasis          (age_t AGE);
+  void addEffectStats              (age_t AGE);
 
   void   setDataTables             (age_t AGE);
   void   setAdultStats             ( ) {setStats(ADULTS);}
   void   setOffsprgStats           ( ) {setStats(OFFSPRG);}
   void   setStats                  (age_t AGE);
+  double getMeanGenot              (unsigned int i) {return _meanG[i];}
   double getMeanPhenot             (unsigned int i) {return _meanP[i];}
   double getVa                     (unsigned int i) {return _Va[i];}
   double getVg                     (unsigned int i) {return _Vg[i];}
@@ -771,6 +775,7 @@ public:
   double getNbAlleles              (unsigned int i) {return double(_uniqueEffectSizes[i].size()/_num_locus);}
   double getMeanEffectSize         (unsigned int i) {return _meanEffectSize[i];}
 
+  double getMeanGenotPerPatch      (unsigned int i, unsigned int p) {return _pmeanG[i][p];}
   double getMeanPhenotPerPatch     (unsigned int i, unsigned int p) {return _pmeanP[i][p];}
   double getVaPerPatch             (unsigned int i, unsigned int p) {return _pVa[i][p];}
   double getVpPerPatch             (unsigned int i, unsigned int p) {return _pVp[i][p];}

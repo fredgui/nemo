@@ -286,6 +286,8 @@ public:
   
   void         setPatchNbr           (unsigned int val) {_patchNbr = val;}
   void         setPatchSizes         (TMatrix& mat) {_patchSizes.copy(mat);}
+
+  unsigned int getNumAgeClasses       ( ) {return 2;}
   ///@}
   
   ///@name Population state interface

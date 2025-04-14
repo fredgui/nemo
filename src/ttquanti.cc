@@ -3097,6 +3097,15 @@ inline void TTQuanti::set_value ()
 //  cout<<" TTQuanti::set_value::end\n";
 }
 // ----------------------------------------------------------------------------------------
+// get_phenotype
+// ----------------------------------------------------------------------------------------
+double TTQuanti::get_phenotype (unsigned int trait)
+{
+  assert(trait < _myProto->get_num_traits() && _phenotypes != NULL);
+
+  return _phenotypes[trait];
+}
+// ----------------------------------------------------------------------------------------
 // set_phenotype
 // ----------------------------------------------------------------------------------------
 void TTQuanti::set_phenotype (unsigned int trait, double value)
@@ -4660,6 +4669,8 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
     addQuantiPerPatch(AGE);
   } else if(sub_token == "quanti.mean.patch") {
     addAvgPerPatch(AGE);
+  } else if(sub_token == "quanti.geno.patch") {
+    addGenotPerPatch(AGE);
   } else if(sub_token == "quanti.var.patch") {
     addVarPerPatch(AGE);
   } else if(sub_token == "quanti.covar.patch") {
@@ -4887,6 +4898,41 @@ void TTQuantiSH::addAvgPerPatch (age_t AGE)
       t1 = "q" + tstring::int2str(i+1);
       patch = ".p" + tstring::int2str(p+1);
       add(name, suffix + t1 + patch, AGE, i, p, 0, 0, &TTQuantiSH::getMeanPhenotPerPatch, 0);
+    }
+  }
+
+}
+// ----------------------------------------------------------------------------------------
+// addGenotPerPatch
+// ----------------------------------------------------------------------------------------
+void TTQuantiSH::addGenotPerPatch (age_t AGE)
+{
+  if (AGE == ALL) {
+    addGenotPerPatch(ADULTS);
+    addGenotPerPatch(OFFSPRG);
+    return;
+  }
+
+  unsigned int patchNbr = _pop->getPatchNbr();
+
+  string suffix = (AGE == ADULTS ? "adlt.":"off.");
+  string name;
+  string patch;
+  string t1;
+
+  void (TTQuantiSH::* setter) (void) = (AGE == ADULTS ?
+      &TTQuantiSH::setAdultStats : &TTQuantiSH::setOffsprgStats);
+
+  add("Mean genotype of trait 1 in patch 1", suffix + "g1.p1",  AGE, 0, 0, 0, 0,
+      &TTQuantiSH::getMeanGenotPerPatch, setter);
+
+  for(unsigned int p = 0; p < patchNbr; p++) {
+    for(unsigned int i = 0; i < _num_trait; i++) {
+      if(p == 0 && i == 0) continue;
+      name = "Mean genotype of trait " + tstring::int2str(i+1) + " in patch " + tstring::int2str(p+1);
+      t1 = "g" + tstring::int2str(i+1);
+      patch = ".p" + tstring::int2str(p+1);
+      add(name, suffix + t1 + patch, AGE, i, p, 0, 0, &TTQuantiSH::getMeanGenotPerPatch, 0);
     }
   }
 

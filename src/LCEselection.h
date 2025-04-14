@@ -158,6 +158,7 @@ public:
   
   bool setSelectionMatrix();
   bool setLocalOptima ();  
+  const TMatrix& getLocalOptima () const {return _local_optima;}
   bool set_sel_model  ();
   bool set_fit_model  ();
   bool set_local_optima ();

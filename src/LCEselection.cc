@@ -447,7 +447,7 @@ bool LCE_Selection_base::set_sel_model()
         _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
 
       //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
+      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < _selectTraitDimension)
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
  the selection trait dimensionality set with \"selection_trait_dimension\"\n");
 
@@ -579,7 +579,7 @@ bool LCE_Selection_base::setSelectionMatrix()
     } else {
 
       //check if the number of quanti traits modeled match with the dimensionality of the selection matrix:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != tmp_mat.ncols())
+      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < tmp_mat.ncols())
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
       the dimensionality of the selection matrix set with \"selection_matrix\"\n");
       else
@@ -601,7 +601,7 @@ bool LCE_Selection_base::setSelectionMatrix()
         _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
 
       //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != (unsigned int)get_parameter_value("selection_trait_dimension"))
+      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < (unsigned int)get_parameter_value("selection_trait_dimension"))
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
 the selection trait dimensionality set with \"selection_trait_dimension\"\n");
 
