@@ -1246,6 +1246,7 @@ unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned in
     AimedPatch++;
     sum += _reducedDispMatProba[SEX][LocalPatch][AimedPatch];
   }
+
   //return the patch ID stored in the connectivity matrix:
   return _reducedDispMat[SEX][LocalPatch][AimedPatch];
 }
@@ -1401,6 +1402,7 @@ void LCE_Disperse_ConstDisp::execute ()
 #ifdef _DEBUG_
   message("LCE_Disperse_ConstDisp::execute (Patch nb: %i offsprg nb: %i adlt nb: %i "
       ,_popPtr->getPatchNbr(), _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
+  fflush(stdout);
 #endif
   //check whether the number of patches changed during simulation:
   if(_npatch != _popPtr->getPatchNbr()) {
@@ -1462,6 +1464,7 @@ void LCE_Disperse_ConstDisp::MigratePatch (sex_t SEX, unsigned int LocalPatch)
   unsigned int AimedPatch;
   unsigned int Limit = _npatch -1;
 
+  unsigned int count =1;
   while( patch->size(SEX, OFFSx) != 0 ) {
 
     do{

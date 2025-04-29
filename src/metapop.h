@@ -628,9 +628,9 @@ class Patch
       _capacities[SEX][to] = _sizes[SEX][from];
     }
     
-//    for(unsigned int i = 0; i < _sizes[SEX][from]; ++i)
-//      _containers[SEX][to][i] = _containers[SEX][from][i];
-    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
+    for(unsigned int i = 0; i < _sizes[SEX][from]; ++i)
+      _containers[SEX][to][i] = _containers[SEX][from][i];
+//    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
     
     _sizes[SEX][to] = _sizes[SEX][from];
     clear(SEX, from);

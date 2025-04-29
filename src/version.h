@@ -27,7 +27,7 @@
 #define MINOR_VERSION 4
 #define REVISION 0
 #define RELEASE "b \"plastic\""
-#define VERSION_DATE "[14 Apr 2025]"
+#define VERSION_DATE "[29 Apr 2025]"
 #define VERSION_YEAR "2025"
 
 inline void START_MESSAGE ()
