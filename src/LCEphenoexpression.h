@@ -60,6 +60,7 @@ class LCE_PhenotypeExpression : public virtual LifeCycleEvent
   bool                 _g1_evolves;
   bool                 _g2_evolves;
   bool                 _do_change_cue;
+  bool                 _is_labile;
 
   void              (LCE_PhenotypeExpression::* _set_phenotype_func) (unsigned int, TTQuanti*);
   double            (LCE_PhenotypeExpression::* _get_env_cue_func) (unsigned int, unsigned int);

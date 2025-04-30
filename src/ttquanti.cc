@@ -490,7 +490,7 @@ The values will be recycled among traits.", tmp_mat.ncols(), _num_traits);
 
       for(unsigned int i = 0; i < _num_traits; i++) {
 
-        var = tmp_mat.get(0, i%_num_traits); // recycle values if less values provided than number of traits
+        var = tmp_mat.get(0, i%tmp_mat.ncols()); // recycle values if less values provided than number of traits
 
         if( var < 0 )
           return error("\"quanti_environmental_variance\" received a negative value for trait %i!\n", i+1 );
