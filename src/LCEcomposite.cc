@@ -899,7 +899,7 @@ bool LCE_Breed_Selection::setParameters ( )
 
     else {
       return error("breed_selection::the Wright-Fisher population model with selection can only be set with\
- a random mating system: models 1 (2 sex random mating) or 6 (1 sex random mating)\n");
+ a random mating system: models 1 (2-sex random mating) or 6 (1-sex random mating)\n");
     }
     
   } else {

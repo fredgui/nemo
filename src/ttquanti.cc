@@ -6763,10 +6763,10 @@ void TTQOhtaStats::FHwrite()
   unsigned int twoLocHapMap[2][2] = {{0,1},{2,3}}; // genot: AB, Ab, aB, ab; A = 0, a = 1, B = 2, b = 3
   unsigned int reverseHapMap[4][2] = {{0,2},{0,3},{1,2},{1,3}}; // AB -> {0,2} ...
 
-  vector< double > meanGenoFreq(4,0.0); // allele counter at the two loci,"A" = [0], "a" = [1], "B" = [2], "b" = [3]
+  vector< double > meanAlleleFreq(4,0.0); // allele counter at the two loci,"A" = [0], "a" = [1], "B" = [2], "b" = [3]
   vector< double > meanHapFreq(4,0.0);  // genotype counter
 
-  vector< vector< double > > genoFreq = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
+  vector< vector< double > > alleleFreq = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
   vector< vector< double > > hapFreq  = vector< vector< double > > (patchNbr, vector< double >(4,0.0));
 
  //  cycling through all pairwise locus combinations
@@ -6775,14 +6775,14 @@ void TTQOhtaStats::FHwrite()
     size_t loc1 = _pairwiseCombs.get(pcomb,0),
            loc2 = _pairwiseCombs.get(pcomb,1);
 
-    meanGenoFreq.assign(4, 0.0);
+    meanAlleleFreq.assign(4, 0.0);
     meanHapFreq.assign(4,0.0);
 
     for(int patch = 0; patch < patchNbr; patch++) {
 
       current_patch = pop->getPatch(patch);
 
-      genoFreq[patch].assign(4,0.0);
+      alleleFreq[patch].assign(4,0.0);
       hapFreq[patch].assign(4,0.0);
 
       if(patchSizes[patch] == 0) continue;
@@ -6800,21 +6800,21 @@ void TTQOhtaStats::FHwrite()
           //  Homologous copy 1
           //  locus 1;  "A" = 0, "a" = 1
           if ( !trait->get_allele_bit(loc1, 0) ) { //reference allele is allele '0'
-            ++genoFreq[patch][0];
+            ++alleleFreq[patch][0];
             a1 = 0;
           }
           else {
-            ++genoFreq[patch][1];
+            ++alleleFreq[patch][1];
             a1 = 1;
           }
 
           //  locus 2
           if (!trait->get_allele_bit(loc2, 0)) {
-            ++genoFreq[patch][2];
+            ++alleleFreq[patch][2];
             a2 = 0;
           }
           else {
-            ++genoFreq[patch][3];
+            ++alleleFreq[patch][3];
             a2 = 1;
           }
 
@@ -6823,21 +6823,21 @@ void TTQOhtaStats::FHwrite()
           //  Homologous copy 2
           //  locus 1
           if (!trait->get_allele_bit(loc1, 1)) {
-            ++genoFreq[patch][0];
+            ++alleleFreq[patch][0];
             a1 = 0;
           }
           else {
-            ++genoFreq[patch][1];
+            ++alleleFreq[patch][1];
             a1 = 1;
           }
 
           //  locus 2
           if (!trait->get_allele_bit(loc2, 1)) {
-            ++genoFreq[patch][2];
+            ++alleleFreq[patch][2];
             a2 = 0;
           }
           else {
-            ++genoFreq[patch][3];
+            ++alleleFreq[patch][3];
             a2 = 1;
           }
 
@@ -6847,8 +6847,8 @@ void TTQOhtaStats::FHwrite()
 
 
       for (size_t geno = 0; geno < 4; geno++) {
-        genoFreq[patch][geno] /= patchSizes[patch];
-        meanGenoFreq[ geno ] += genoFreq[patch][ geno ];
+        alleleFreq[patch][geno] /= patchSizes[patch];
+        meanAlleleFreq[ geno ] += alleleFreq[patch][ geno ];
       }
 
       for (size_t hap = 0; hap < 4; hap++) {
@@ -6858,13 +6858,13 @@ void TTQOhtaStats::FHwrite()
     } //  All patches
 
     for (size_t geno = 0; geno < 4; geno++)
-      meanGenoFreq[geno] /= extant_patches;
+      meanAlleleFreq[geno] /= extant_patches;
 
     for (size_t hap = 0; hap < 4; hap++)
       meanHapFreq[hap] /= extant_patches;
 
     //  eliminate pairs with fixed alleles
-    if ( !(meanGenoFreq[0]*meanGenoFreq[1]) && !(meanGenoFreq[2] * meanGenoFreq[3]))
+    if ( !(meanAlleleFreq[0]*meanAlleleFreq[1]) && !(meanAlleleFreq[2] * meanAlleleFreq[3]))
       NA[pcomb] = true;
 
     if (!NA[pcomb]) {
@@ -6876,26 +6876,26 @@ void TTQOhtaStats::FHwrite()
         for (size_t hap = 0; hap < 4; hap++) {
           //  Ohta (1982), Eq. 10
           Dis[pcomb] += pow(hapFreq[patch][hap] -
-                            (genoFreq[patch][ reverseHapMap[hap][0] ] * genoFreq[patch][ reverseHapMap[hap][1]] ), 2);
+                            (alleleFreq[patch][ reverseHapMap[hap][0] ] * alleleFreq[patch][ reverseHapMap[hap][1]] ), 2);
 
           //  Ohta (1982), Eq. 11
-          Dst[pcomb] += pow((genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) -
-                            (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
+          Dst[pcomb] += pow((alleleFreq[patch][reverseHapMap[hap][0]] * alleleFreq[patch][reverseHapMap[hap][1]]) -
+                            (meanAlleleFreq[reverseHapMap[hap][0]] * meanAlleleFreq[reverseHapMap[hap][1]]), 2);
 
           //  Ohta (1982), Eq. 12
           Disp[pcomb] += pow(hapFreq[patch][hap] - meanHapFreq[hap], 2);
 
           //  Ohta (1982), Eq. 13
           Dstp[pcomb] += pow(meanHapFreq[hap] -
-                             (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]), 2);
+                             (meanAlleleFreq[reverseHapMap[hap][0]] * meanAlleleFreq[reverseHapMap[hap][1]]), 2);
         }
 
-        double denom = genoFreq[patch][0] * genoFreq[patch][1] * genoFreq[patch][2] * genoFreq[patch][3];
+        double denom = alleleFreq[patch][0] * alleleFreq[patch][1] * alleleFreq[patch][2] * alleleFreq[patch][3];
 
         if (denom == 0.0)
           rSquare[patch][pcomb] = 0;
         else
-          rSquare[patch][pcomb] = pow(hapFreq[patch][0] - genoFreq[patch][0]*genoFreq[patch][2], 2)   // p(AB) - p(A)*p(B)
+          rSquare[patch][pcomb] = pow(hapFreq[patch][0] - alleleFreq[patch][0]*alleleFreq[patch][2], 2)   // p(AB) - p(A)*p(B)
                             / denom;
       }
 
@@ -6911,21 +6911,21 @@ void TTQOhtaStats::FHwrite()
 //    for(int patch = 0; patch < patchNbr; patch++) {
 //      cout << "Patch " << patch+1 << endl;
 //      for (size_t geno = 0; geno < 4; geno++)
-//        cout << geno << " : " << genoFreq[patch][geno] << endl;
+//        cout << geno << " : " << alleleFreq[patch][geno] << endl;
 //      for (size_t hap = 0; hap < 4; hap++)
 //        cout << hap << " : " << hapFreq[patch][hap] << endl;
 //      for (size_t hap = 0; hap < 4; hap++)
 //        cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : "
-//        << (genoFreq[patch][reverseHapMap[hap][0]] * genoFreq[patch][reverseHapMap[hap][1]]) << endl;
+//        << (alleleFreq[patch][reverseHapMap[hap][0]] * alleleFreq[patch][reverseHapMap[hap][1]]) << endl;
 //    }
 //    cout << "*****************" << endl;
 //    for (size_t geno = 0; geno < 4; geno++)
-//      cout << geno << " : " << meanGenoFreq[geno] << endl;
+//      cout << geno << " : " << meanAlleleFreq[geno] << endl;
 //    for (size_t hap = 0; hap < 4; hap++)
 //      cout << hap << " : " << meanHapFreq[hap] << endl;
 //    for (size_t hap = 0; hap < 4; hap++)
 //      cout << "Exp_" << reverseHapMap[hap][0] << reverseHapMap[hap][1] << " : "
-//      << (meanGenoFreq[reverseHapMap[hap][0]] * meanGenoFreq[reverseHapMap[hap][1]]) << endl;
+//      << (meanAlleleFreq[reverseHapMap[hap][0]] * meanAlleleFreq[reverseHapMap[hap][1]]) << endl;
 //    cout << "*****************" << endl;
 
   } //  All pairwise locus combinations
