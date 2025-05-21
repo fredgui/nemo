@@ -46,11 +46,11 @@ class LCE_Breed_base : public virtual LifeCycleEvent
 {
   ///@name Parameters
   ///@{
-  int _mating_system;
+  int          _mating_system;
   unsigned int _mating_males;
   unsigned int _alpha_male;
-  double _mating_proportion, _sd_fecundity;
-  bool _do_inherit;
+  double       _mating_proportion, _sd_fecundity;
+  bool         _do_inherit;
   ///@}
 
 protected:
@@ -123,6 +123,8 @@ public:
   void   NonWrightFisherPopulation ();
 
   void   WrightFisherPopulation    ();
+
+  void   doAgingInWFpop            ();
 
   /**Makes a new individual with the right parents.
      Calls IndFactory::makeNewIndividual. The sex of the offspring is determined by a call to 

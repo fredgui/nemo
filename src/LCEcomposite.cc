@@ -235,6 +235,9 @@ void LCE_Breed_Disperse::execute()
   
   (this->*_breed_disperse)();
   
+  // swap parents and offspring in WF populations
+  if(isWrightFisher()) LCE_Breed_base::doAgingInWFpop();
+
 #ifdef _DEBUG_
   unsigned int a = 0, b = 0, c = 0;
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++){
@@ -265,18 +268,18 @@ void LCE_Breed_Disperse::do_breed_disperse()
     // we want the catch the cases with empty (extinct) patches to avoid hanging time
     if(patch->size(FEM, ADLTx) == 0) {
 
-      do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
-      do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
+      if(nfem) do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
+      if(nmal) do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
 
     } else if (patch->size(MAL, ADLTx) == 0 && this->getMatingSystem() == 1) {
 
-      do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
-      do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
+      if(nfem) do_breed_disperse_in_empty_patch(FEM, patch, i, nfem);
+      if(nmal) do_breed_disperse_in_empty_patch(MAL, patch, i, nmal);
 
     } else {
 
-      do_breed_disperse_in_patch(FEM, patch, i, nfem);
-      do_breed_disperse_in_patch(MAL, patch, i, nmal);
+      if(nfem) do_breed_disperse_in_patch(FEM, patch, i, nfem);
+      if(nmal) do_breed_disperse_in_patch(MAL, patch, i, nmal);
 
     }
   }
@@ -391,6 +394,7 @@ void LCE_Breed_Disperse::do_breed_disperse_in_empty_patch (sex_t SEX, Patch* pat
   // check for the dispersing sex, which is male under random mating
   if( c_size_mal == 0 ) return;
 
+  // these allocations are costly but there isn't an easy workaround when the number of connected patches varies dynamically
   gsl_ran_discrete_t* gsltable_fem = gsl_ran_discrete_preproc(disp_rate_connected_fem.size(), disp_table_fem);
   gsl_ran_discrete_t* gsltable_mal = gsl_ran_discrete_preproc(disp_rate_connected_mal.size(), disp_table_mal);
 

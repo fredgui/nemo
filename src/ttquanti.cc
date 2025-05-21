@@ -6702,22 +6702,26 @@ void TTQFreqExtractor::FHwrite()
 // ----------------------------------------------------------------------------------------
 void TTQOhtaStats::FHwrite()
 {
-  Metapop* pop = get_pop_ptr();
-  int patchNbr = pop->getPatchNbr();
-  unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
-  unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
-  TTQuanti_diallelic* trait;
 
   //  Output Ohta stats :
   //    Only if pop alive
   //    Only for diallelic mutation models
   //    Only for a single trait
   //    Only for multi-population scenarios
-  if ((!pop->isAlive()) || (_FHLinkedTrait->get_allele_model() > 2)
-        || (nb_trait > 1) || (patchNbr < 2)) {
+  if ((!_pop->isAlive()) || (_FHLinkedTrait->get_allele_model() > 2)
+        || (_FHLinkedTrait->get_num_traits() > 1) || (_pop->getPatchNbr() < 2)) {
     error("TTQOhtaStats::quanti trait and population are not compatible with Ohta stats (min. 2 patches, one di-allelic trait), file will not be written.\n");
     return ;
   }
+
+  // sets the pop ptr to a sub sampled pop, if sub sampling happened
+  if(!get_service()) fatal("TTQuantiFH: link to file services not set!!\n");
+  Metapop* pop =  get_service()->getSampledPop();
+  int patchNbr = pop->getPatchNbr();
+  unsigned int nb_trait = _FHLinkedTrait->get_num_traits();
+  unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
+  TTQuanti_diallelic* trait;
+
 
   _pairwiseCombs.copy(nChooseKVec(nb_locus, 2));
 

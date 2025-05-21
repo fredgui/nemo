@@ -490,6 +490,25 @@ void LCE_Breed_base::WrightFisherPopulation ()
 #endif
 }
 // ----------------------------------------------------------------------------------------
+// LCE_Breed_base::doAgingInWFpop
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_base::doAgingInWFpop ()
+{
+  Patch* patch = 0;
+
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+
+    patch = _popPtr->getPatch(i);
+
+    if(patch->isEmpty()) continue;
+
+    // we do the generation change here directly
+    patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
+    patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
+    patch->move(MAL, OFFSx, ADLTx);
+  }
+}
+// ----------------------------------------------------------------------------------------
 
 //                             LCE_Breed
 
