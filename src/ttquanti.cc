@@ -1366,8 +1366,13 @@ bool TProtoQuanti::setDiallelicMutationModel ()
       get_parameter("quanti_allele_value")->getMatrix(&tmp);
 
       if (tmp.ncols() != _num_locus) {
-        if(!warn_allele_once) {
+        if(tmp.ncols() < _num_locus && !warn_allele_once) {
           warning("\"quanti_allele_value\" has less values than the number of loci, allelic values will be recycled among loci.\n");
+          warn_allele_once = true;
+        }
+
+        if(tmp.ncols() > _num_locus && !warn_allele_once) {
+          warning("\"quanti_allele_value\" has more values than the number of loci, only the first %i values will be used.\n", _num_locus);
           warn_allele_once = true;
         }
       }
@@ -2961,8 +2966,10 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
     _writer = new TTQuantiFH(this);
 
-    if(get_parameter("quanti_output")->getArg().find("snp_") != string::npos && get_allele_model() > 2)
-      fatal("trait quant::SNP genotypes can only be printed out for di-allelic quantitative loci\n");
+    if(get_parameter("quanti_output")->getArg().find("snp_") != string::npos && get_allele_model() > 2) {
+      fatal("parameter \"quanti_output\" option \"%s\" can only be selected for di-allelic quantitative loci\n",
+          get_parameter("quanti_output")->getArg().c_str());
+    }
 
     _writer->setOutputOption(get_parameter("quanti_output")->getArg());
 
@@ -5915,11 +5922,12 @@ void TTQuantiFH::setOutputOption (string opt)
 
   std::for_each(_output_option.begin(), _output_option.end(), [](char& c){c = ::tolower(c);});
 
-  if( !(_output_option == "genotypes" ||   _output_option == "genotype" ||
+  if( !(_output_option == "genotypes"   || _output_option == "genotype"     ||
       _output_option == "snp_genotypes" || _output_option == "snp_genotype" ||
-      _output_option == "plink" ||
-      _output_option == "1"            ||  _output_option == "0"))
+      _output_option == "snp_id"        || _output_option == "plink"        ||
+      _output_option == "1"             || _output_option == "0")) {
     fatal("option \"%s\" to parameter \"quanti_output\" is not recognized\n", opt.c_str());
+  }
 
   _has_genetic_map = _FHLinkedTrait->_map.checkRegisteredTrait(trait_t(_FHLinkedTrait->get_type()));
 
@@ -5971,6 +5979,8 @@ void TTQuantiFH::write_TABLE()
     print_gene = 1;
   else if(_output_option == "snp_genotypes" || _output_option == "snp_genotype")
     print_gene = 2;
+  else if(_output_option == "snp_id")
+    print_gene = 3;
 
 
   //print the genotypic value of the individual in sus of the phenotype
@@ -5992,11 +6002,11 @@ void TTQuantiFH::write_TABLE()
 
         LOCUS = _FHLinkedTrait->get_locus_ID(l, k) + 1;
 
-        if(print_gene == 1) {
+        if(print_gene == 1 || print_gene == 3) {  // print two values per locus
           // "x" maternally inherited, "y" paternally inherited
           FILE<<"t"<<k+1<<"l"<< LOCUS <<"x "<<"t"<<k+1<<"l"<< LOCUS <<"y ";
 
-        } else { // means > 1; print snp_genotype
+        } else { // means > 1; print snp_genotype 0/1/2, instead of alleles state/value
 
           //check allele model:
           if(_FHLinkedTrait->get_allele_model() > 2)
@@ -6066,7 +6076,7 @@ void TTQuantiFH::print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsign
 {
   Individual* ind;
   TTQuanti* trait;
-  TTQuanti* DA_trait;
+//  TTQuanti* DA_trait;
 
   double* Tval;
 
@@ -6092,7 +6102,7 @@ void TTQuantiFH::print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsign
           if(print_gene == 1) {  // print the allelic values, not the allelic state
 
             FH << trait->get_allele_value(pos, FEM) <<" "
-                << trait->get_allele_value(pos, MAL) <<" ";
+               << trait->get_allele_value(pos, MAL) <<" ";
 
           } else { // must be option 2 or more; print the genotype state, 0/1/2
 
@@ -6100,11 +6110,16 @@ void TTQuantiFH::print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsign
 
             //cast to diallelic trait
 
-            DA_trait = dynamic_cast<TTQuanti*>(trait);
+//            DA_trait = dynamic_cast<TTQuanti*>(trait);
 
-            // SNP genotypes are 0/1/2 for 00/01/11 genotypes
-            FH << DA_trait->get_allele_bit(pos, FEM) + DA_trait->get_allele_bit(pos, MAL) << " ";
-
+            if(print_gene == 2) {
+              // SNP genotypes are 0/1/2 for 00/01/11 genotypes
+              FH << trait->get_allele_bit(pos, FEM) + trait->get_allele_bit(pos, MAL) << " ";
+            } else {
+              // print the allele ID 0/1
+              FH << trait->get_allele_bit(pos, FEM)<< " "
+                 << trait->get_allele_bit(pos, MAL) << " ";
+            }
           }
         }
       }
