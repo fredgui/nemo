@@ -63,6 +63,7 @@ void store_quanti_trait_values (Patch* patch, unsigned int patchID, unsigned int
 // ----------------------------------------------------------------------------------------
 TProtoQuanti::TProtoQuanti() :
         _num_locus(0),
+        _2L(0),
         _num_traits(0),
         _seq_length(0),
         _allele_model(0),
@@ -171,6 +172,7 @@ TProtoQuanti::TProtoQuanti() :
 // ----------------------------------------------------------------------------------------
 TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _num_locus(T._num_locus),
+        _2L(_2L),
         _num_traits(T._num_traits),
         _seq_length(T._seq_length),
         _allele_model(T._allele_model),
@@ -270,6 +272,8 @@ bool TProtoQuanti::setParameters()
 
   // number of loci
   _num_locus = (unsigned int)get_parameter_value("quanti_loci");
+
+  _2L = 2*_num_locus;
 
   // set the genomic mutation rate
   _mutation_rate = get_parameter_value("quanti_mutation_rate");
@@ -2641,7 +2645,7 @@ inline void TProtoQuanti::mutate_nill (TTQuanti* ind)
 inline void TProtoQuanti::mutate_no_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations(); //(unsigned int)RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all;
   double *effects;
 
@@ -2664,7 +2668,7 @@ inline void TProtoQuanti::mutate_no_pleio (TTQuanti* ind)
 inline void TProtoQuanti::mutate_full_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
 
@@ -2693,7 +2697,7 @@ inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_var_pleio\n";
 
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
 
@@ -2722,7 +2726,7 @@ inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
 inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_inplace_full_pleio\n";
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all;
   double *effects;
 
@@ -2745,7 +2749,7 @@ inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 inline void TProtoQuanti::mutate_inplace_full_pleio (TTQuanti* ind)
 {
 //  cout<<" TProtoQuanti::mutate_inplace_full_pleio\n";
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
 
@@ -2772,7 +2776,7 @@ inline void TProtoQuanti::mutate_inplace_full_pleio (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_inplace_var_pleio (TTQuanti* ind)
 {
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
 
@@ -2796,7 +2800,7 @@ inline void TProtoQuanti::mutate_inplace_var_pleio (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_diallelic_pleio (TTQuanti* ind)
 {
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   bool allele;
 
@@ -2831,7 +2835,7 @@ inline void TProtoQuanti::mutate_diallelic_pleio (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_diallelic_var_pleio (TTQuanti* ind)
 {
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
 
   while(NbMut != 0) {
@@ -2862,7 +2866,7 @@ inline void TProtoQuanti::mutate_diallelic_var_pleio (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_diallelic_no_pleio (TTQuanti* ind)
 {
-  unsigned int NbMut = (unsigned int)RAND::Poisson(_genomic_mutation_rate);
+  unsigned int NbMut = get_num_mutations(); //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all;
 
   while(NbMut != 0) {

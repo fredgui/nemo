@@ -38,6 +38,7 @@
 #include "stathandler.h"
 #include "metapop.h"
 #include "datatable.h"
+#include "Uniform.h"
 
 #ifdef HAS_GSL
 #include <gsl/gsl_vector.h>
@@ -523,6 +524,9 @@ public:
   void                      inherit_free                          (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
   void                      inherit_low                           (sex_t SEX, TTQuanti* ind, const TTQuanti* parent);
 
+  unsigned int              get_num_mutations                     () {
+    return (unsigned int)RAND::Binomial(_mutation_rate, _2L);
+  }
   void                      mutate                                (TTQuanti* ind);
   void                      mutate_nill                           (TTQuanti* ind);
   void                      mutate_full_pleio                     (TTQuanti* ind);
@@ -572,9 +576,11 @@ protected:
   
   /**Total number of loci, for all traits*/
   unsigned int    _num_locus;
+  /**Diploid locus size, to save on useless operations during mutation.*/
+  unsigned int    _2L;
   /**Number of traits*/
   unsigned int    _num_traits;
-  /**Total number of loci, same as _num_locus*/
+  /**Total number of allelic values stored in individual sequences, no trait x no locus*/
   unsigned int    _seq_length;
   unsigned int    _allele_model;
   string          _diallele_datatype;

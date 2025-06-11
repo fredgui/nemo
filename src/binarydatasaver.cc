@@ -470,7 +470,7 @@ void BinaryDataSaver::finish ()
 
     sysCmd << "f " << get_path() << get_service()->getBaseFileName();
 
-    if (!_myenv->isMaster()) sysCmd << _myenv->workerRank();
+    if (!_myenv->isMaster()) sysCmd <<"_"<< _myenv->workerRank();
 
     sysCmd << _tar_ext << " --remove-files " << get_filename() << _comp_ext;
   }
