@@ -80,9 +80,11 @@ private:
   unsigned int _mode;
   
   /**Number of individuals to sample from each patch for the file handlers.*/
-  unsigned int _patch_sample_size;
+  TMatrix* _patch_sample_size;  // num_patch x num_age
 
-  age_t _patch_sample_age;
+  TMatrix* _patch_sample_age;   // num_patch x num_age
+
+  TMatrix* _patch_sampled;      // 1 x num_patch
 
   int _sampled_at_replicate, _sampled_at_generation;
 
@@ -173,7 +175,7 @@ public:
   ///@name population sampling for output files
   ///@{
   /**Set the population sampling params.*/
-  void set_sampling_params(unsigned int size, age_t age) {_patch_sample_size = size; _patch_sample_age = age;}
+  void set_sampling_params(TMatrix* size, TMatrix* age, TMatrix* patches) {_patch_sample_size = size; _patch_sample_age = age; _patch_sampled = patches;}
 
   /**Empty the sampled pop without deleting the individuals since they are also in the main population.*/
   void empty_sampled_pop ();
@@ -185,7 +187,7 @@ public:
   Metapop* getSampledPop ();
 
   /**Create a patch from a sample of the corresponding patch in the main metapopulation. */
-  void subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, Patch* patch);
+  void subSamplePatch(sex_t SEX, age_idx AGE, unsigned int num, Patch* source_patch, Patch* patch);
   ///@}
 
   /**Tells the SimComponent to load its file handlers.

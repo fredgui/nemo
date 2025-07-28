@@ -60,16 +60,22 @@ void LCE_ParamUpdaterNotifier::execute ()
 // LCE_FileServicesNotifier
 // ----------------------------------------------------------------------------------------
 LCE_FileServicesNotifier::LCE_FileServicesNotifier() : LifeCycleEvent("save_files",""),
-    _service(0), _sample_size(0), _sample_age(0), _genotyper(0)
+    _service(0), _sample_patch_num(0), _genotyper(0)
 {
 
-  add_parameter("files_sample_size", INT, false, false, 0, 0);
-  add_parameter("files_sample_age", INT, false, false, 0, 0);
-  add_parameter("files_genotyper_traits", STR, false, false, 0, 0);
-  add_parameter("files_genotyper_format", STR, false, false, 0, 0);
-  add_parameter("files_genotyper_logtime", INT, false, false, 0, 0);
-  add_parameter("files_genotyper_dir", STR, false, false, 0, 0);
-  add_parameter("files_genotyper_trim_fixed", BOOL, false, false, 0, 0);
+  ParamUpdater<LCE_FileServicesNotifier>* sampler = new ParamUpdater<LCE_FileServicesNotifier>(&LCE_FileServicesNotifier::setSamplingParameters);
+
+  add_parameter("files_sample_patch", MAT, false, false, 0, 0, sampler);
+  add_parameter("files_sample_size", INT, false, false, 0, 0, sampler);
+  add_parameter("files_sample_age", INT, false, false, 0, 0, sampler);
+
+  ParamUpdater<LCE_FileServicesNotifier>* genotyper = new ParamUpdater<LCE_FileServicesNotifier>(&LCE_FileServicesNotifier::setGenotyperParameters);
+
+  add_parameter("files_genotyper_traits", STR, false, false, 0, 0, genotyper);
+  add_parameter("files_genotyper_format", STR, false, false, 0, 0, genotyper);
+  add_parameter("files_genotyper_logtime", INT, false, false, 0, 0, genotyper);
+  add_parameter("files_genotyper_dir", STR, false, false, 0, 0, genotyper);
+  add_parameter("files_genotyper_trim_fixed", BOOL, false, false, 0, 0, genotyper);
 
 }
 // ----------------------------------------------------------------------------------------
@@ -82,26 +88,138 @@ LCE_FileServicesNotifier::~LCE_FileServicesNotifier ()
 // ----------------------------------------------------------------------------------------
 bool LCE_FileServicesNotifier::setParameters()
 {
-  _sample_size = 0;
-  _sample_age = 0;
 
+
+  // _sample_size holds the number of individuals sampled in each sampled patch and age-class
+  // it is mandatory for any sampling scheme to happen
   if( get_parameter("files_sample_size")->isSet() ) {
 
-    _sample_size = get_parameter_value("files_sample_size");
+    if( !setSamplingParameters() ) return false;
 
-    if(get_parameter("files_sample_age")->isSet())
-      _sample_age = static_cast<age_t> (get_parameter_value("files_sample_age"));
+  } else if( get_parameter("files_sample_age")->isSet() || get_parameter("files_sample_patch")->isSet() ) {
 
-  } else if(get_parameter("files_sample_age")->isSet()) {
-    return error("parameter \"files_sample_age\" but parameter \"files_sample_size\" is missing\n");
+    return error("some patch sampling parameters are set but parameter \"files_sample_size\" is missing.\n");
+
+  } else { // no sampling parameter present
+    _sample_age.reset();
+    _sample_size.reset();
+    _sample_patch.reset();
+    _sample_patch_num = 0;
   }
 
 
   if(get_parameter("files_genotyper_traits")->isSet()){
 
-    //read trait types, get genetic map
+    if( !setGenotyperParameters() ) return false;
+
   }
 
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setSamplingParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_FileServicesNotifier::setSamplingParameters ()
+{
+
+  TMatrix tmp_mat;
+
+  // 1. check which patch needs to be sampled -------------------------------------------
+
+  // _sample_patch holds the IDs of patches sampled, 1-based in input, 0-based in output
+  if(_paramSet->isSet("files_sample_patch")) {
+
+    get_parameter("files_sample_patch")->getMatrix(&_sample_patch);
+
+    if(_sample_patch.nrows() > 1)
+      return error("parameter \"files_sample_patch\" awaits a single row (array) of patch-IDs (1-based) in input.\n");
+
+
+    _sample_patch_num = _sample_patch.ncols();
+
+    // transform 1-based values to 0-based (we're confident that no 0 was given in input?)
+    _sample_patch.matrix_increment(-1.0);
+
+
+  } else {
+    // generate a sequence of values 0..patch_number
+    double ID[_popPtr->getPatchNbr()];
+
+    for(unsigned int i = 0; i < _popPtr->getPatchNbr(); ++i) ID[i] = double(i);
+
+    _sample_patch.reset(1, _popPtr->getPatchNbr(), &ID[0]);
+    _sample_patch_num = _popPtr->getPatchNbr();
+
+  }
+
+  // 2. check which age class are sampled ----------------------------------------------
+
+  // _sample_age matrix has at least one array of age-class index in which to sample
+  // can have one array per patch sampled
+  if(get_parameter("files_sample_age")->isSet()) {
+
+    if(get_parameter("files_sample_age")->isMatrix()) {
+
+      get_parameter("files_sample_age")->getMatrix(&tmp_mat);
+
+      if(tmp_mat.nrows() > _sample_patch_num)
+        return error("parameter \"files_sample_age\" has more rows than the number of patches sampled.\n");
+
+      if(tmp_mat.ncols() > _popPtr->getNumAgeClasses())
+        return error("parameter \"files_sample_age\" has more age-class values than the number of stages in the population.\n");
+
+      // need to copy-expand!
+      _sample_age.reset(_sample_patch_num, tmp_mat.ncols());
+      _sample_age.copy_recycle(tmp_mat);
+
+    } else {
+      // copy a single number to all elements
+      _sample_age.reset(_sample_patch_num, 1, get_parameter_value("files_sample_age"));
+    }
+
+  } else {
+    // we set the age class flags to all age class by default
+    TMatrix sizes(1,_popPtr->getNumAgeClasses());
+//     for(unsigned int a = 0; a < sizes.ncols(); ++a) sizes.set(0, a, double(a));
+    // !!! in nemo, contrary to nemo-age, adults are at position 2, not 1 !!!
+    // specifically for nemo, set adults index to 2
+    sizes.set(0,1,2.0);
+    _sample_age.reset(_sample_patch_num, _popPtr->getNumAgeClasses());
+    _sample_age.copy_recycle(sizes); // expand, copy values to all rows
+  }
+
+
+  // 3. now read the sampling size provided, and copy to patch and age class if needed --
+
+  if( _paramSet->isMatrix("files_sample_size")) {
+
+    get_parameter("files_sample_size")->getMatrix(&tmp_mat);
+
+    if(tmp_mat.nrows() > _sample_patch_num)
+      return error("parameter \"files_sample_size\" has more rows than the number of sampled patches specified with \"files_sample_patch\" (if any).\n");
+
+    if(tmp_mat.ncols() > _sample_age.ncols())
+      return error("parameter \"files_sample_size\" has more values per row than the number of sampled stages specified with \"files_sample_age\" (if any).\n");
+
+    // set the matrix dimensions according to previous parameters
+    _sample_size.reset(_sample_patch_num, _sample_age.ncols());
+
+    // copy input values with expansion if dimensions don't match
+    _sample_size.copy_recycle(tmp_mat);
+
+  } else {
+    // copy the sample size to all patches and age-classes sampled
+    _sample_size.reset(_sample_patch_num,  _sample_age.ncols(), get_parameter("files_sample_size")->getValue());
+
+  }
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setSamplingParameters
+// ----------------------------------------------------------------------------------------
+bool LCE_FileServicesNotifier::setGenotyperParameters ()
+{
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -114,7 +232,7 @@ void  LCE_FileServicesNotifier::loadFileServices ( FileServices* loader )
   // tell the file services to reset the sampled metapop to avoid pbs between chained simulations
   _service->reset_sampled_pop();
 
-  _service->set_sampling_params(_sample_size, _sample_age);
+  _service->set_sampling_params(&_sample_size, &_sample_age, &_sample_patch);
 
   if(get_parameter("files_genotyper_traits")->isSet()) {
 

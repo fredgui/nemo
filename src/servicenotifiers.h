@@ -73,8 +73,10 @@ class LCE_FileServicesNotifier: public LifeCycleEvent
 {
 
   FileServices* _service;
-  unsigned int  _sample_size;
-  age_t         _sample_age;
+  TMatrix       _sample_patch;
+  unsigned int  _sample_patch_num;
+  TMatrix       _sample_size;
+  TMatrix       _sample_age;
 
   GenotyperFH*  _genotyper;
 
@@ -83,7 +85,10 @@ public:
   virtual ~LCE_FileServicesNotifier( );
 
   virtual void execute ();
-  virtual bool setParameters (); // {return true;}
+  virtual bool setParameters ();
+
+  bool         setSamplingParameters  ();
+  bool         setGenotyperParameters ();
 
   virtual LifeCycleEvent* clone ( ) {return new LCE_FileServicesNotifier();}
 
