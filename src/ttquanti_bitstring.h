@@ -67,6 +67,7 @@ public:
     error("calling TTQuanti_diallelic_bitstring::get_sequence()\n");
     return (void**)NULL;
   }
+  virtual   unsigned int    get_allele (int loc, int all) const ;
   virtual   double          get_allele_value (int locus, int allele) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
 

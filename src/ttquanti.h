@@ -132,6 +132,7 @@ public:
   virtual   void            init  ();
   virtual   void            set_sequence (void** seq);
   virtual   void**          get_sequence () const                   {return (void**)_sequence;}
+  virtual   unsigned int    get_allele (int loc, int all) const ;
   virtual   double          get_allele_value (int loc, int all) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
 
@@ -293,6 +294,7 @@ public:
   virtual   void            init  ();
   virtual   void            set_sequence (void** seq);
   virtual   void**          get_sequence () const                             {return (void**)_sequence;}
+  virtual   unsigned int    get_allele (int loc, int all) const ;
   virtual   double          get_allele_value (int locus, int allele) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
 
@@ -552,26 +554,37 @@ public:
   const TMatrix&            get_epi_coefs                        ()  const  {return _epistatic_coefs_matrix;}
   const TMatrix&            get_epi_coef_index                   ()  const  {return _epistatic_coefs_indices;}
 
-  //implements TraitPrototype:
+  ///@name TraitPrototype implementations
+  ///@{
   virtual   void            reset ()                            {TTProtoWithMap::reset();}
   virtual   TTQuanti*       hatch ();
   virtual   TProtoQuanti*   clone ()                            {return new TProtoQuanti(*this);}
   virtual   trait_t         get_type () const                   {return QUANT;}
-  
-  //implementation of SimComponent:
-  virtual   bool            setParameters();
-  virtual   void            loadFileServices ( FileServices* loader );
-  virtual   void            loadStatServices ( StatServices* loader );
-  virtual   bool            resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
-
-  
-  //implementation of StorableComponent:
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int                     get_phenotype_dimension () {return _num_traits;}
+  /**Returns the number of allele per locus.*/
+  virtual   int                     get_allele_number       () {return (_allele_model > 2 ? 3: 2);} //3 just means more than di-allelic
+  /**Returns the number of locus.*/
+  virtual   int                     get_locus_number        () {return _num_locus;}
+  ///@}
+  ///@name StorableComponent implementation
+  ///@{
   virtual   void            store_data    ( BinaryStorageBuffer* saver  )
     {saver->store(&_seq_length,sizeof(int));}
   
   virtual   bool            retrieve_data ( BinaryStorageBuffer* reader )
     {reader->read(&_seq_length,sizeof(int));return true;}
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
+  virtual   bool            setParameters();
+  virtual   void            loadFileServices ( FileServices* loader );
+  virtual   void            loadStatServices ( StatServices* loader );
+  virtual   bool            resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  ///@}
   
+  //implementation of StorableComponent:
+
 protected:
   
   /**Total number of loci, for all traits*/
@@ -598,7 +611,7 @@ private:
   double*         _sequence_diallele_values[2];
   TMatrix         _init_value;    // initial value of each trait
   TMatrix         _init_variance; // initial variance of each trait
-  double*         _phenotypes;   // num traits
+//  double*         _phenotypes;   // num traits
   
   //mutations:
   TMatrix         _mutation_correlation;  // 1 x n_locus, one correlation per locus, applied to all trait pairs

@@ -171,7 +171,7 @@ public:
   vector< bool >& getFirstRecPosition (sex_t SEX) 
   { return _chrsmFirstRecombPosition[SEX]; }
 
-  unsigned int* getLocusPositionTable (trait_t trait)
+  unsigned int* getLocusPositionTable  (const trait_t trait)
   {return _locPositionsPerTrait[ _traits[ trait ] ];}
 };
 
@@ -219,6 +219,16 @@ public:
   
   virtual ~TTProtoWithMap(); 
   
+  ///@name Implements TraitPrototype
+  ///@{
+  /**Checks if the trait is mappable, i.e., if the loci can be placed on a genetic map.*/
+  virtual   bool                   is_mappable () {return true;}
+  /**Checks if the trait's loci are placed on a genetic map.*/
+  virtual   bool                   is_mapped () {return _map.checkRegisteredTrait(this->get_type());}
+  /**Returns the map positions of the loci in vector.*/
+  virtual   vector< unsigned int > get_locus_map_positions ();
+  ///@}
+
   void setMapIndex (unsigned int idx) {_mapIndex = idx;}
   
   unsigned int getMapIndex () {return _mapIndex;}

@@ -94,6 +94,7 @@ public:
   virtual void*   getValue             ( ) const           {return (void*)&_phenotype;}
   /** @return NULL, here the _sequence is not a dble ptr. **/
   virtual void**  get_sequence         ( ) const           {return 0;}
+  virtual unsigned int    get_allele (int loc, int all) const {return ( !(all<2) ? 0 : _sequence[all] );}
   virtual double  get_allele_value     (int loc, int all) const {return ( !(all<2) ? 0 : _sequence[all] );}
   virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
     {assert(allele < 2); _sequence[allele] = value;}
@@ -117,25 +118,47 @@ public:
 // ------------------------------------------------------------------------------
 /**Prototype of the evolving dispersal trait, defines the sex-specific trait type.*/
 class TProtoDispersal : public TraitPrototype {
+
 public:
   TProtoDispersal(sex_t sex);
+
   TProtoDispersal(const TProtoDispersal& TP);
+
   virtual ~TProtoDispersal();
-  //implements TraitPrototype:
+
+  ///@name TraitPrototype implementations
+  ///@{
   virtual   void              init (){}
   virtual   void             reset (){}
   virtual   TTDispersal*     hatch ();
   virtual   TProtoDispersal* clone () {return new TProtoDispersal(*this);}
   virtual   trait_t       get_type () const {return (_gender == FEM ? FDISP : MDISP);}
-  //implements StorableComponent: 
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int             get_phenotype_dimension () {return 1;}
+  /**Returns the number of allele per locus.*/
+  virtual   int             get_allele_number () {return 3;} // 3 > 2 means it's not di-allelic
+  /**Returns the number of locus.*/
+  virtual   int             get_locus_number        () {return 2;}
+  /**Checks if the trait is mappable, i.e., if the loci can be placed on a genetic map.*/
+  virtual   bool            is_mappable () {return false;}
+  /**Checks if the trait's loci are placed on a genetic map.*/
+  virtual   bool            is_mapped () {return false;}
+  /**Returns the map positions of the loci in vector.*/
+  virtual   vector< unsigned int > get_locus_map_positions () {return vector<unsigned int>(2,0);}
+  ///@}
+  ///@name StorableComponent implementation
+  ///@{
   virtual void    store_data       (BinaryStorageBuffer* saver)  {saver->store(&_gender, sizeof(sex_t));}
   virtual bool    retrieve_data    (BinaryStorageBuffer* reader) {reader->read(&_gender, sizeof(sex_t));return true;}
-  //implements SimComponent:
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
   virtual bool setParameters();
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
-  
+  ///@}
+
   bool setNonRandom ();
   bool setRandom    ();
   

@@ -106,6 +106,7 @@ public:
   virtual void    reset                ( );
   virtual void*   set_trait            (void* value)           {return NULL;}
   virtual void**  get_sequence         ( )  const              {return (void**)_sequence;}
+  virtual unsigned int    get_allele   (int loc, int all) const;
   virtual double  get_allele_value     (int loc, int all)  const ;
   virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) ;
   virtual void    set_sequence         (void** seq);
@@ -168,29 +169,42 @@ public:
   void    inherit_low                  (sex_t SEX, unsigned char* seq, const unsigned char** parent);
   void    inherit_free                 (sex_t SEX, unsigned char* seq, const unsigned char** parent);
 
-  //implementation of TraitPrototype:
+  ///@name TraitPrototype implementations
+  ///@{
   virtual void                     init  (){}
-  
+
   virtual void                     reset (){TTProtoWithMap::reset();}
-  
+
   virtual TTNeutralGenes*          hatch ();
-  
+
   virtual TProtoNeutralGenes*      clone () {return new TProtoNeutralGenes(*this);}
-  
-  virtual   trait_t                 get_type () const {return _type;}
-  //implementation of SimComponent:
+
+  virtual trait_t                  get_type () const {return _type;}
+
+  virtual int                      get_phenotype_dimension () {return 0;}
+
+  virtual int                      get_allele_number       () {return _allele_num;}
+  /**Returns the number of locus.*/
+  virtual   int                    get_locus_number        () {return _locus_num;}
+
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
   virtual bool setParameters();
-  
+
   virtual void loadFileServices ( FileServices* loader );
-  
+
   virtual void loadStatServices ( StatServices* loader );
-  
+
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt); // {return false;}
 
-  //implementation of StorableComponent:
+  ///@}
+  ///@name StorableComponent implementation
+  ///@{
   virtual void store_data    ( BinaryStorageBuffer* saver ) {saver->store(&_locus_num,sizeof(int));}
-  
+
   virtual bool retrieve_data ( BinaryStorageBuffer* reader );
+  //@}
 };
 
 // ----------------------------------------------------------------------------------------

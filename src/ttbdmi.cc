@@ -447,6 +447,14 @@ bool TT_BDMI::operator!=(const TTrait& T)
     return false;
 }
 // ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+unsigned int TT_BDMI::get_allele (int loc, int all) const
+{
+  assert(loc < _myProto->get_locus_number() && all < 2);
+  return (unsigned int)_sequence[all][loc];
+}
+// ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
 double TT_BDMI::get_allele_value (int loc, int all) const

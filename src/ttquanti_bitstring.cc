@@ -86,7 +86,7 @@ bool TTQuanti_diallelic_bitstring::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 bool TTQuanti_diallelic_bitstring::get_allele_bit (unsigned int position, unsigned int allele) const
 {
-  assert(position < (int)_myProto->get_seq_length() && allele < 2);
+  assert(position < _myProto->get_seq_length() && allele < 2);
 
   return _sequence[allele][position];
 }
@@ -100,6 +100,15 @@ void TTQuanti_diallelic_bitstring::set_allele_bit (unsigned int position, unsign
   _sequence[allele].set(position, value); // avoiding reference
 }
 
+// ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+unsigned int TTQuanti_diallelic_bitstring::get_allele (int position, int allele) const
+{
+  assert(position < (int)_myProto->get_seq_length() && allele < 2);
+
+  return _sequence[allele][position];
+}
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------

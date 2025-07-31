@@ -74,7 +74,7 @@ TProtoQuanti::TProtoQuanti() :
         _ws(0),
         _mutation_rate(0),
         _genomic_mutation_rate(0),
-        _phenotypes(0),
+//        _phenotypes(0),
         _doInitMutation(0),
         _mutationVarianceIsLocusSpecific(0),
         _mutationEffectIsFixedDiAllele(0),
@@ -183,7 +183,7 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _ws(0),
         _mutation_rate(T._mutation_rate),
         _genomic_mutation_rate(T._genomic_mutation_rate),
-        _phenotypes(0),
+//        _phenotypes(0),
         _h2_setTime(0),
         _h2_isBroad(0),
         _pleio_type(0),
@@ -3178,6 +3178,14 @@ bool TTQuanti_continuous::operator!= (const TTrait& T)
     return false;
 }
 // ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+inline unsigned int TTQuanti_continuous::get_allele (int loc, int all) const
+{
+  // no catalog of alleles, we return 0 instead
+  return 0; //_sequence[all][loc];
+}
+// ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_continuous::get_allele_value (int loc, int all) const
@@ -3913,6 +3921,15 @@ void TTQuanti_diallelic::set_allele_bit (unsigned int position, unsigned int all
   _sequence[allele][position] = value;
 }
 
+// ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+inline unsigned int TTQuanti_diallelic::get_allele (int position, int all) const
+{
+  assert(position < (int)_myProto->get_seq_length() && all < 2);
+
+  return (unsigned int)_sequence[all][position];
+}
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------

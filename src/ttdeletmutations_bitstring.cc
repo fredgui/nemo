@@ -670,6 +670,13 @@ double TTDeletMutations_bitstring::get_allele_value (int loc, int all)  const
     else return _myProto->get_effect(0, loc);
   }
 }
+// ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+unsigned int TTDeletMutations_bitstring::get_allele (int loc, int all)  const
+{
+  return (*sequence[all])[loc];
+}
 /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
 // ----------------------------------------------------------------------------------------
 // set_allele_value

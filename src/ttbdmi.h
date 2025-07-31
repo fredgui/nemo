@@ -111,21 +111,30 @@ public:
   void                      inherit_free     (sex_t SEX, bitstring& seq, const bitstring* parent);
   void                      inherit_low      (sex_t SEX, bitstring& seq, const bitstring* parent);
   
-  ///@name Implementations
+  ///@name TraitPrototype Implementation
   ///@{  
   virtual   void            init     () {setParameters();}
   virtual   TTrait*         hatch    ();
   virtual   TraitPrototype* clone    () {return new TProtoBDMI(*this);}
   virtual   trait_t         get_type () const {return _type;}
-  
-  //implements StorageComponent
-  virtual   void            store_data    (BinaryStorageBuffer* saver)
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int             get_phenotype_dimension () {return 1;}
+  /**Returns the number of allele per locus.*/
+  virtual   int             get_allele_number       () {return 2;}
+  /**Returns the number of locus.*/
+  virtual   int             get_locus_number        () {return _num_locus;}
+  ///@}
+  ///@name StorableComponent implementation
+  ///@{
+   virtual   void            store_data    (BinaryStorageBuffer* saver)
   {
     saver->store(&_num_locus, sizeof(int));
     saver->store(&_isHaploid, sizeof(bool));
   }
   virtual   bool            retrieve_data (BinaryStorageBuffer* reader);
-  //implements SimComponent
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
   virtual   bool            setParameters ( );
   virtual   void            loadFileServices ( FileServices* loader );
   virtual   void            loadStatServices ( StatServices* loader );
@@ -203,6 +212,7 @@ public:
     error("calling TT_BDMI::get_sequence()\n");
     return (void**)NULL;
   }
+  virtual   unsigned int    get_allele          (int loc, int all) const;
   virtual   double          get_allele_value    (int loc, int all) const;
   virtual   void            set_allele_value    (unsigned int locus, unsigned int allele, double value);
   virtual   void            show_up             ();

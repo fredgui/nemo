@@ -286,7 +286,7 @@ Metapop* FileServices::getSampledPop ()
 
     patchID = _patch_sampled->get(0, i);
 
-    cout << " --- sampling patch "<< patchID << endl;
+//    cout << " --- sampling patch "<< patchID << endl;
 
     if( _popPtr->size(age_flag, patchID) == 0 ) continue; //skip empty patches
 
@@ -303,7 +303,7 @@ Metapop* FileServices::getSampledPop ()
 
       age = age_idx(_patch_sample_age->get(i, j));
 
-      cout << "   ... in age container "<<age<<" (age flag "<<age_flag<<")\n";
+//      cout << "   ... in age container "<<age<<" (age flag "<<age_flag<<")\n";
 
       if(age_flag & age_t(pow(2,_patch_sample_age->get(i, j)))) {
         subSamplePatch(FEM, age, _patch_sample_size->get(i,j), src_patch, sample_patch);
@@ -342,7 +342,7 @@ void FileServices::subSamplePatch(sex_t SEX, age_idx AGE, unsigned int num, Patc
 
   sample_size = (num <  size ? num : size);
 
-  cout << "   ... SEX = "<<SEX<<"; sample size = "<<sample_size<< "; size of receiving patch container: "<< patch->size(SEX, AGE)<< endl;
+//  cout << "   ... SEX = "<<SEX<<"; sample size = "<<sample_size<< "; size of receiving patch container: "<< patch->size(SEX, AGE)<< endl;
   if( patch->size(SEX, AGE) != 0) fatal("FileServices::subSamplePatch::receiver patch container is not empty before sampling\n");
 
   if( sample_size != 0) {

@@ -78,7 +78,7 @@ class LCE_FileServicesNotifier: public LifeCycleEvent
   TMatrix       _sample_size;
   TMatrix       _sample_age;
 
-  GenotyperFH*  _genotyper;
+  vector< GenotyperFH* >  _genotypers;
 
 public:
   LCE_FileServicesNotifier(); //: LifeCycleEvent("save_files",""), _service(0) { }
@@ -101,35 +101,49 @@ public:
   virtual age_t requiredAgeClass () {return 0;}
 };
 
+// ----------------------------------------------------------------------------------------
+
 // GenotyperFH
 
+// ----------------------------------------------------------------------------------------
+/**FileHandler to write joint genotype files for multiple mappable traits.*/
 class GenotyperFH : public EventFileHandler < LCE_FileServicesNotifier > {
 
-  vector< trait_t >                         _traits; // which traits are selected
-  vector< unsigned int>                     _map_index; // index in trait table of the genetic map
-  multimap< unsigned int, TraitPrototype* > _locposition_map; // holds the mapping of map position to trait
-
-  unsigned int                              _ntrait;
-
-  string                                    _format;
-  string                                    _logtime;
+  vector< trait_t >       _traits; // which traits are selected
+  string                  _format;
+  string                  _logtime;
+  bool                    _is_diallelic;
+  bool                    _trim_loci;
+  double                  _trim_maf;
 
 public:
-  GenotyperFH(LCE_FileServicesNotifier* event) :
-    EventFileHandler(event, ""), _ntrait(0) {}
+  GenotyperFH(LCE_FileServicesNotifier* event) : EventFileHandler(event, "") , _is_diallelic(0), _trim_loci(0), _trim_maf(0) {}
 
   virtual ~GenotyperFH() {}
 
   virtual void FHwrite();
   virtual void FHread (string& filename) {}
 
-  void setTraits(vector< trait_t >& traits);
+  void setTraits           (vector< trait_t >& traits);
 
-  void setFormat(string format) {_format = format;}
+  void setFormat           (string format) {_format = format;}
 
-  void setLogtime(string logtime) {_logtime = logtime;}
+  void setLogtime          (string logtime) {_logtime = logtime;}
 
+  void set_isDiallelic     (bool test) {_is_diallelic = test;}
+
+  void set_trimFixedLoci   (bool test, double maf) {_trim_loci = test; _trim_maf = maf;}
+
+  void prepare_data_table  (vector< vector<double> >& table, vector<string>& col_names);
+  void collate_trait_map_positions (vector< unsigned int >& positions);
+  void prune_data_table    (vector< vector<double> >& table, vector<unsigned int>& positions, vector<string>& col_names);
+  void fill_genotypes      (vector< vector<double> >& table);
+  void fill_snp_genotypes  (vector< vector<double> >& table);
+  void fill_snp_id         (vector< vector<double> >& table);
+  void print_map_positions (ofstream& FH, vector< unsigned int >& positions, vector<string>& col_names);
 };
+
+// ----------------------------------------------------------------------------------------
 
 // LCE_StatFH
 //

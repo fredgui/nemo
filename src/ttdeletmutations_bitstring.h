@@ -141,6 +141,7 @@ public:
   virtual void	  reset                         ( );
   virtual void*   set_trait                     (void* value)           {return NULL;}
   virtual void**  get_sequence                  ( )        const        {return (void**)&sequence[0];}
+  virtual unsigned int    get_allele (int loc, int all) const;
   virtual double  get_allele_value              (int loc, int all) const;
   /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
   virtual void    set_allele_value              (unsigned int locus, unsigned int allele, double value);
@@ -225,8 +226,14 @@ public:
   virtual   TProtoDeletMutations_bitstring*   clone ()      {return new TProtoDeletMutations_bitstring((*this));}
   
   virtual   trait_t                 get_type () const {return DELE;}
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int                     get_phenotype_dimension () {return 1;}
+  /**Returns the number of allele per locus.*/
+  virtual   int                     get_allele_number       () {return 2;}
+  /**Returns the number of locus.*/
+  virtual   int                     get_locus_number        () {return _nb_locus;}
   ///@}
-  ///@name StorageComponent implementation
+  ///@name StorableComponent implementation
   ///@{
   virtual   void                    store_data    (BinaryStorageBuffer* saver);
   

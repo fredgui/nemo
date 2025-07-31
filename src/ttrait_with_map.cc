@@ -32,6 +32,7 @@
 #include "tstring.h"
 #include <algorithm>
 #include <sstream>
+#include <numeric>
 
 GeneticMap TTProtoWithMap::_map;
 
@@ -595,6 +596,31 @@ void TTProtoWithMap::recombine (unsigned long indID)
   
   _map.recombine(MAL);
   _map.recombine(FEM);
+}
+// ----------------------------------------------------------------------------------
+// reset_recombination_pointers
+// ----------------------------------------------------------------------------------
+vector< unsigned int > TTProtoWithMap::get_locus_map_positions ()
+{
+  vector< unsigned int > positions(this->get_locus_number(), 0);
+
+  if( is_mapped() ) {
+
+    unsigned int * map_pos = _map.getLocusPositionTable(this->get_type());
+
+    positions.assign(map_pos, map_pos + this->get_locus_number());
+
+  } else if ( is_mappable() ) {
+    // trait can be placed on the map but has not been placed because of free recombination
+    // generate fake positions:; get a starting position based on the trait index
+    // positions are returned in ~Mbase
+    unsigned int start = (this->get_index()+1) * 10;
+    std::iota(positions.begin(),positions.end(), start);
+    std::transform(positions.begin(), positions.end(), positions.begin(), [](unsigned int i) {return i * 100000;});
+  }
+  // if the trati is non-mappable, then positions remain undefined (all 0)
+
+  return positions;
 }
 // ----------------------------------------------------------------------------------
 // reset_recombination_pointers
