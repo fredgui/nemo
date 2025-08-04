@@ -241,25 +241,18 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
 
   vector< string >  traits = get_parameter("files_genotyper_traits")->getMultiArgs();
 
-  vector< int > trait_index;
-
-  int index;
-
   TraitPrototype* Tproto;
 
   for(unsigned int i = 0; i < traits.size(); i++)  {
 
-    if( (index = _popPtr->getTraitIndex(traits[i].c_str()) ) < 0) {
+    Tproto = _popPtr->getTraitPrototype(traits[i]);
 
+    if( !Tproto )
       return error("Genotyper::cannot find trait \"%s\" among successfully initialized traits.\n", traits[i].c_str());
 
-    }
-
-    if(traits[i] != "ntrl" && traits[i] != "quant" && traits[i] != "delet" && traits[i] != "dmi")
+    if( !Tproto->is_mappable() )
       return error("Genotyper::cannot add the non-mappable trait \"%s\" to the joint genotype output file\n", traits[i].c_str());
 
-
-    trait_index.push_back(index);
   }
 
   // FORMAT ---------------------------------------------------------------------------------
@@ -273,15 +266,16 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
     return error("Genotyper::file format \"%s\" is not a valid option. Check the manual.\n", format.c_str());
 
   // check for di-allelic loci compatible with snp-based format:
-  bool is2all = false;
-  if( format.find("snp") !=  string::npos) {
+  bool is2all = true;
 
-    for(unsigned int i = 0; i < traits.size(); i++)  {
-      // allele number;
-      if (_popPtr->getTraitPrototype(traits[i])->get_allele_number() > 2)
-        return error("Genotyper::trait \"%s\" does not have di-allelic loci as requested by the output format \"%s\"\n", traits[i].c_str(), format.c_str());
-    }
-    is2all = true;
+  for(unsigned int i = 0; i < traits.size(); i++)  {
+    // allele number;
+    is2all &= (_popPtr->getTraitPrototype(traits[i])->get_allele_number() < 3);
+
+  }
+
+  if( !is2all && format.find("snp") !=  string::npos) {
+    return error("Genotyper:: not all traits have di-allelic loci as requested by the output format \"%s\"\n", format.c_str());
   }
 
   // create the genotyper:
@@ -301,10 +295,15 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
       doTrimFixedLoci = false;
     }
 
+    if(format == "genotype") {
+      warning("Genotyper::option \"files_genotyper_trim_maf\" is set but data recorded is allele values (format option \"genotype\"). Not trimming.\n");
+      doTrimFixedLoci = false;
+    }
+
     trim_maf = get_parameter_value("files_genotyper_trim_maf");
 
     if( trim_maf <= 0) {
-      warning("Genotyper::value for option \"files_genotyper_trim_maf\" cannot be used for trimming di-allelic loci.\n");
+      warning("Genotyper::value %f for option \"files_genotyper_trim_maf\" cannot be used for trimming di-allelic loci.\n",trim_maf);
       doTrimFixedLoci = false;
       trim_maf = 0;
     }
@@ -328,13 +327,15 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
     genotyper->set(true, param->isSet(), 1, (param->isSet() ? (int)param->getValue() : 0),
                       0, get_parameter("files_genotyper_dir")->getArg(), this);
 
+  if (format== "genotype")
+    genotyper->set_extension("genotype");
+  else  if (format=="snp_genotype")
+    genotyper->set_extension("snp_geno");
+  else  if (format== "snp_id")
+    genotyper->set_extension("snp_id");
 
   // add it to the container:
   _genotypers.push_back(genotyper);
-
-  // if FileServices has been initiated already, eg after startup, then load the handler now
-  if(_service)
-    _service->attach(genotyper);
 
   return true;
 }
