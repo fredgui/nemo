@@ -361,6 +361,9 @@ void TProtoDeletMutations_bitstring::loadFileServices  (FileServices* loader)
     
     Param* param = get_parameter("delet_genot_logtime");
     
+    if(!param->isSet() )
+      fatal("delet trait::parameter \"delet_genot_logtime\" is required to set the periodicity of the output file\n");
+
     if(param->isMatrix()) {
       
       TMatrix temp;

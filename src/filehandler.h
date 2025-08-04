@@ -116,7 +116,11 @@ public:
     _ReplicateOccurrence(0), _GenerationOccurrence(0),
     _current_replicate(0), _current_generation(0), _ExecRank(0),
     _path(), _extension(ext), _current_filename(), _pop(0)
-    {}
+    {
+      // initialize the generation list to avoid having a non-allocated list
+      _generations.assign(1,0);
+      _genITER = _generations.begin();
+    }
   
   virtual ~FileHandler ( ) { }
   /**Called by notifier during simulation setup, performs file checking.*/

@@ -2978,7 +2978,7 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
     _writer->setOutputOption(get_parameter("quanti_output")->getArg());
 
     if(!get_parameter("quanti_logtime")->isSet())
-      fatal("parameter \"quanti_logtime\" is missing!\n");
+      fatal("quant trait::parameter \"quanti_logtime\" is missing!\n");
 
     Param* param = get_parameter("quanti_logtime");
 
@@ -3015,11 +3015,14 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
 
       Param* param = get_parameter("quanti_freq_logtime");
 
+      if(!param->isSet())
+         fatal("quant trait::parameter \"quanti_freq_logtime\" is missing!\n");
+
       if(param->isMatrix())
         fatal("parameter \"quanti_freq_logtime\" only accepts a single log-time value and not an array of values.\n\
             A single '.qfreq' output file contains the allele frequencies computed every log-time generation.\n");
 
-      logtime = (param->isSet() ? (int)param->getValue() : 0);
+      logtime = (int)param->getValue();
 
       //save multiple generations in a single file:
       _freqExtractor->set(true, true, 1, logtime, 0, get_parameter("quanti_dir")->getArg(),this);
@@ -3042,6 +3045,9 @@ void TProtoQuanti::loadFileServices  (FileServices* loader)
     _ohtaStats = new TTQOhtaStats(this);
 
     Param* param = get_parameter("quanti_ohta_logtime");
+
+    if(!param->isSet())
+       fatal("quant trait::parameter \"quanti_ohta_logtime\" is missing!\n");
 
     if(param->isMatrix()) {
 

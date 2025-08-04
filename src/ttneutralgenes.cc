@@ -193,6 +193,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
   // --- WRITERS ---
   Param* param_logtime = get_parameter("ntrl_output_logtime");
+
   TMatrix logtime_matrix;
   bool logtime_isMatrix = 0;
 
@@ -203,13 +204,16 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
   if( get_parameter("ntrl_save_genotype")->isSet() ) {
 
+    if(!param_logtime->isSet() )
+      fatal("ntrl trait::parameter \"ntrl_output_logtime\" is required to set the periodicity of the output file\n");
+
     writer = new TTNeutralGenesFH(this);
 
     if(logtime_isMatrix)
       writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
 
     else
-      writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+      writer->set(true, param_logtime->isSet(), 1, (int)param_logtime->getValue(), 0, get_parameter("ntrl_output_dir")->getArg(), this);
     //                 rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
 
     // check the output file type
@@ -261,7 +265,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     if(logtime_isMatrix)
       writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-    else writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+    else writer->set(true, param_logtime->isSet(), 1, (int)param_logtime->getValue(), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
     writer->set_write_fct( &TTNeutralGenesFH::write_Fst_i );
 
@@ -282,7 +286,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     if (logtime_isMatrix)
       writer->set_multi(true, true, 1, &logtime_matrix, get_parameter("ntrl_output_dir")->getArg(), this);
     //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-    else writer->set(true, param_logtime->isSet(), 1, (param_logtime->isSet() ? (int)param_logtime->getValue() : 0), 0, get_parameter("ntrl_output_dir")->getArg(), this);
+    else writer->set(true, param_logtime->isSet(), 1, (int)param_logtime->getValue(), 0, get_parameter("ntrl_output_dir")->getArg(), this);
 
     //check validity of output option:
 
@@ -330,6 +334,9 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
 
     Param* param = get_parameter("ntrl_ohta_logtime");
 
+    if(!param->isSet() )
+      fatal("ntrl trait::parameter \"ntrl_ohta_logtime\" is required to set the periodicity of the output file\n");
+
     if(param->isMatrix()) {
 
       TMatrix temp;
@@ -337,7 +344,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
       _ohtaStats->set_multi(true, true, 1, &temp, get_parameter("ntrl_output_dir")->getArg(), this);
 
     } else   //  rpl_per, gen_per, rpl_occ, gen_occ, rank (0), path, self-ref
-      _ohtaStats->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
+      _ohtaStats->set(true, true, 1, (int)param->getValue(),
                    0, get_parameter("ntrl_output_dir")->getArg(),this);
 
     loader->attach(_ohtaStats);

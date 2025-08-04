@@ -50,6 +50,9 @@ extern MPIenv *_myenv;
 // ----------------------------------------------------------------------------------------
 void FileHandler::init ()
 {
+  // this is called after set() is called
+  // so, nothing should be done here that can overwrite user's settings
+
   _pop = _service->get_pop_ptr();
   //check if the occurrences exceed the pop parameters:
   if(_GenerationOccurrence > _pop->getGenerations())
@@ -59,10 +62,7 @@ void FileHandler::init ()
     _ReplicateOccurrence = _pop->getReplicates();
 
   set_path();
-  
-//  if ( _myenv->isMaster() != _isMasterExec ) return;
 
-//  message("     %s*%s\n",get_path().c_str(),get_extension().c_str());
 }
 // ----------------------------------------------------------------------------------------
 // ifExist
@@ -175,15 +175,23 @@ void FileHandler::update()
   
   if ( ( (_isReplicatePeriodic && !(_current_replicate % _ReplicateOccurrence))
         || (_current_replicate == _ReplicateOccurrence) ) ) {
-    if(_isGenerationPeriodic) {
-      if(_GenerationOccurrence != 0) {
+
+    if(_isGenerationPeriodic) { // multiple occurrences are to be expected (at least one)
+
+      if(_GenerationOccurrence != 0) { // periodicity is set
+
         if(!(_current_generation % _GenerationOccurrence) &&  _myenv->isMaster() == _isMasterExec) 
           FHwrite();
-      } else if(_current_generation == (unsigned)(*_genITER)  &&  _myenv->isMaster() == _isMasterExec) {
+
+      } else // periodicity is not set, check the list of generations at which the function is called
+        if(_current_generation == (unsigned)(*_genITER)  &&  _myenv->isMaster() == _isMasterExec) {
+
         FHwrite();
         _genITER++;
+
       }
-    } else if(_current_generation == _GenerationOccurrence &&  _myenv->isMaster() == _isMasterExec)
+    } else // the writer prints data only at one possible generation, no periodicity
+      if(_current_generation == _GenerationOccurrence &&  _myenv->isMaster() == _isMasterExec)
       FHwrite();
   }
 }

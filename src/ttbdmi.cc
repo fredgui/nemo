@@ -199,16 +199,20 @@ void TProtoBDMI::loadFileServices  (FileServices* loader)
     
     Param* param = get_parameter("dmi_logtime");
     
+    if(!param->isSet() )
+      fatal("dmi trait::parameter \"dmi_logtime\" is required to set the periodicity of the output file\n");
+
     if(param->isMatrix()) {
       
       TMatrix temp;
+
       param->getMatrix(&temp);
+
       _writer->set_multi(true, true, 1, &temp, get_parameter("dmi_output_dir")->getArg(), this);
       
     } else {      
       //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
-      _writer->set(true, true, 1, (param->isSet() ? (int)param->getValue() : 0),
-                   0, get_parameter("dmi_output_dir")->getArg(),this);
+      _writer->set(true, true, 1, (int)param->getValue(), 0, get_parameter("dmi_output_dir")->getArg(),this);
     }
     
     loader->attach(_writer);
@@ -718,7 +722,8 @@ void TTBDMI_FH::FHwrite ()
   string filename = get_filename();
   
   ofstream FILE (filename.c_str(), ios::out);
-  
+  std::ios_base::sync_with_stdio(false); // better for writing performances
+
   if(!FILE) fatal("could not open DMI output file\n");
   
   
@@ -789,6 +794,11 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
   const bitstring* seq;
   Individual *ind;
   TT_BDMI* trait;
+
+  ind = patch->get(FEM,age_idx(0),0);
+
+  trait = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex));
+
   for (unsigned int j = 0, size = patch->size(SEX, AGE); j < size; ++j) {
     
     FH<<patch->getID()+1<<" ";
