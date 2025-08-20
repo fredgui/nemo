@@ -798,6 +798,7 @@ void TTNeutralGenesFH::write_TAB ()
 #endif
 
   ofstream FILE (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!FILE) fatal("could not open TAB output file!!\n");
 
@@ -897,6 +898,7 @@ void TTNeutralGenesFH::write_PLINK ()
 
   // the PED file -------------------------------------------------------------------------
   ofstream PED (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!PED) fatal("could not open plink .ped output file!!\n");
 
@@ -1054,6 +1056,7 @@ void TTNeutralGenesFH::write_FSTAT ()
 #endif
 
   ofstream FILE (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!FILE) fatal("could not open FSTAT output file!!\n");
 
@@ -1137,6 +1140,7 @@ void TTNeutralGenesFH::write_GENEPOP ()
 #endif
 
   ofstream FILE (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!FILE) fatal("could not open FSTAT output file!!\n");
 
@@ -2014,6 +2018,7 @@ void TTNOhtaStats::FHwrite()
 
   //open file for writing
   FILE.open(filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!FILE) fatal("Trait neutral could not open output file: \"%s\"\n",filename.c_str());
 

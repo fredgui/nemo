@@ -228,7 +228,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
     		       prefix.c_str(), length, _numLoci, prefix.c_str());
     }
 
-    if( !setRecombinationMapNonRandom(&tmp_varmatx) ) return false;
+    if( !setRecombinationMapNonRandom(tmp_varmatx) ) return false;
     
     map_set = true;
   }
@@ -362,7 +362,7 @@ bool TTProtoWithMap::setNumLociPerChromosome (string prefix)
 //---------------------------------------------------------------------------------------------
 // recombination map
 //---------------------------------------------------------------------------------------------
-bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >* lociPositions)
+bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >& lociPositions)
 {
   assert(_lociMapPositions == NULL);
 
@@ -374,7 +374,7 @@ bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >* loc
   for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
 
     for(unsigned int j = 0; j < _numLociPerChrmsm[i]; j++){
-      _lociMapPositions[stride + j] = (unsigned int)(*lociPositions)[i][j];
+      _lociMapPositions[stride + j] = (unsigned int)lociPositions[i][j];
 //          cout << _lociMapPositions[stride + j]<<" ";
     }
     stride += _numLociPerChrmsm[i];

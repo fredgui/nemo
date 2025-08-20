@@ -5992,6 +5992,8 @@ void TTQuantiFH::write_TABLE()
   std::string filename = get_filename();
 
   std::ofstream FILE (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
+
 
   if(!FILE) fatal("could not open \"%s\" output file!!\n",filename.c_str());
 
@@ -6185,6 +6187,7 @@ void TTQuantiFH::write_PLINK ()
 
   // the PED file -------------------------------------------------------------------------
   ofstream PED (filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!PED) fatal("could not open plink .ped output file!!\n");
 
@@ -6214,6 +6217,7 @@ void TTQuantiFH::write_PLINK ()
     filename = get_path() + this->get_service()->getGenerationReplicateFileName() + "-quanti.fam";
 
     ofstream FAM (filename.c_str(), ios::out);
+    std::ios_base::sync_with_stdio(false); // better for writing performances
 
     if(!FAM) fatal("could not open plink .fam output file!!\n");
 
@@ -6724,6 +6728,7 @@ void TTQFreqExtractor::FHwrite()
 
     //open for writing
     FILE.open(filename.c_str(), ios::out);
+    std::ios_base::sync_with_stdio(false); // better for writing performances
 
 #ifdef _DEBUG_
   message("TTQFreqExtractor::FHwrite (%s)\n",filename.c_str());
@@ -6981,6 +6986,7 @@ void TTQOhtaStats::FHwrite()
 
   //open file for writing
   FILE.open(filename.c_str(), ios::out);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
 
   if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
 

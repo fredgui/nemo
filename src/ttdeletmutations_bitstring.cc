@@ -1131,7 +1131,8 @@ void TTDeletMutBitstrFH::FHwrite()
 #endif
   
   ofstream FILE (filename.c_str(), ios::out);
-  
+  std::ios_base::sync_with_stdio(false); // better for writing performances
+
   if(!FILE) fatal("could not open DELET output file!!\n");
   
   //FILE<<patchNbr<<" "<<nb_locus<<" "<<2<<" "<<1<<"\n";
