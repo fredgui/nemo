@@ -239,7 +239,7 @@ public:
   
   bool setRecombinationMapRandom ();
   
-  bool setRecombinationMapNonRandom (vector< vector<double> >* lociPositions);
+  bool setRecombinationMapNonRandom (vector< vector<double> >& lociPositions);
   
   bool setRecombinationMapFixed ();
   

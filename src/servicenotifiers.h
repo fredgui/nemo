@@ -110,6 +110,7 @@ public:
 class GenotyperFH : public EventFileHandler < LCE_FileServicesNotifier > {
 
   vector< trait_t >       _traits; // which traits are selected
+  vector< unsigned int >  _trait_index;
   string                  _format;
   string                  _logtime;
   bool                    _is_diallelic;
@@ -126,6 +127,8 @@ public:
 
   void setTraits           (vector< trait_t >& traits);
 
+  void setTraitIndex       (vector< unsigned int>& indices);
+
   void setFormat           (string format) {_format = format;}
 
   void setLogtime          (string logtime) {_logtime = logtime;}
@@ -134,12 +137,11 @@ public:
 
   void set_trimFixedLoci   (bool test, double maf) {_trim_loci = test; _trim_maf = maf;}
 
-  void prepare_data_table  (vector< vector<double> >& table, vector<string>& col_names);
-  void collate_trait_map_positions (vector< unsigned int >& positions);
-  void prune_data_table    (vector< vector<double> >& table, vector<unsigned int>& positions, vector<string>& col_names);
-  void fill_genotypes      (vector< vector<double> >& table);
-  void fill_snp_genotypes  (vector< vector<double> >& table);
-  void fill_snp_id         (vector< vector<double> >& table);
+  void prepare_data_table  (map< unsigned int, vector<unsigned int> >& trait_locus, vector<string>& col_names);
+  void collate_trait_map_positions (vector< unsigned int >& positions, map< unsigned int, vector<unsigned int> >& table);
+  void print_genotypes     (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_snp_genotypes (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_snp_id        (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
   void print_map_positions (ofstream& FH, vector< unsigned int >& positions, vector<string>& col_names);
 };
 
