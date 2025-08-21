@@ -946,14 +946,17 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
   // build table:
   _trait_locus_table.assign(_pleio_matx.ncols(),vector<unsigned int>()); //trait X locus table, size of each row unknown yet
 
-  unsigned int pos = 1;  //because '0' is for no-effect of locus i on trait j
+  unsigned int PD = 0, pos = 1;  //pos = 1 because '0' is for no-effect of locus i on trait j
 
   for(unsigned int i = 0; i < _pleio_matx.nrows(); ++i){
+    // check that at least one trait is affected for each locus (row)
+    PD = 0;
     for(unsigned int j = 0; j < _pleio_matx.ncols(); ++j){
 
       if(_pleio_matx.get(i,j) == 1){
         temp_table[j][i] = pos;      // pos is the array index in the sequence where the allelic value will be located
         pos++;
+        PD++;
         _trait_locus_table[j].push_back(i);  //add locus ID if that locus affects trait j
       }
       else if(_pleio_matx.get(i,j) == 0){
@@ -961,6 +964,9 @@ bool TProtoQuanti:: setMutationModel_var_pleio ()
       }
       else return error("quant::\"quanti_pleio_matrix\" must only contain 0s and 1s \n");
     }
+
+    if(PD == 0)
+      return error("quanti_pleio_matrix has only 0's for locus %i. Loci must affect at least one trait.\n", i+1);
   }
 
 #ifdef _DEBUG_
