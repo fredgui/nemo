@@ -1,4 +1,4 @@
-/** $Id: tmatrix.h,v 1.12 2016-09-28 14:58:43 fred Exp $
+/** 
  *
  *  @file tmatrix.h
  *  Nemo2

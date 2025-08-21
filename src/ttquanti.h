@@ -720,34 +720,26 @@ private:
 // ------------------------------------------------------------------------------
 class TTQuantiSH : public TraitStatHandler<TProtoQuanti, TTQuantiSH> {
 
-  double _VaH;
-  double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar,*_eigval,**_eigvect, *_meanEffectSize;
+  double *_meanP, *_meanG, *_Va, *_Vg, *_Vb, *_Vp, *_covar;
   double **_pmeanP, **_pmeanG, **_pVa, **_pVp, **_pcovar, **_peigval, **_peigvect;
-  double **_pmeanL, **_pVaL, **_pmeanEpiL;
-
+  bool _eVar;
 
   unsigned int _num_locus, _num_trait, _patchNbr;
-  bool _eVar, _epistats, _alleleStats;
-
-  set< long int > *_uniqueEffectSizes;
-  map<long int, int> *_countUniqueEffects;
 
   gsl_matrix *_G, *_evec;
   gsl_vector *_eval;
   gsl_eigen_symmv_workspace *_ws;
   
-  DataTable< double > _phenoTable, _genoTable, _lociTable, _lociRefTable;
+  DataTable< double > _phenoTable, _genoTable;
   unsigned int _table_set_gen, _table_set_age, _table_set_repl;
 
 public:
 
     TTQuantiSH(TProtoQuanti* TP) 
     : TraitStatHandler<TProtoQuanti, TTQuantiSH> (TP), 
-    _VaH(0), _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0), _eigval(0), _eigvect(0), _meanEffectSize(0),
-    _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0), _pmeanL(0), _pVaL(0), _pmeanEpiL(0),
-    _num_locus(0), _num_trait(0),_patchNbr(0), _eVar(0), _epistats(0), _alleleStats(0),
-    _uniqueEffectSizes(0), _countUniqueEffects(0),
-    _G(0), _evec(0),_eval(0),_ws(0),
+    _meanP(0), _meanG(0), _Va(0), _Vg(0), _Vb(0), _Vp(0), _covar(0),
+    _pmeanP(0), _pmeanG(0), _pVa(0), _pVp(0), _pcovar(0), _peigval(0), _peigvect(0),
+    _eVar(0), _num_locus(0), _num_trait(0),_patchNbr(0), _G(0), _evec(0),_eval(0),_ws(0),
     _table_set_gen(999999), _table_set_age(999999), _table_set_repl(999999)
     {}
   
@@ -760,9 +752,6 @@ public:
   virtual bool setStatRecorders    (std::string& token);
 
   void addQuanti                   (age_t AGE);
-  void addEigen                    (age_t AGE);
-  void addEigenValues              (age_t AGE);
-  void addEigenVect1               (age_t AGE);
   void addQuantiPerPatch           (age_t AGE);
   void addAvgPerPatch              (age_t AGE);
   void addGenotPerPatch            (age_t AGE);
@@ -771,10 +760,7 @@ public:
   void addEigenPerPatch            (age_t AGE);
   void addEigenValuesPerPatch      (age_t AGE);
   void addEigenVect1PerPatch       (age_t AGE);
-  void addEigenStatsPerPatcg       (age_t AGE);
   void addSkewPerPatch             (age_t AGE);
-  void addQuantiEpistasis          (age_t AGE);
-  void addEffectStats              (age_t AGE);
 
   void   setDataTables             (age_t AGE);
   void   setAdultStats             ( ) {setStats(ADULTS);}
@@ -788,11 +774,6 @@ public:
   double getVp                     (unsigned int i) {return _Vp[i];}
   double getQst                    (unsigned int i) {return _Vb[i]/(_Vb[i]+2*_Va[i]);}
   double getCovar                  (unsigned int i) {return _covar[i];}
-  double getEigenValue             (unsigned int i) {return _eigval[i];}
-  double getEigenVectorElt         (unsigned int t1, unsigned int t2) {return _eigvect[t2][t1];}//eigenvectors arranged column-wise
-  double getVaH                    () {return _VaH;}
-  double getNbAlleles              (unsigned int i) {return double(_uniqueEffectSizes[i].size()/_num_locus);}
-  double getMeanEffectSize         (unsigned int i) {return _meanEffectSize[i];}
 
   double getMeanGenotPerPatch      (unsigned int i, unsigned int p) {return _pmeanG[i][p];}
   double getMeanPhenotPerPatch     (unsigned int i, unsigned int p) {return _pmeanP[i][p];}
