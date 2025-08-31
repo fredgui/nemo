@@ -145,7 +145,7 @@ TProtoQuanti::TProtoQuanti() :
 //  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
 //  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
 //  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
-  add_parameter("quanti_epistatic_coefs", MAT, false, false, 0, 0, 0);
+  add_parameter("quanti_epistatic_effects", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("quanti");
@@ -716,7 +716,7 @@ bool TProtoQuanti::setEpistasisParameters()
 
   // set epistatic coefficients:
 
-  if(get_parameter("quanti_epistatic_coefs")->isSet()) {
+  if(get_parameter("quanti_epistatic_effects")->isSet()) {
 
     _num_epi_coefs = nChooseK(_num_locus, 2);
 
@@ -728,14 +728,14 @@ bool TProtoQuanti::setEpistasisParameters()
 
     TMatrix readEpiCoefs;
 
-    get_parameter("quanti_epistatic_coefs")->getMatrix(&readEpiCoefs);
+    get_parameter("quanti_epistatic_effects")->getMatrix(&readEpiCoefs);
 
     if(readEpiCoefs.nrows() > 1)
-      return error("\"quanti_epistatic_coefs\" must be an array, i.e., have one row only\n");
+      return error("\"quanti_epistatic_effects\" must be an array, i.e., have one row only\n");
 
     if(readEpiCoefs.ncols() > _num_epi_coefs){
 
-      return error("The number of epistatic coefficients provided with \"quanti_epistatic_coefs\
+      return error("The number of epistatic coefficients provided with \"quanti_epistatic_effects\
 must be at least equal the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
 
     }
