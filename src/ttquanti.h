@@ -514,7 +514,7 @@ public:
   double*                   getMutationEffectBivariateGaussianLocSpec    (unsigned int loc);
   double*                   getMutationEffectUnivariateGaussianLocSpec   (unsigned int loc);
 
-  double*                   getMutationEffectUnivariateDiallelic  (unsigned int loc);
+//  double*                   getMutationEffectUnivariateDiallelic  (unsigned int loc);
   double*                   getMutationEffectBivariateDiallelic   (unsigned int loc);
   double*                   getMutationEffects                    (unsigned int loc) {
     return (this->* _getMutationValues)(loc);

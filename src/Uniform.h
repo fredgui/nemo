@@ -88,12 +88,15 @@ public:
 
     stream->init_sprng( _myenv->workerRank(), _myenv->workerCount()+1, seed, SPRNG_DEFAULT );
 
-//    message("--- initialized the SPRNG random generator on rank %i\n", _myenv->workerRank());
-//
-//    stream->print_sprng();
-//
-//    message("--- process %i random number: %.14f\n", _myenv->workerRank(), stream->sprng());
-  
+
+#ifdef DEBUG_MPI
+    message("--- initialized the SPRNG random generator on rank %i\n", _myenv->workerRank());
+
+    stream->print_sprng();
+
+    message("--- process %i random number: %.14f\n", _myenv->workerRank(), stream->sprng());
+#endif
+
 #elif defined(HAS_GSL)
     
     init_gsl( gsl_rng_mt19937, seed );

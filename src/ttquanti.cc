@@ -736,7 +736,7 @@ bool TProtoQuanti::setEpistasisParameters()
     if(readEpiCoefs.ncols() > _num_epi_coefs){
 
       return error("The number of epistatic coefficients provided with \"quanti_epistatic_effects\
-must be at least equal the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
+must be at least equal to the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
 
     }
 
@@ -2363,11 +2363,11 @@ double* TProtoQuanti::getMutationEffectUnivariateGaussianLocSpec   (unsigned int
 // ----------------------------------------------------------------------------------------
 // getMutationEffectUnivariateDiallelic
 // ----------------------------------------------------------------------------------------
-double* TProtoQuanti::getMutationEffectUnivariateDiallelic   (unsigned int loc)
-{
-  _effects_bivar[0] = _allele_value.get(loc, RAND::RandBool());
-  return &_effects_bivar[0];
-}
+//double* TProtoQuanti::getMutationEffectUnivariateDiallelic   (unsigned int loc)
+//{
+//  _effects_bivar[0] = _allele_value.get(loc, RAND::RandBool());
+//  return &_effects_bivar[0];
+//}
 // ----------------------------------------------------------------------------------------
 // getMutationEffectBivariateDiallelic
 // ----------------------------------------------------------------------------------------
@@ -2587,7 +2587,6 @@ inline void TProtoQuanti::mutate_nill (TTQuanti* ind)
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_no_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
   unsigned int NbMut = get_num_mutations(); //(unsigned int)RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all;
   double *effects;
@@ -2603,14 +2602,12 @@ inline void TProtoQuanti::mutate_no_pleio (TTQuanti* ind)
     NbMut--;
   }
 
-//  cout<<" TProtoQuanti::mutate_noHC::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_full_pleio
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_full_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_noHC_var_pleio\n";
   unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
@@ -2631,15 +2628,12 @@ inline void TProtoQuanti::mutate_full_pleio (TTQuanti* ind)
     NbMut--;
   }
 
-//  cout<<" TProtoQuanti::mutate_noHC::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_var_pleio
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_var_pleio\n";
-
   unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
@@ -2660,15 +2654,12 @@ inline void TProtoQuanti::mutate_var_pleio (TTQuanti* ind)
 
     NbMut--;
   }
-
-//  cout<<" TProtoQuanti::mutate_var_pleio::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_inplace_no_pleio
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_inplace_full_pleio\n";
   unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all;
   double *effects;
@@ -2683,15 +2674,12 @@ inline void TProtoQuanti::mutate_inplace_no_pleio (TTQuanti* ind)
 
     NbMut--;
   }
-
-//  cout<<" TProtoQuanti::mutate_inplace_full_pleio::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_inplace_full_pleio
 // ----------------------------------------------------------------------------------------
 inline void TProtoQuanti::mutate_inplace_full_pleio (TTQuanti* ind)
 {
-//  cout<<" TProtoQuanti::mutate_inplace_full_pleio\n";
   unsigned int NbMut = get_num_mutations();  //RAND::Poisson(_genomic_mutation_rate);
   unsigned int mut_locus, mut_all, pos;
   double *effects;
@@ -2711,8 +2699,6 @@ inline void TProtoQuanti::mutate_inplace_full_pleio (TTQuanti* ind)
 
     NbMut--;
   }
-
-//  cout<<" TProtoQuanti::mutate_inplace_full_pleio::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // mutate_inplace_var_pleio
