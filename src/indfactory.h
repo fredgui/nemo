@@ -84,6 +84,29 @@ public:
    **/
   Individual*             getNewIndividual() {return makeNewIndividual(NULL,NULL,MAL,0);}
   
+  /**Creates an individual from existing pointer with new ID.
+   * A new pointer is generated if newind is NULL, by calling the other version of makeNewIndividual
+   * No inheritance or mutations on the trait sequences are done.
+   * Returns the individual after a call to decorateNewIndividual() which sets the internal state of the individual.
+   * @param newing ptr to new individual
+   * @param mother ptr to the mother
+   * @param father ptr to the father
+   * @param sex gender of the individual
+   * @param homepatch ID of the Patch where this individual is born, usually the current position in the Metapop::vPatch array.
+   **/
+  Individual*             makeNewIndividual           (Individual* newind, Individual* mother, Individual* father, sex_t sex, unsigned short homepatch);
+
+  /**Sets the internals of a new individual with pointers to parents, sex and home ID set.
+    * No inheritance or mutations on the trait sequences are done here (see makeOffsprg for that).
+    * If newing is NULL, then 'makeNewIndividual() is called to generate a new pointer.
+    * @param newind ptr to the new individual
+    * @param mother ptr to the mother
+    * @param father ptr to the father
+    * @param sex gender of the individual
+    * @param homepatch ID of the Patch where this individual is born, usually the current position in the Metapop::vPatch array.
+    **/
+   Individual*             decorateNewIndividual       (Individual* newind, Individual* mother, Individual* father, sex_t sex, unsigned short homepatch);
+
   /**Creates an individual with pointers to parents, sex and home ID set but no genetic data.
    * No inheritance or mutations on the trait sequences are done.
    * Sets the pedigree class of the individual.

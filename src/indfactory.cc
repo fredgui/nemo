@@ -149,6 +149,56 @@ TraitPrototype* IndFactory::getTraitPrototype (trait_t type)
 // ----------------------------------------------------------------------------------------
 // makeNewIndividual
 // ----------------------------------------------------------------------------------------
+Individual* IndFactory::makeNewIndividual(Individual* newind, Individual* mother, Individual* father,
+    sex_t sex, unsigned short homepatch)
+{
+
+  if(!newind) {
+    if(RecyclingPOOL.empty()) {
+      //create new Individual by cloning the proto-individual
+      newind = _protoIndividual.clone();
+      //allocate memory for the traits' sequences:
+      newind->init();
+    } else {
+      //recycle an Individual from the POOL
+      newind = RecyclingPOOL[0];
+      RecyclingPOOL.pop_front();
+      newind->reset();
+      newind->setID(Individual::currentID++);
+    }
+  } else {
+    //new individual exists and is passed as argument (in-place creation from existing pointer in patch container)
+    newind->reset();
+    newind->setID(Individual::currentID++);
+  }
+
+  return decorateNewIndividual(newind, mother, father, sex, homepatch);
+}
+// ----------------------------------------------------------------------------------------
+// decorateNewIndividual
+// ----------------------------------------------------------------------------------------
+Individual* IndFactory::decorateNewIndividual(Individual* newind, Individual* mother, Individual* father,
+    sex_t sex, unsigned short homepatch)
+{
+  if(!newind) return makeNewIndividual(newind, mother, father, sex, homepatch);
+
+  newind->setAge(0);
+  newind->setSex(sex);
+  newind->setHome(homepatch);
+
+  if(mother != NULL && father != NULL) {
+    newind->setFatherID(father->getID());
+    newind->setMotherID(mother->getID());
+    newind->setFather(father);
+    newind->setMother(mother);
+    newind->setPedigreeClass(mother, father);
+  }
+
+  return newind;
+}
+// ----------------------------------------------------------------------------------------
+// makeNewIndividual
+// ----------------------------------------------------------------------------------------
 Individual* IndFactory::makeNewIndividual(Individual* mother, Individual* father, sex_t sex, unsigned short homepatch)
 {
   Individual* newind;
