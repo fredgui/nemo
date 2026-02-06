@@ -150,6 +150,7 @@ inline void TTQuanti_diallelic_bitstring::init ()
 
   _phenotypes = new double [_myProto->get_num_traits()];
 
+  memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -294,6 +295,9 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
 
@@ -445,6 +449,10 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
+
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
 
@@ -606,6 +614,9 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
 

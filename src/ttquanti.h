@@ -1,4 +1,4 @@
-/** $Id: ttquanti.h,v 1.20 2018/09/28 14:50:35 fred Exp $
+/*
 *
 *  @file ttquanti.h
 *  Nemo2
@@ -582,8 +582,6 @@ public:
   virtual   void            loadStatServices ( StatServices* loader );
   virtual   bool            resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   ///@}
-  
-  //implementation of StorableComponent:
 
 protected:
   
@@ -660,11 +658,6 @@ private:
 
   // EPISTASIS
   bool                      _epistasis;
-//  double                    _epistatic_mean,
-//                            _epistatic_variance,
-//                            _epistatic_prop_large,
-//                            _epistatic_large_mean,
-//                            _epistatic_large_variance;
   unsigned int              _num_epi_coefs;
   TMatrix                   _epistatic_coefs_matrix;
   TMatrix                   _epistatic_coefs_indices;

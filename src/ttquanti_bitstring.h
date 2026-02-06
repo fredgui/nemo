@@ -52,8 +52,8 @@ public:
 
   virtual ~TTQuanti_diallelic_bitstring () {reset();}
 
-  virtual bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
-  virtual void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
+  virtual bool              get_allele_bit (unsigned int position, unsigned int allele) const;
+  virtual void              set_allele_bit (unsigned int position, unsigned int allele, bool value);
   void                      set_bit_sequence (const bitstring* inseq);
   const bitstring&          get_bit_sequence (bool chromosome) const
                                {return _sequence[chromosome];}

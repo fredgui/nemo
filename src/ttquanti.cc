@@ -1,4 +1,4 @@
-/** $Id: ttquanti.cc,v 1.38 2018/09/12 12:32:31 fred Exp $
+/*
  *
  *  @file ttquanti.cc
  *  Nemo2
@@ -74,7 +74,6 @@ TProtoQuanti::TProtoQuanti() :
         _ws(0),
         _mutation_rate(0),
         _genomic_mutation_rate(0),
-//        _phenotypes(0),
         _doInitMutation(0),
         _mutationVarianceIsLocusSpecific(0),
         _mutationEffectIsFixedDiAllele(0),
@@ -87,11 +86,6 @@ TProtoQuanti::TProtoQuanti() :
         _sizeofLocusType(0),
         _eVariance(0),
         _epistasis(false),
-//        _epistatic_mean(0),
-//        _epistatic_variance(0),
-//        _epistatic_prop_large(0),
-//        _epistatic_large_mean(0),
-//        _epistatic_large_variance(0),
         _num_epi_coefs(0),
         _inherit_fun_ptr(0),
         _mutation_func_ptr(0),
@@ -140,11 +134,6 @@ TProtoQuanti::TProtoQuanti() :
   add_parameter("quanti_dominance_effects", DBL, false, false, 0, 0, 0);
 
   //epsistasis
-//  add_parameter("quanti_epistatic_mean",DBL,false,false,0,0,0);
-//  add_parameter("quanti_epistatic_variance",DBL,false,false,0,0,0);
-//  add_parameter("quanti_epistatic_prop_large",DBL,false,false,0,0,0);
-//  add_parameter("quanti_epistatic_large_mean",DBL,false,false,0,0,0);
-//  add_parameter("quanti_epistatic_large_variance",DBL,false,false,0,0,0);
   add_parameter("quanti_epistatic_effects", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
@@ -183,7 +172,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _ws(0),
         _mutation_rate(T._mutation_rate),
         _genomic_mutation_rate(T._genomic_mutation_rate),
-//        _phenotypes(0),
         _h2_setTime(0),
         _h2_isBroad(0),
         _pleio_type(0),
@@ -196,11 +184,6 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _sizeofLocusType(T._sizeofLocusType),
         _eVariance(0),
         _epistasis(T._epistasis),
-//        _epistatic_mean(T._epistatic_mean),
-//        _epistatic_variance(T._epistatic_variance),
-//        _epistatic_prop_large(T._epistatic_prop_large),
-//        _epistatic_large_mean(T._epistatic_large_mean),
-//        _epistatic_large_variance(T._epistatic_large_variance),
         _num_epi_coefs(T._num_epi_coefs),
         _inherit_fun_ptr(0),
         _mutation_func_ptr(0),
@@ -288,7 +271,7 @@ bool TProtoQuanti::setParameters()
 
     _diallele_datatype = get_parameter("quanti_diallele_datatype")->getArg();
 
-    if(_diallele_datatype != "byte" && _diallele_datatype != "bitstring")
+    if(_diallele_datatype != "byte" && _diallele_datatype != "bit")
       return error("\"quanti_diallele_datatype\" has options \"byte\" or \"bitstring\"\n");
   }
   else
@@ -417,22 +400,6 @@ bool TProtoQuanti::setParameters()
 
   }
 
-//  switch( _dominance_model) {
-//
-//  case 0: // no dominance, reset pointers to additive case
-//    _set_genotype_func_ptr = &TProtoQuanti::set_genotype_value_additive;
-//    _getGenotypeWithDominance = 0;
-//    break;
-//
-//  case 1:  // h dominance model
-//    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_h;
-//    break;
-//
-//  case 2: // k dominance model
-//    _getGenotypeWithDominance = &TProtoQuanti::get_genotype_dominance_k;
-//
-//    break;
-//  }
 
 
   //---------------------------------------------------------------------------------------
@@ -1210,6 +1177,16 @@ bool TProtoQuanti:: setMutationModel_no_pleio ()
   } else
     _mutation_func_ptr = &TProtoQuanti::mutate_inplace_no_pleio;
 
+//-----------------------------------------------------------------------------------------
+// ADDITIONAL CHECKS
+
+  if(_paramSet->isSet("quanti_mutation_correlation"))
+    warning("quant trait::\"quanti_mutation_correlation\" has no effect on non-pleiotropic loci, it can be removed.\n");
+
+  if(_paramSet->isSet("quanti_pleio_matrix"))
+    warning("quant trait::\"quanti_pleio_matrix\" has no effect on non-pleiotropic loci, it can be removed.\n");
+
+
   return true;
 }
 // ----------------------------------------------------------------------------------------
@@ -1333,9 +1310,6 @@ bool TProtoQuanti::setDiallelicMutationModel ()
 
       if (tmp.nrows() == 1) { // only 'a' is provided
 
-//        if(_allele_model != 1) // not the diallelic_symmetrical model
-//          return error("\"quanti_allele_value\" must hold the two alternative allelic values at\
-// the quantitative loci with model \"diallelic_asymmetrical\". Only one value is currently provided.");
 
         if(_allele_model == 1) { // store +a and -a allelic values, with +a at position 0
           for (unsigned i = 0; i < _num_locus; ++i) {
@@ -1363,9 +1337,6 @@ bool TProtoQuanti::setDiallelicMutationModel ()
 
       } else if (tmp.nrows() == 2) { // store A and a allelic values, a != -A
 
-//        if(_allele_model != 2) // not the diallelic_asymmetrical model
-//          return error("\"quanti_allele_value\" should hold only one of the alternative allelic values at\
-// the quantitative loci with model \"diallelic\". Two values per locus are currently provided.");
 
         for (unsigned i = 0; i < _num_locus; ++i) {
 
@@ -2836,7 +2807,7 @@ TTQuanti* TProtoQuanti::hatch()
         kid = new TTQuanti_diallelic_bitstring_no_pleio();
       }
 
-    } else { // continious
+    } else { // continuous
 
       if(_epistasis)
         kid = new TTQuanti_continuous_no_pleio_epistasis();
@@ -3036,11 +3007,9 @@ inline void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
 // ----------------------------------------------------------------------------------------
 inline void TTQuanti::set_value ()
 {
-//  cout<<" TTQuanti::set_value\n";
   for (unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
-    _phenotypes[i] = _myProto->get_phenotypic_value(this, i); //(_myProto->*_myProto->_set_trait_value_func_ptr)(this, i);
+    _phenotypes[i] = _myProto->get_phenotypic_value(this, i);
   }
-//  cout<<" TTQuanti::set_value::end\n";
 }
 // ----------------------------------------------------------------------------------------
 // get_phenotype
@@ -3147,12 +3116,12 @@ inline void TTQuanti_continuous::init ()
   _sequence[0] = new double [ _myProto->get_seq_length()];
   _sequence[1] = new double [ _myProto->get_seq_length()];
 
-  memset(_sequence[0], 0, _myProto->get_seq_length());
-  memset(_sequence[1], 0, _myProto->get_seq_length());
+  memset(_sequence[0], 0, _myProto->get_seq_length()*sizeof(double));
+  memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(double));
 
   _phenotypes = new double [_myProto->get_num_traits()];
 
-  memset(_phenotypes, 0.0, _myProto->get_num_traits());
+  memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -3223,7 +3192,6 @@ inline double TTQuanti_continuous_full_pleio::get_additive_genotype (const unsig
   }
 
   return genotype;
-//  return _myProto->set_genotype_value_additive_full_pleio((const double**)get_sequence(), trait);
 }
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
@@ -3486,13 +3454,13 @@ inline void TTQuanti_continuous_var_pleio::init_sequence ()
 
   for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t){ // process trait-wise
 
-    myinit = _myProto->get_init_value(t) / (2*_myProto->get_num_locus(t)); //(2 * ttable[i].size()); //divide by num loci affecting that trait
+    myinit = _myProto->get_init_value(t) / (2*_myProto->get_num_locus(t)); //divide by num loci affecting that trait
 
     initSD = sqrt(_myProto->get_init_variance(t)/(2*_myProto->get_num_locus(t)));
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(t); ++i){
       _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = myinit;
-      _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = myinit; //ttable[i][j]
+      _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = myinit;
     }
     //add a random deviate to initial additive effect
     if(_myProto->get_doInitMutation() == 2) {
@@ -3652,7 +3620,6 @@ inline void TTQuanti_continuous_no_pleio::init_sequence ()
     initSD = sqrt(_myProto->get_init_variance(i)/(2*_myProto->get_num_locus(i)));
 
     for(unsigned int j = 0, pos = _myProto->get_locus_seq_pos(0, i); j < _myProto->get_num_locus(i); ++j, ++pos){
-      //cout << "\t_init_value after after: " << myinit << endl;
       _sequence[0][ pos ] = myinit;
       _sequence[1][ pos ] = myinit;
     }
@@ -3766,12 +3733,12 @@ inline void TTQuanti_diallelic::init ()
   _sequence[0] = new unsigned char [_myProto->get_seq_length()];
   _sequence[1] = new unsigned char [_myProto->get_seq_length()];
 
-  memset(_sequence[0], 0, _myProto->get_seq_length());
-  memset(_sequence[1], 0, _myProto->get_seq_length());
+  memset(_sequence[0], 0, _myProto->get_seq_length()*sizeof(unsigned char));
+  memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(unsigned char));
 
   _phenotypes = new double [_myProto->get_num_traits()];
 
-  memset(_phenotypes, 0.0, _myProto->get_num_traits());
+  memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -4007,8 +3974,9 @@ inline void TTQuanti_diallelic_no_pleio::init_sequence ()
 
   if (_myProto->get_doInitMutation() == 0){
 
-    memset(_sequence[0], 0, _myProto->get_seq_length());
-    memset(_sequence[1], 0, _myProto->get_seq_length());
+    // initialize with ancestral allele
+    memset(_sequence[0], 0, _myProto->get_seq_length()*sizeof(unsigned char));
+    memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(unsigned char));
 
   } else  if (_myProto->get_doInitMutation() == 1) {
 
@@ -4027,12 +3995,12 @@ inline void TTQuanti_diallelic_no_pleio::init_sequence ()
 
       // no need to set to 0 since it was initialized that way
       if (i % 2 == 0){
-        _sequence[0][ i ] = 0; //_myProto->get_allele_value(i, 0); //set with the positive allele value
-        _sequence[1][ i ] = 0; //_myProto->get_allele_value(i, 0);
+        _sequence[0][ i ] = 0;
+        _sequence[1][ i ] = 0;
       }
       else { // odd locus
-        _sequence[1][ i ] = 1; // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
-        _sequence[0][ i ] = 1; // = _myProto->get_allele_value(i, 1);
+        _sequence[1][ i ] = 1;
+        _sequence[0][ i ] = 1;
       }
     }
   }
@@ -4158,7 +4126,6 @@ inline void TTQuanti_diallelic_full_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
-  // option 0; check which allele index needs to be set from init value matrix
   if (_myProto->get_doInitMutation() == 0){
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
@@ -4182,12 +4149,12 @@ inline void TTQuanti_diallelic_full_pleio::init_sequence ()
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // even locus
         if (i % 2 == 0){
-          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 0; //_myProto->get_allele_value(i, 0); //set with the positive allele value
-          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 0; //_myProto->get_allele_value(i, 0);
+          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 0;
+          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 0;
         }
         else { // odd locus
-          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 1; // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
-          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 1; // = _myProto->get_allele_value(i, 1);
+          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 1;
+          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 1;
         }
       }
 
@@ -4330,8 +4297,8 @@ inline void TTQuanti_diallelic_var_pleio::init_sequence ()
 
   if (_myProto->get_doInitMutation() == 0){
 
-    memset(_sequence[0], 0, _myProto->get_seq_length());
-    memset(_sequence[1], 0, _myProto->get_seq_length());
+    memset(_sequence[0], 0, _myProto->get_seq_length()*sizeof(unsigned char));
+    memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(unsigned char));
 
   } else  if (_myProto->get_doInitMutation() == 1) {
 
@@ -4350,12 +4317,12 @@ inline void TTQuanti_diallelic_var_pleio::init_sequence ()
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
         if (i % 2 == 0){
-          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 0; //_myProto->get_allele_value(i, 0); //set with the positive allele value
-          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 0; //_myProto->get_allele_value(i, 0);
+          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 0;
+          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 0;
         }
         else { // odd locus
-          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 1; // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
-          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 1; // = _myProto->get_allele_value(i, 1);
+          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ] = 1;
+          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ] = 1;
         }
       }
     }
@@ -5022,7 +4989,6 @@ double TTQuantiSH::getSkewPerPatch (unsigned int i, unsigned int p)
 void TTQuantiSH::setDataTables(age_t AGE)
 {
   unsigned int **sizes;
-  unsigned int **lsizes;
   unsigned int nb_patch = _pop->getPatchNbr();
 
   sizes = new unsigned int * [_num_trait];
@@ -5655,27 +5621,6 @@ void TTQuantiFH::write_TABLE()
 
   FILE<<"age sex home ped isMigrant father mother ID\n";
 
-  // add the dominance effects if any:
-//  if(_FHLinkedTrait->get_dominance_model() != 0 && print_gene) {
-//    FILE<< "NA ";
-//    for(unsigned int k = 0; k < _FHLinkedTrait->get_num_traits(); k++) {
-//      for(unsigned int l = 0, LOCUS; l < _FHLinkedTrait->get_num_locus(k); l++) {
-//
-//        LOCUS = _FHLinkedTrait->get_locus_ID(l, k);
-//
-//        if(print_gene == 1) {
-//          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " NA ";
-//        } else {
-//          FILE << _FHLinkedTrait->get_dominance(LOCUS, k) << " ";
-//        }
-//      }
-//    }
-//
-//    FILE << "NA "; //phenotype
-//    if(print_genotype) FILE<<"NA ";
-//    if(print_additive_genotype) FILE<<"NA ";
-//    FILE << "NA NA NA NA NA NA NA NA\n";
-//  }
 
   Patch* current_patch;
 
@@ -5704,7 +5649,6 @@ void TTQuantiFH::print(ofstream& FH, Patch* patch, sex_t SEX, age_idx Ax, unsign
 {
   Individual* ind;
   TTQuanti* trait;
-//  TTQuanti* DA_trait;
 
   double* Tval;
 
@@ -5797,8 +5741,10 @@ void TTQuantiFH::write_PLINK ()
     if( _pop->getCurrentAge() & OFFSPRG)
       print_PLINK_PED(PED, OFFSx, current_patch);
 
-    if( _pop->getCurrentAge() & ADULTS)
-      print_PLINK_PED(PED, ADLTx, current_patch);
+    if( _pop->getCurrentAge() & ADULTS) {
+      for(unsigned int a = 1; a < _pop->getNumAgeClasses(); ++a)
+        print_PLINK_PED(PED, age_idx(a), current_patch);
+    }
 
   }
 
@@ -5827,8 +5773,10 @@ void TTQuantiFH::write_PLINK ()
       if( _pop->getCurrentAge() & OFFSPRG)
         print_PLINK_FAM(FAM, OFFSx, current_patch);
 
-      if( _pop->getCurrentAge() & ADULTS)
-        print_PLINK_FAM(FAM, ADLTx, current_patch);
+      if( _pop->getCurrentAge() & ADULTS){
+        for(unsigned int a = 1; a < _pop->getNumAgeClasses(); ++a)
+          print_PLINK_FAM(FAM, age_idx(a), current_patch);
+      }
 
     }
 
@@ -6021,7 +5969,8 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
   //  phenotype; use --missing-phenotype if this is problematic.
 
 
-  // here, we save the complete set of phenotypic values for all traits
+  // here, we save the phenotypic value of the first trait by default
+  // the complete set of phenotypic values for all traits is saved in the .fam file
 
   for (unsigned int j = 0; j < patch->size(FEM, Ax); ++j) {
 
@@ -6590,7 +6539,6 @@ void TTQOhtaStats::FHwrite()
   fflush(stdout);
 #endif
 
-  // FG v2.4.0 removed the epistatic effects from the Ohta file, should be saved in the logfile
 
   FILE << "loc1\tloc2\tDst\tDis\tDstp\tDisp";
 
