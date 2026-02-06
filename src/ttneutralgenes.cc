@@ -207,6 +207,7 @@ void TProtoNeutralGenes::loadFileServices  (FileServices* loader)
     if(!param_logtime->isSet() )
       fatal("ntrl trait::parameter \"ntrl_output_logtime\" is required to set the periodicity of the output file\n");
 
+    // create a new File handler:
     writer = new TTNeutralGenesFH(this);
 
     if(logtime_isMatrix)
@@ -1452,6 +1453,7 @@ void TTNeutralGenesFH::write_Fst_i ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_varcompWC ()
 {  
+
   // make sure we are using the whole pop, not a sub-sampled one:
   Metapop *pop = get_service()->get_pop_ptr();
 
@@ -1469,10 +1471,14 @@ void TTNeutralGenesFH::write_varcompWC ()
 
   age_idx age = (AGE == OFFSPRG ? OFFSx : ADLTx);
 
-//  cout << "----------TTNeutralGenesFH::write_varcompWC----------\n";
+//  cout << "----------TTNeutralGenesFH::write_varcompWC----------\n"<<endl;
+//
+//  cout << "   num alleles: "<<nb_allele<<endl;
+//  cout << "   num loci   : "<<nb_locus <<endl;
+//  cout << "   pop AGE    : "<<AGE<<endl;
+//  cout << "   age pos    : "<<age<<endl;
 
 //  string pad = "    ";
-
   TTNeutralGenesSH* stater = _FHLinkedTrait->get_stater();
 
   if(stater == NULL) {
@@ -1520,7 +1526,6 @@ void TTNeutralGenesFH::write_varcompWC ()
   //p = _alleleFreqTable
   //pb = _globalAlleleFreq
 
-  //counting num alleles per locus
   unsigned int *alploc = new unsigned int [nb_locus];
 
   unsigned int **alploc_table = new unsigned int* [nb_locus];
@@ -1550,6 +1555,7 @@ void TTNeutralGenesFH::write_varcompWC ()
     tot_num_allele += alploc[l];
   }
 
+
   //correspondance with hierfstat implementation:
   //n, and nal are given by pop_sizes, same num ind typed at all loci in each patch
   //nc is the same for each locus
@@ -1566,7 +1572,6 @@ void TTNeutralGenesFH::write_varcompWC ()
 
   double het, freq, var;
 
-  //computing sum of squares
   for(unsigned int l = 0; l < nb_locus; ++l) {
 
     for(unsigned int a = 0; a < nb_allele & all_cntr < tot_num_allele; ++a) {
@@ -1608,7 +1613,6 @@ void TTNeutralGenesFH::write_varcompWC ()
   assert(all_cntr == tot_num_allele);
 
   // open the file
-
   ofstream FILE (filename.c_str(), ios::out);
 
   if(!FILE) fatal("could not open neutral vcomp output file!!\n");
@@ -1693,12 +1697,10 @@ void TTNeutralGenesFH::write_varcompWC ()
   }
 
   //-----------------------------------------------------------------------------------------
-  // locus specific stats:
-
   if(_output_option == "locus") {
 
     double lsiga, lsigb, lsigw, max_all_frq;
-    unsigned int maj_al;
+    unsigned int maj_al = 0;
 
     all_cntr = 0;
 
@@ -1726,12 +1728,10 @@ void TTNeutralGenesFH::write_varcompWC ()
         all_cntr++;
 
       }
-
       FILE << i+1 <<" "<< maj_al <<" "<< max_all_frq <<" ";
       FILE<< loc_het[i] <<" "<< lsiga << " " << lsigb <<" ";
       FILE<< lsigw << " "<< lsiga /(lsiga + lsigb + lsigw) <<" ";
       FILE<< lsigb /(lsigb + lsigw)<<fflush;
-      // patch heterozygosities:
 
       for(unsigned int p = 0; p < patchNbr; ++p) {
         het = 0;
@@ -1740,7 +1740,6 @@ void TTNeutralGenesFH::write_varcompWC ()
         }
         FILE << " " << het/(2.0*pop_sizes[p]);
       }
-      // patch allele freq?
       for(unsigned int p = 0; p < patchNbr; ++p) {
         FILE<< " " << freqTable->get(p, i, maj_al-1);
       }

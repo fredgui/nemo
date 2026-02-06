@@ -1,5 +1,4 @@
-/** $Id: version.h,v 1.37 2018/09/12 12:39:47 fred Exp $
-*
+/**
 *  @file version.h
 *  Nemo2
 *  @author fred
@@ -27,7 +26,7 @@
 #define MINOR_VERSION 4
 #define REVISION 0
 #define RELEASE "b"
-#define VERSION_DATE "[06 Aug 2025]"
+#define VERSION_DATE "[10 Oct 2025]"
 #define VERSION_YEAR "2025"
 
 inline void START_MESSAGE ()

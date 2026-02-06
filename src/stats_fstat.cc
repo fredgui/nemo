@@ -137,7 +137,6 @@ void TTNeutralGenesSH::setAlleleTables(age_t AGE)
         for (unsigned int u = 0; u < nb_allele; ++u)
           _alleleFreqTable.set(i, l, u, 0 );
     }
-
   }
 
   //population-wide allelic frequencies:  

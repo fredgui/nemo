@@ -146,8 +146,12 @@ public:
     if(_data) delete [] _data;
 
     _data = new _ul [_words];
-    memset(_data, 0, _words * sizeof(_ul));
+    memset(_data, 0UL, _words * sizeof(_ul));
   }
+
+  /**Set all bits to 0.*/
+  void reset ( )
+  { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
 
   _ul* getword_atPos (size_t pos) const
   { return &_data[ pos / BITS_PER_WORD ]; }
@@ -276,9 +280,6 @@ public:
     assert(nbwrd == _words);
     memcpy(_data, srce, nbwrd * sizeof(_ul));
   }
-  /**Set all bits to 0.*/
-  void reset ( ) 
-  { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
   
   /**Unchecked copy, assumes we have sames sizes.*/
   void copy (const bitstring& b) 
