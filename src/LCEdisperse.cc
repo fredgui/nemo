@@ -1488,7 +1488,7 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
 {
   Patch* patch = _popPtr->getPatch(LocalPatch);
   unsigned int AimedPatch, at;
-  unsigned int Limit = _npatch -1;
+//  unsigned int Limit = _npatch -1;
 
   // cycle through the connected patches
   for(unsigned int i = 0; i < _reducedDispMat[SEX][LocalPatch].size(); ++i) {
@@ -1516,7 +1516,9 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
 
   }//end for num connected patches
 
-  // there might be individuals still in the patch, we keep them there for now
+  // there might be individuals still in the patch, we flush them to avoid memory leaks
+  patch->flush(SEX, OFFSx, _popPtr);
+
 }
 // ----------------------------------------------------------------------------------------
 // MigratePatch_AbsorbingBorder
