@@ -601,20 +601,6 @@ LCE_Breed_Selection_Disperse::LCE_Breed_Selection_Disperse()
 bool LCE_Breed_Selection_Disperse::setParameters()
 {
 
-  if(get_parameter("mating_isWrightFisher")->isSet()) {
-
-    warning("parameter \"mating_isWrightFisher\" is not valid with LCE \"breed_selection_disperse\", un-setting it.\n");
-
-    get_parameter("mating_isWrightFisher")->reset();
-
-    //check if aging was omitted with WF option:
-    if( ! SIMenv::MainSim->get_LCE("aging")->get_parameter("aging")->isSet() ) {
-      return error("the \"aging\" LCE is missing from the life cycle with \"mating_isWrightFisher\" and \"breed_selection_disperse\". \
-LCE \"aging\" is required with LCE \"breed_selection_disperse\" since Wright-Fisher populations are not a thing here.\n");
-    }
-
-  }
-
   if(!LCE_Breed_Disperse::setParameters()) return false;
   if(!LCE_Selection_base::setParameters()) return false;
   if(!LCE_Breed_Selection::setNonSelectedTraitTable()) return false;
@@ -668,6 +654,9 @@ void LCE_Breed_Selection_Disperse::execute()
   (this->*_breed_selection_disperse)(&ind_count);
   
   LCE_Selection_base::setMeans(ind_count);
+
+  // swap parents and offspring in WF populations
+  if(LCE_Breed_base::isWrightFisher()) LCE_Breed_base::doAgingInWFpop();
   
 #ifdef _DEBUG_
   unsigned int a = 0, b = 0, c = 0;

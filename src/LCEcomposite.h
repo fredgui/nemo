@@ -224,7 +224,7 @@ public:
   virtual void loadStatServices ( StatServices* loader ) {}
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t addAgeClass ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
   virtual age_t requiredAgeClass () {return ADULTS;}
   ///@}
   
@@ -270,15 +270,15 @@ public:
   ///@name Implementations
   ///@{
 //  virtual void init (Metapop* popPtr);
-  virtual bool setParameters ();
-  virtual void  execute ();
+  virtual bool setParameters    ( );
+  virtual void  execute         ( );
   virtual LifeCycleEvent* clone ( ){ return new LCE_Breed_Selection(); }
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
-  virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
-  virtual age_t requiredAgeClass () {return ADULTS;}
+  virtual age_t removeAgeClass  ( ) {return NONE;}
+  virtual age_t addAgeClass     ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
+  virtual age_t requiredAgeClass( ) {return ADULTS;}
   ///@}  
 };
 
@@ -317,7 +317,7 @@ public:
   virtual void loadStatServices ( StatServices* loader );
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t addAgeClass ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
   virtual age_t requiredAgeClass () {return ADULTS;}
   ///@}
 };

@@ -114,6 +114,17 @@ bool LCE_Breed_base::setMatingSystem ()
       warning("the \"aging\" LCE is not compatible with \"mating_isWrightFisher\"\n\
 >>>> \"aging\" will empty the population and may cause extinction!\n\
 >>>> Remove \"aging\" form the life cycle if you want a Wright-Fisher population\n");
+
+  } else {
+
+    if( ! _paramSet->isSet("mean_fecundity") ) {
+
+      // make sure this isn't called from breed_selection_disperse
+      if(! SIMenv::MainSim->get_LCE("breed_selection_disperse")->get_parameter("breed_selection_disperse")->isSet())
+        fatal("breed::parameter \"mean_fecundity\" must be set in non-Wright-Fisher populations.\n");
+
+    }
+
   }
 
   switch(_mating_system) {
@@ -162,7 +173,7 @@ bool LCE_Breed_base::setMatingSystem ()
 
       if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
-        fatal("\"mating_system 4\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+        warning("breed::\"mating_system 4\": number of females and males set from \"patch_capacity\"\n>>>>> It is better to use \"patch_nbfem ...\" and \"patch_nbmal 0\" to avoid adding males. \n");
 
       }
 
@@ -182,7 +193,7 @@ bool LCE_Breed_base::setMatingSystem ()
 
       if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
-        fatal("\"mating_system 5\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+        warning("breed::\"mating_system 5\": number of females and males set from \"patch_capacity\"\n>>>>> It is better to use \"patch_nbfem ...\" and \"patch_nbmal 0\" to avoid adding males. \n");
 
       }
 
@@ -196,7 +207,7 @@ bool LCE_Breed_base::setMatingSystem ()
 
       if(_popPtr->get_parameter("patch_capacity")->isSet()){
 
-        fatal("\"mating_system 6\" should be better initialized together with \"patch_nbfem ...\" and \"patch_nbmal 0\". \n");
+        warning("breed::\"mating_system 6\": number of females and males set from \"patch_capacity\"\n>>>>> It is better to use \"patch_nbfem ...\" and \"patch_nbmal 0\" to avoid adding males. \n");
 
       }
 
@@ -334,7 +345,6 @@ sex_t LCE_Breed_base::getOffsprgSexFixed  ()
   sex ^= 1;
   return (sex_t)sex;
 }
-
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_base::makeOffspring
 // ----------------------------------------------------------------------------------------
@@ -346,6 +356,16 @@ Individual* LCE_Breed_base::makeOffspring(Individual* ind)
   if(cat!=4) ind->getFather()->DidHaveABaby(cat);
 
   return ind->create(doInheritance(), true);
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::makeOffspring
+// ----------------------------------------------------------------------------------------
+Individual* LCE_Breed_base::makeOffspring(Individual* newind, Individual* mother, Individual* father,
+    unsigned int natalPatch)
+{
+  newind = _popPtr->decorateNewIndividual(newind, mother, father, getOffsprgSex(), natalPatch);
+
+  return makeOffspring(newind);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_base::breed
@@ -457,11 +477,19 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
     num_fem = patch->size(FEM, ADLTx);
 
+//    cout << ">>> WF repro in patch "<<i+1<< " num repro female: "<<num_fem<<endl;
+
     for(unsigned int s = 0; s < 2; ++s) {  //filling male and female offspring containers
       //-----------------------------------------------------------------------
       num_offsprg = patch->get_K(sex_t(s));
 
+      // resize container if necessary, e.g. when carrying capacities change during a run
+      // allows us to use set() instead of add(), to limit push-backs
+      // will exit if size doesn't change
       patch->resize(sex_t(s), OFFSx, num_offsprg);
+
+//      cout << ">>> resized offspring container "<<(s==1? "FEM":"MAL")<<" to "<<num_offsprg
+//          <<" (size="<<patch->size(sex_t(s), OFFSx)<<")\n";
 
       for(unsigned int c = 0; c < num_offsprg; ++c)
       {
@@ -469,6 +497,7 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
         mother = patch->get(FEM, ADLTx, indexOfMother );
 
+        // choose the father depending on mating system
         father = this->getFatherPtr(patch, mother, indexOfMother);
 
         NewOffsprg = makeOffspring( do_breed(mother, father, i) );
@@ -476,6 +505,21 @@ void LCE_Breed_base::WrightFisherPopulation ()
         NewOffsprg->setSex(sex_t(s));
 
         patch->set(sex_t(s), OFFSx, c, NewOffsprg);
+
+
+        // create new offspring but skip the recycling pool in popPtr to save time
+        // use existing pointer to individuals in the container instead
+        // containers are swapped for the next generation at the end
+//        NewOffsprg = patch->get(sex_t(s), OFFSx, c);
+//
+//        NewOffsprg = makeOffspring( NewOffsprg, mother, father, i );
+//
+//        NewOffsprg->setSex(sex_t(s));
+
+//        cout << ">>> adding new offspring #"<<NewOffsprg->getID()<<" at pos "<<c<<endl;
+        // (re)set the pointer in the patch container, necessary in case a new offspring has been generated
+//        patch->set(sex_t(s), OFFSx, c, NewOffsprg); // this is unchecked if c is within range
+
       }//END FOR ind
     } //END FOR sex
 
@@ -483,6 +527,15 @@ void LCE_Breed_base::WrightFisherPopulation ()
      patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
      patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
      patch->move(MAL, OFFSx, ADLTx);
+
+   // swapping instead of moving:
+//     cout << ">>> patch sizes before swapping: offspring="<<patch->size(OFFSx)<<" adluts="<<patch->size(ADLTx)<<endl;
+//
+//     patch->swap_new(FEM, OFFSx, ADLTx);
+//     patch->swap_new(MAL, OFFSx, ADLTx);
+//
+//     cout << ">>> patch sizes after swapping: offspring="<<patch->size(OFFSPRG)<<" adluts="<<patch->size(ADLTx)<<endl;
+
   } //END FOR patch
 
 #ifdef _DEBUG_
@@ -529,7 +582,7 @@ void LCE_Breed::execute()
           ,_popPtr->getPatchNbr(),_popPtr->size( OFFSPRG ),_popPtr->size( ADULTS ));
 #endif
 
-  if(_popPtr->size(OFFSPRG) != 0) {
+  if(_popPtr->size(OFFSPRG) != 0 && !isWrightFisher()) {
     warning("offspring containers not empty at time of breeding, flushing.\n");
     _popPtr->flush(OFFSx);
   }
