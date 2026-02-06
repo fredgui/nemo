@@ -645,20 +645,22 @@ class Patch
   void         swap_new      (sex_t SEX, age_idx from, age_idx to)
   {
     deque<Individual*> temp(_containers[SEX][to].begin(), _containers[SEX][to].end());
+    unsigned int to_size = _sizes[SEX][to];
 
     if( _sizes[SEX][from] > _capacities[SEX][to] ) {
       _containers[SEX][to].resize( _sizes[SEX][from] );
       _capacities[SEX][to] = _sizes[SEX][from];
     }
     
-    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
-    _sizes[SEX][to] = _containers[SEX][to].size();
+    // copy content of 'from' into 'to', but restrict to the 'size' of 'from' to not copy over the actual number of individuals
+    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].begin() + _sizes[SEX][from]);
+    _sizes[SEX][to] = _containers[SEX][to].size(); // this should be equal to _sizes[SEX][from]
 
     if( _sizes[SEX][to] > _capacities[SEX][from] ) {
       _capacities[SEX][from] = _sizes[SEX][to];
     }
 
-    _containers[SEX][from].assign(temp.begin(), temp.end());
+    _containers[SEX][from].assign(temp.begin(), temp.begin()+to_size);
     _sizes[SEX][from] = _containers[SEX][from].size();
   }
 
