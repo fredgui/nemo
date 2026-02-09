@@ -507,10 +507,17 @@ void Param::parse_variable_matrix (vector< vector< double > >* mat)
       IN>>c;
       
       if(c == '{' || c == ',' || c == ';') {
+        //peek ahead to handle empty rows, e.g. {} in {{}{1, 2}}
+        char next;
+        IN >> next;
+        if(next == '}') {
+          break; //empty row or end of row
+        }
+        IN.putback(next);
         //read a row element:
         IN>>elmnt;
         (*mat)[i].push_back(elmnt);
-        
+
       } else if(c == '}')
         //go to next row
         break;
