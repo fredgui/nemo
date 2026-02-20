@@ -1,0 +1,35 @@
+# Compiled binaries
+bin/
+src/*.o
+
+# Benchmark binaries
+bitstring-optimization-profiling/bench_*
+
+# Test config and simulation output directories
+test-runs/
+test-phenoexpr/
+
+# IDE and editor files
+.cproject
+.project
+.settings/
+.metadata/
+.claude/
+
+# Editor backup and lock files
+*~
+\#*\#
+.#*
+.~lock.*
+
+# Archives and large files
+*.tgz
+*.tar.gz
+
+# Logs
+nemo.log
+
+# Personal / session files
+claude-session.txt
+start-claude.sh
+merge-plan-nemo-base-age.txt

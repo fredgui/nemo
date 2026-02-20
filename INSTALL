@@ -1,0 +1,446 @@
+Guidelines for Installing and Compiling Nemo
+------------------------------------------------
+
+Nemo software comes as a set of compressed and archived packages containing the
+source code and already compiled executable binary files for the MacOS operating
+system.
+
+The packages will be named Nemo-x.y.z-_____.tgz, where x.y.z corresponds to 
+the version numbers (e.g. 2.4.0) and _____ corresponds to an indication of the
+content. 
+
+We have:
+    - Nemo-x.y.z-src.tgz: contains the source code
+    - Nemo-x.y.z-MacOS.tgz: contains the source code and the MacOSX executable
+    - Nemo-x.y.z-htmldoc.tgz: contains the source code and the full html code 
+                              documentation as available at nemo2.sourceforge.io
+
+To expand the compressed archive, use the following command in a terminal:
+    
+    $ tar xzf Nemo-x.y.z-_____.tgz 
+
+This will uncompress and expand the archive into a folder named `Nemo-x.y.z`.
+(in the command above, ignore the starting '$', it is the prompt, and replace
+ 'Nemo-x.y.z-_____.tgz' with your package name, eg: Nemo-2.4.0-src.tgz)
+
+
+Dependencies: install the GSL on your system
+--------------------------------------------
+
+Nemo requires the GNU Scientific Library (the GSL) to compile and run. The GSL 
+source code is available here:
+	http://www.gnu.org/software/gsl/
+
+To make it easier, the MacOS executable has been statically linked with the GSL 
+so that you don't have to install the library before using Nemo. This is not the
+case under Windows or Linux. 
+
+On Ubuntu, you can install the GSL (source and binary) using `apt-get` like this:
+
+$ sudo apt-get install libgsl-dev
+
+On Windows version >= 10, you can install and use Ubuntu as a "subsystem". See
+below for instructions. You can then refer to the Linux instructions in here.
+
+On older versions of Windows, you can install and use Cygwin. The libgsl package
+needs to be installed when installing Cygwin. Once Cygwin is properly installed, 
+you can compile Nemo in Cygwin. See section "Compiling and using Nemo with CygWin
+on Windows" below (you do not need to compile the GSL).
+
+These different options will install the source files that will allow you to 
+compile and link Nemo with the GSL on your system.
+
+If you cannot install the right version of the GSL on your system (e.g., the 
+binary file hasn't been compiled for your architecture, e.g. on Mac), then you 
+will need to download the source code and compile the GSL yourself. Look at the 
+next section for instructions.
+
+>>> Compiling the GSL from source <<<
+    -----------------------------
+    
+Compiling the GSL from source is necessary when you cannot install the already
+compiled library for your system, and is mostly relevant for MacOSX. In 
+principle, you do not need to compile the GSL on Ubuntu when installing it with
+apt-get (or similar), or on Windows when installing it with CygWin.
+
+To compile the GSL, you have to download the GSL source package from the gnu.org
+website (see above). 
+
+Refer to the section "Compiling for MacOS on different architectures" below for
+more precise instructions on how to properly compile the GSL for your MacOX
+architecture (arm64 or x86_64).
+
+The general procedure is as follows. First, uncompress the archive, and `cd` to
+the `gsl-2.x.y` directory. Then, run the 'configure' script in the GSL directory
+(type `./configure` in a terminal). All instructions are in the INSTALL file in 
+the GSL directory. It is fairly straightforward to compile and install on the 
+command line. You can also access the help menu from the configure script:
+
+    $ ./configure --help
+
+
+Setting your PATH to access Nemo from anywhere on your computer:
+----------------------------------------------------------------
+
+    This is valid for all unix-based systems.
+    
+    To start a program from the command line in a terminal window, the shell
+    must know where to look for the executable file corresponding to your 
+    command. The shell is the program running in the terminal window and which
+    executes the commands you type there, at the prompt. 
+    
+    To be able to access nemo from the command line you have two main options:
+    
+    1. place 'nemox.y.z' in your working directory and execute it from there
+       by typing:
+       
+        $ ./nemox.y.z
+    
+        => './' means 'here', in your current working directory.
+        
+        Although that option can be convenient, it will rapidly become tedious if
+        you change your working directory, and have to copy Nemo all over the
+        place. To avoid this, the second option below is recommended.
+    
+    2. place 'nemox.y.z' in a directory sitting on your PATH, or add that 
+       directory to your path. The PATH is the list of directories that are
+       scanned by the shell when looking for a command to execute.
+       
+       Look at what are the directories sitting in your PATH:
+       
+        $ echo $PATH
+       
+       you should get something looking like this:
+
+       /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+       
+       It is not recommended to add nemo to one of those system paths, as you 
+       might end up tempering with system files. To avoid that, it is better to
+       add one of your directories to the path. For instance, create a "bin" 
+       directory in your home directory:
+       
+        $ cd             # this moves you automatically to your $HOME directory
+        $ mkdir bin      # this is where you will copy your own programs
+       
+       Copy Nemo to this new directory:
+       
+        $ cp Nemo-x.y.z/bin/nemox.y.z bin/
+       
+       or, if you want to copy the MacOSX or Windows pre-compiled file:
+       
+        $ cp Nemo-x.y.z/MacOSX/binaries/nemox.y.z bin/ 
+        
+       (see also the next section "Installing Mac Binaries" to do it from the 
+       install script)
+       
+       Then, add your ${HOME}/bin directory to your PATH, (at the first position):
+       
+        $ PATH=${HOME}/bin:$PATH
+        $ export PATH
+        
+       check if it worked:
+       
+        $ echo $PATH
+        
+        ${HOME}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        
+        (${HOME} will be replaced with something like '/home/username')
+        
+        To make this permanent, add the two path-setting commands above to your 
+        hidden system file ".bashrc" or ".profile" in your home directory. This 
+        will allow you to not reset your path everytime you start a terminal. Note
+        that if your terminal is not using bash, the file ".bashrc" my be replaced
+        by another similar file, maybe ".zhrc" if your shell is zh.
+         
+
+Installing Mac Binaries:
+------------------------
+
+    - download the Nemo-x.y.z-MacOSX.tgz package from the download site
+    
+    - uncompress and expand it; dble-click on it should suffice, or on the 
+      command line: 
+        
+        $tar xzf Nemo-x.y.z-MacOSX.tgz 
+    
+    - go to the MacOSX/ folder of the distribution package you just expanded
+
+    - if you have admin rights on your computer, do this:
+      
+      Double-click on INSTALL.command, this will launch Terminal.app and execute
+      the script. You will be prompted for your local account password as it 
+      tries to install binaries in /usr/local/bin. If this folder does not exist
+      on your system, the script first attempts to create it. You may edit the 
+      script file to specify a different value for the EXECDIR (i.e. the place 
+      where Nemo will be copied).
+
+      The INSTALL.command script copies the executable file to /usr/local/bin
+      and creates an alias called 'nemo' in /usr/local/bin which links to the 
+      executable (e.g. to /usr/local/bin/nemo2.4.0). You can then use the 
+      'nemo' command on the command line to start Nemo directly without 
+      typing the full version name.
+      
+        $ nemo my_parameter_file.ini
+
+      If you would like to install Nemo in an other location than 
+      /usr/local/bin, edit the INSTALL.command file and modify the value of 
+      EXECDIR. The drawback is that Nemo may not be on your command PATH
+      unless you modify it or choose a folder already on your PATH.
+
+    - if you do not have admin rights on your computer, do this:
+      
+      Manually copy the executable file from Nemo-x.y.z/MacOSX/binaries/ into a 
+      "bin" folder that you create in your home folder. Then follow the 
+      instructions in the previous section about how to add Nemo to your PATH.
+
+    - Once installed in a folder accessible from your PATH, open a new Terminal
+      window and move to your working directory 
+    
+        $ cd my/favorite/place
+      
+      make sure an init file is present in that directory (e.g. Nemo2.ini in 
+      the example/ directory is a good example to start with) and hit `nemo'
+      on the command line to start a simulation:
+      
+        $ nemo
+      
+      without an argument, Nemo will automatically look for a file named Nemo2.ini
+
+      to start a simulation from a specific file (i.e. other than Nemo2.ini),
+      type:
+      
+        $ nemo mySimulationFile.ini
+
+      ==> if you have manually copied Nemo into your working directory, type:
+
+        $ ./nemox.y.z mySimulationFile.ini
+    
+      ==> if you have not run the INSTALL.command script or do not have the 
+      `nemo` alias in /usr/local/bin, but have placed the executable in a 
+      directory that is on your PATH, then type:
+
+        $ nemox.y.z mySimulationFile.ini
+        
+      ==> if this results in a error message saying that you do not have access
+      rights to execute the file, use this command to add executable rights:
+
+        $ chmod +x nemox.y.z
+
+Compiling Nemo:
+-------------------------
+
+    - download the source from the package 'Nemo-x.y.z-src.tgz'
+    
+    - make sure that you have the GNU Scientific Library (the GSL) installed on 
+      your system. It typically installs in `/usr/local/lib`, `/usr/lib` or 
+      `/opt/lib`. The libraries you need are libgsl and libgslcblas.
+      
+      Refer to section "Dependencies: install the GSL on your system" above
+      for instructions on how to install the GSL source files (dev packages)
+      on your system. Note that you will most probably need to compile the GSL
+      if you are on MacOSX.
+      
+      If you're on Windows without Ubuntu subsystem, see section 'Compiling with
+      CygWin' below.
+
+    - expand the Nemo src package and `cd` to the folder `Nemo-x.y.z/`:
+    
+      $ tar xzf Nemo-x.y.z-src.tgz
+      $ cd Nemo-x.y.z
+      $ mkdir bin 
+    
+    - before compiling, you may want to have a look at and edit the `Makefile`
+      file to set your preferred options (see "Compiling options" below)
+
+    - then type this command: (in the terminal window, without the '$')
+
+        $ make
+
+      this will compile the source and create the executable `nemox.y.z`
+      in the "bin" directory within the `Nemo-x.y.z` directory.
+
+    - to install (copy) the executable file on your system:
+
+        $ make install
+
+      by default, the executable 'nemox.y.z' is copied to `${HOME}/bin`. You can
+      change the destination folder by editing the Makefile (see below).
+      
+      If you set the destination to a system folder (/usr/bin or /usr/local/bin)
+      then you might need to become root to be able to do this because of write
+      permission on that folder. If so, do:
+
+        $ sudo make install
+        
+        (you will be prompted for you password)
+
+    - you can also compile the DEBUG version, which will issue runtime messages 
+      about parameters initialization, population setup and the population state
+      during a simulation:
+      
+        $ make clean && make install DEBUG=1
+      
+      This will create a new version of Nemo, named `nemox.y.zD`.
+
+    - enjoy!
+
+Compiling for MacOS on different architectures:
+-----------------------------------------------
+    
+    - MacOS-specific compiling options are provided in the `Makefile` file. These
+      options define the parameters necessary to compile Nemo for the different 
+      types of processor on Apple machines. In particular, if you have a new M 
+      chip (introduced in November 2020), define `MAC_ARM=1` on the command line. 
+      Otherwise, if you have an old Intel chip, then define `MAC_INTEL=1` on the
+      command line as argument to the `make` command:
+      
+        $ make MAC_ARM=1
+      or
+        $ make MAC_INTEL=1
+    
+    - Linking with the GSL may not work if you installed the GSL as a binary (for
+      instance with `brew`) and that binary wasn't compiled for your architecture.
+      If compiling fails with a message regarding mismatch of the GSL binary code,
+      then you'll have to compile the GSL yourself. Don't worry, it is very easy!
+      
+      Here is a step-by-step description of the process:
+      1. download the GSL source from https://www.gnu.org/software/gsl/
+      2. uncompress and expend the tar archive (`tar xzf gsl-2.x.tgz`)
+      3. `cd` into the new gsl folder. Look for the INSTALL file and `configure` script
+      4. you'll have to run the `configure` script with some customizations:
+      
+        $ ./configure CFLAGS="-arch <arch> -target <target>" LDFLAGS="-target <target>"
+      
+        with <arch> equal to `arm64` for M1/2/3 or `x86_64` for Intel processors;
+        with <target> equal to `arm64-apple-macos11` or `x86_64-apple-macos11` for 
+        Mx or Intel processors, respectively. 
+        
+      Run `./configure --help` in your terminal for more info about parameterization.
+      You may need/want to set a different installation directory, for instance in 
+      a folder called `gsl_arm64` in your home directory. This is specified with
+      the `--prefix=<path>` option as shown here:
+      
+        $ ./configure --prefix=${HOME}/gsl_arm64/ \
+          CFLAGS="-arch arm64 -target arm64-apple-macos11" \
+          LDFLAGS="-target arm64-apple-macos11"
+      
+      This will set up the compiling environment for you, in the ${HOME}/gsl_arm64
+      directory.
+          
+      Then, compile with the following command (from within the gsl-2.x directory):
+      
+        $ make && make install
+      
+      This will install the libraries into `${HOME}/gsl_arm64/lib/` and the source
+      files into `${HOME}/gsl_arm64/include/` (following the example above).
+      
+    - If you have changed the install location of the GSL library and source files
+      on your computer, you will have to edit the file `Makefile` to set the path
+      to your installation directory of the GSL. Look for the `GSL_PATH` parameter
+      and set it to the same directory as set for the installation of the GSL 
+      (following the example of this section):
+      
+        ```
+        GSL_PATH=${HOME}/gsl_arm64/
+        ```
+        
+      That path points to the folder that contains the `lib` and `include`
+      directories created after compiling the GSL from source.
+      
+    - Once this is set, you can compile Nemo with the commands shown at the 
+      beginning of this section.
+      
+            
+Compiling and using Nemo with CygWin on Windows:
+------------------------------------------------
+
+    - If you do not have the Ubuntu subsystem on your Windows computer, it is 
+      suggested to use Cygwin (a Linux port for old Windows), which is freely 
+      available at www.cygwin.com.
+
+    - When installing CygWin on your system, make sure that you installed the
+      following package from the setup application required for the compilation:
+
+  	  - gcc-core-8.3.0-1 (or later version)
+  	  - gcc-g++-8.3.0-1  (or later version)
+  	  - libgsl-devel-2.3-2 (or later version)
+   	  - make-4.*.*-* (but not the *-src packages)
+      	  (note that the package names may change)
+
+    - copy Nemo-x.y.z-src.tgz to your cygwin environment, for instance in your
+      home directory in C:\cygwin64\home\your-user-name. 
+      
+    - start Cygwin; a terminal window will open. You will automatically start from
+      your home directory in Cygwin.
+      
+    - then, follow the instructions as if you were using Ubuntu, or any other 
+      Linux flavour.
+
+Compiling options:
+------------------
+
+o The Makefile defines the following macros you can set to your convenience:
+
+    - platform selection:
+      define (uncomment) only one of the following options:
+      MAC=1 / WIN=1 / MPI=1
+
+    - to link with the GSL, define the following (set by default):
+    
+        GSL=1
+
+    - to compile the debugging version with symbols, define the following:
+    
+        DEBUG=1
+      
+      this will generate an executable with letter "D" added to the end:
+      "nemox.y.zD". It will print a lot of messages to the terminal window when
+      running.
+
+    >> Note that you can define all these macros on the command line like this:
+    
+        $ make MAC=1 GSL=1
+      or
+        $ make DEBUG=1
+
+    - to compile and copy the executable to a specific directory, add the 
+      `install' target name on the command line:
+      
+        $ make install
+    
+      >> the "install" directory is set to `${HOME}/bin/' by default in the Makefile
+        (by default the "bin" directory in your home directory)
+        
+        BIN_INSTALL = ~/bin/
+       
+       Assign another value to BIN_INSTALL to change the destination, for instance 
+       to make sure that the targeted directory is on your PATH:
+       
+        BIN_INSTALL = /usr/local/bin/
+       
+     - to clean all compilation products in the `src' folder (all files ending in .o)
+       use the `clean' target:
+       
+        $ make clean
+    
+o Further options available in the makefile:
+
+    - GSL_PATH = /usr/local/; the path to the GSL main directory, both for the 
+      library and the include files. Set it to match your system settings.
+
+    - SPRNG_PATH = ../../sprng5.0; the path to the SPRNG main directory, both for
+      the library and the include files, set it to match your system settings. 
+      Used by the MPI version only.
+
+o Extra preprocessor macros:
+    
+    - SILENT : removes the runtime verbosity (replicate and generation 
+      counters) with `make SILENT=1`
+      
+    - PROFILE : compile with profiling options: -pg (for gprof)
+    
+    - also edit the optimization (O_OPTS), warning (W_OPTS), linking (LD_OPTS), 
+      and include paths (CCINCL) options to match your preferences and system 
+      settings. See the makefile for examples.
+
+
