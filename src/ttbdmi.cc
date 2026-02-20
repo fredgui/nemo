@@ -781,8 +781,6 @@ void TTBDMI_FH::write_haplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
             (ind->getFather()->getHome()!= patch->getID() ) + (ind->getMother()->getHome()!= patch->getID() ) : 0)
             <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
 
-//    << (AGE == OFFSx ? OFFSPRG : ADULTS) << " " << SEX << " "
-//       << ind->getPedigreeClass() << " " << ind->getHome()+1<<endl;
   }
   
 }
@@ -794,10 +792,6 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
   const bitstring* seq;
   Individual *ind;
   TT_BDMI* trait;
-
-  ind = patch->get(FEM,age_idx(0),0);
-
-  trait = dynamic_cast<TT_BDMI*>(ind->getTrait(_FHLinkedTraitIndex));
 
   for (unsigned int j = 0, size = patch->size(SEX, AGE); j < size; ++j) {
     
@@ -813,9 +807,6 @@ void TTBDMI_FH::write_diplo (Patch* patch, sex_t SEX, age_idx AGE, ofstream& FH)
         << (ind->getFather() && ind->getMother() ?
             (ind->getFather()->getHome()!= patch->getID() ) + (ind->getMother()->getHome()!= patch->getID() ) : 0)
             <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
-//
-//    << (AGE == OFFSx ? OFFSPRG : ADULTS) << " " << SEX << " "
-//       << ind->getPedigreeClass() << " " << ind->getHome()+1<<endl;
   }
   
 }
