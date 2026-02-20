@@ -233,17 +233,25 @@ public:
     return result;
   }
   
-  /**Counts number of one's in string using a bit table count.*/
+  /**Counts number of one's in a word using hardware POPCNT when available,
+     falling back to a byte-table lookup otherwise.*/
+#ifdef __POPCNT__
+  unsigned int local_popcountl (_ul wd)
+  {
+    return (unsigned int) __builtin_popcountl(wd);
+  }
+#else
   unsigned int local_popcountl (_ul wd)
   {
     unsigned char* c = (unsigned char*)&wd;
     unsigned short cnt = 0;
-    
+
     for(unsigned int i = 0; i < sizeof(_ul); i++)
       cnt += _bit_count[ (unsigned int)c[i] ];
-    
+
     return (unsigned int) cnt;
   }
+#endif
   
   /**Count number of set bits.*/
   unsigned int count ( ) 
@@ -400,7 +408,9 @@ private:
   _ul *_data;
   
   
+#ifndef __POPCNT__
   static unsigned char _bit_count[256];
+#endif
   
 };
 
