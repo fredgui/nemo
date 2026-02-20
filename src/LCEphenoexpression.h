@@ -61,9 +61,24 @@ class LCE_PhenotypeExpression : public virtual LifeCycleEvent
   bool                 _g2_evolves;
   bool                 _do_change_cue;
   bool                 _is_labile;
+  bool                 _has_plasticity;
+  bool                 _has_liability;
+
+  unsigned int                  _num_liability_trait;
+  bool                          _has_evolving_threshold;
+  TMatrix                       _liability_linked_index;
+  TMatrix                       _liability_threshold_linked_index;
+  vector< vector<double> >      _liability_threshold;
+  vector< vector<double> >      _liability_values;
+
+  bool                          _has_liability_sigmoid;
+  TMatrix                       _liability_steepness_linked_index;
+  vector<double>                _liability_steepness_fixed;
+  bool                          _liability_steepness_allow_negative;
 
   void              (LCE_PhenotypeExpression::* _set_phenotype_func) (unsigned int, TTQuanti*);
   double            (LCE_PhenotypeExpression::* _get_env_cue_func) (unsigned int, unsigned int);
+  void              (LCE_PhenotypeExpression::* _set_liability_func) (Patch*, sex_t, age_idx);
 
   /**A pointer to the plastic trait prototype.*/
   TProtoQuanti*    _QuantiProto;
@@ -88,7 +103,12 @@ public:
 
   virtual void execute ();
 
-  void   setIndPhenotype (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndPhenotype                  (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndPhenotype_labile           (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndLiability                  (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndLiability_evolving         (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndLiability_sigmoid          (Patch* patch, sex_t SEX, age_idx AGE);
+  void   setIndLiability_evolving_sigmoid (Patch* patch, sex_t SEX, age_idx AGE);
 
   virtual LifeCycleEvent* clone ( ) {return new LCE_PhenotypeExpression();}
 
