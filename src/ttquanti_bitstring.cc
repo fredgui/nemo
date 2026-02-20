@@ -149,8 +149,10 @@ inline void TTQuanti_diallelic_bitstring::init ()
   _sequence[1].reset(_myProto->get_seq_length());
 
   _phenotypes = new double [_myProto->get_num_traits()];
+  _genotypic_values = new double [_myProto->get_num_traits()];
 
   memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
+  memset(_genotypic_values, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -164,6 +166,8 @@ inline void TTQuanti_diallelic_bitstring::reset ()
 
   if(_phenotypes) delete [] _phenotypes;
   _phenotypes = NULL;
+  if(_genotypic_values) delete [] _genotypic_values;
+  _genotypic_values = NULL;
 
 }
 // ----------------------------------------------------------------------------------------

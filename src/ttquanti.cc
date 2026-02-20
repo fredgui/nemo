@@ -3010,6 +3010,17 @@ inline void TTQuanti::set_value ()
   for (unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
     _phenotypes[i] = _myProto->get_phenotypic_value(this, i);
   }
+  // cache the genotypic phenotype values for labile plasticity reset
+  if(_genotypic_values)
+    memcpy(_genotypic_values, _phenotypes, _myProto->get_num_traits() * sizeof(double));
+}
+// ----------------------------------------------------------------------------------------
+// reset_phenotype_to_genotypic
+// ----------------------------------------------------------------------------------------
+void TTQuanti::reset_phenotype_to_genotypic ()
+{
+  assert(_genotypic_values != NULL && _phenotypes != NULL);
+  memcpy(_phenotypes, _genotypic_values, _myProto->get_num_traits() * sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // get_phenotype
@@ -3120,8 +3131,10 @@ inline void TTQuanti_continuous::init ()
   memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(double));
 
   _phenotypes = new double [_myProto->get_num_traits()];
+  _genotypic_values = new double [_myProto->get_num_traits()];
 
   memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
+  memset(_genotypic_values, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -3137,6 +3150,8 @@ inline void TTQuanti_continuous::reset ()
   }
   if(_phenotypes) delete [] _phenotypes;
   _phenotypes = NULL;
+  if(_genotypic_values) delete [] _genotypic_values;
+  _genotypic_values = NULL;
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype
@@ -3737,8 +3752,10 @@ inline void TTQuanti_diallelic::init ()
   memset(_sequence[1], 0, _myProto->get_seq_length()*sizeof(unsigned char));
 
   _phenotypes = new double [_myProto->get_num_traits()];
+  _genotypic_values = new double [_myProto->get_num_traits()];
 
   memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
+  memset(_genotypic_values, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -3754,6 +3771,8 @@ inline void TTQuanti_diallelic::reset ()
 
   if(_phenotypes) delete [] _phenotypes;
   _phenotypes = NULL;
+  if(_genotypic_values) delete [] _genotypic_values;
+  _genotypic_values = NULL;
 
 }
 // ----------------------------------------------------------------------------------------
@@ -4540,6 +4559,8 @@ bool TTQuantiSH::setStatRecorders(std::string& token)
   } else if(sub_token == "quanti.patch") {
     addQuantiPerPatch(AGE);
   } else if(sub_token == "quanti.mean.patch") {
+    addAvgPerPatch(AGE);
+  } else if(sub_token == "quanti.pheno.patch") {  // same as quanti.mean.patch
     addAvgPerPatch(AGE);
   } else if(sub_token == "quanti.geno.patch") {
     addGenotPerPatch(AGE);
@@ -5578,7 +5599,7 @@ void TTQuantiFH::write_TABLE()
 
 
   //print the genotypic value of the individual in sus of the phenotype
-  bool print_genotype = (!_FHLinkedTrait->get_env_var().empty());
+  bool print_genotype = (!_FHLinkedTrait->get_env_var().empty()) || print_gene != 0;
 
   bool print_additive_genotype = (_FHLinkedTrait->get_dominance_model() != 0);
 

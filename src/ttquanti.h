@@ -60,12 +60,12 @@ class TProtoQuanti;
 class TTQuanti : public TTrait {
   
 public:
-  TTQuanti () : _phenotypes(0), _myProto(0)
+  TTQuanti () : _phenotypes(0), _genotypic_values(0), _myProto(0)
   {
 //    message("CONSTRUCTOR::TTQuanti::CONSTRUCTOR\n");
   }
-  
-  TTQuanti (const TTQuanti& T) : _phenotypes(0), _myProto(T._myProto){}
+
+  TTQuanti (const TTQuanti& T) : _phenotypes(0), _genotypic_values(0), _myProto(T._myProto){}
 //  {  message("COPY CONSTRUCTOR::TTQuanti::COPY CONSTRUCTOR\n"); }
 
   virtual ~TTQuanti () {}
@@ -97,10 +97,12 @@ public:
   TProtoQuanti*             get_proto  ()                           {return _myProto;}
   double                    get_phenotype         (unsigned int trai);
   void                      set_phenotype         (unsigned int trait, double value);
+  void                      reset_phenotype_to_genotypic ();
 
 protected:
 
   double *_phenotypes;
+  double *_genotypic_values;
   TProtoQuanti* _myProto;
 };
 // ------------------------------------------------------------------------------
