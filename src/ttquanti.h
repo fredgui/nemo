@@ -97,7 +97,7 @@ public:
   TProtoQuanti*             get_proto  ()                           {return _myProto;}
   double                    get_phenotype         (unsigned int trai);
   void                      set_phenotype         (unsigned int trait, double value);
-  void                      reset_phenotype_to_genotypic ();
+  void                      reset_phenotype_to_genotypic_value ();
 
 protected:
 
@@ -436,6 +436,10 @@ public:
                                     {return _allele_value.get(locus, allele);}
   double                    get_seq_diallele_value (unsigned int position, unsigned int allele)
                                     {return _sequence_diallele_values[allele][position];}
+  bool                      has_equal_effects ()                {return _equal_effects;}
+  double                    get_equal_val_0 ()                  {return _equal_val_0;}
+  double                    get_equal_val_1 ()                  {return _equal_val_1;}
+  double                    get_equal_val_diff ()               {return _equal_val_diff;}
   double                    get_init_value (unsigned int i)     {return _init_value.get(0,i); }
   double                    get_init_variance (unsigned int i)  {return _init_variance.get(0,i);}
   unsigned int              get_doInitMutation ()               {return _doInitMutation;}
@@ -609,6 +613,10 @@ private:
 
   TMatrix         _allele_value;  // num locus x 2
   double*         _sequence_diallele_values[2];
+  bool            _equal_effects;    // true when all loci share the same (val_0, val_1)
+  double          _equal_val_0;      // shared ancestral allele value
+  double          _equal_val_1;      // shared derived allele value
+  double          _equal_val_diff;   // val_1 - val_0, precomputed
   TMatrix         _init_value;    // initial value of each trait
   TMatrix         _init_variance; // initial variance of each trait
 //  double*         _phenotypes;   // num traits
@@ -629,6 +637,7 @@ private:
   // dominance
   unsigned int    _dominance_model;
   TMatrix         _dominance_effects;
+  bool            _equal_dom_coeff;
   
   //recombination:
   bool*           _all_chooser;

@@ -42,13 +42,23 @@ class TTQuanti_diallelic_bitstring : public TTQuanti  {
 
 public:
 
-  TTQuanti_diallelic_bitstring () : TTQuanti(), _sequence(0)
+  TTQuanti_diallelic_bitstring () : TTQuanti(), _sequence(0) //, _get_additive_genotype_funcPtr(0),
+//  _get_dominant_genotype_funcPtr(0)
   {
 //    message("CONSTRUCTOR::TTQuanti_continuous::CONSTRUCTOR\n");
   }
 
-  TTQuanti_diallelic_bitstring (const TTQuanti& T) : TTQuanti(T), _sequence(0) {}
-//  {  message("COPY CONSTRUCTOR::TTQuanti_continuous::COPY CONSTRUCTOR\n"); }
+  TTQuanti_diallelic_bitstring (const TTQuanti& T) : TTQuanti(T), _sequence(0)
+/*
+      _get_additive_genotype_funcPtr(0),
+      _get_dominant_genotype_funcPtr(0)
+*/
+  {
+//    _get_additive_genotype_funcPtr = dynamic_cast<const TTQuanti_diallelic_bitstring& >(T)._get_additive_genotype_funcPtr;
+//    _get_dominant_genotype_funcPtr = dynamic_cast<const TTQuanti_diallelic_bitstring& >(T)._get_dominant_genotype_funcPtr;
+
+//    message("COPY CONSTRUCTOR::TTQuanti_continuous::COPY CONSTRUCTOR\n");
+  }
 
   virtual ~TTQuanti_diallelic_bitstring () {reset();}
 
@@ -90,6 +100,7 @@ public:
 protected:
 
   bitstring *_sequence;
+
 };
 // ------------------------------------------------------------------------------
 /**
@@ -99,16 +110,24 @@ protected:
 class TTQuanti_diallelic_bitstring_no_pleio : public TTQuanti_diallelic_bitstring {
 
 public:
-  TTQuanti_diallelic_bitstring_no_pleio() : TTQuanti_diallelic_bitstring() {
+  TTQuanti_diallelic_bitstring_no_pleio() : TTQuanti_diallelic_bitstring(),
+  _get_additive_genotype_funcPtr(0),
+  _get_dominant_genotype_funcPtr(0),
+  _needs_htz(false), _needs_hmz(false) {
 //    message("CONSTRUCTOR::TTQuanti_diallelic_bitstring_no_pleio::CONSTRUCTOR\n");
   }
 
-  TTQuanti_diallelic_bitstring_no_pleio(const TTQuanti_diallelic_bitstring_no_pleio& TT) : TTQuanti_diallelic_bitstring(TT) {}
+  TTQuanti_diallelic_bitstring_no_pleio(const TTQuanti_diallelic_bitstring_no_pleio& TT) : TTQuanti_diallelic_bitstring(TT),
+      _get_additive_genotype_funcPtr(TT._get_additive_genotype_funcPtr),
+      _get_dominant_genotype_funcPtr(TT._get_dominant_genotype_funcPtr),
+      _needs_htz(TT._needs_htz), _needs_hmz(TT._needs_hmz)
+  {}
 //  {message("COPY CONSTRUCTOR::TTQuanti_diallelic_bitstring_no_pleio::COPY CONSTRUCTOR\n");}
 
   virtual ~TTQuanti_diallelic_bitstring_no_pleio() {}
 
   //TTtrait implementation:
+  virtual void init  ();
   virtual void init_sequence ();
   virtual TTQuanti_diallelic_bitstring_no_pleio*      clone ()     {return new TTQuanti_diallelic_bitstring_no_pleio(*this);}
   virtual void show_up();
@@ -120,6 +139,25 @@ public:
       unsigned int to_locus, const TTQuanti *parent);
   virtual void   copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
                                                    const TTQuanti *parent);
+  // Specializations
+  virtual double get_additive_genotype_distr_effects (const unsigned int trait) const;
+  virtual double get_additive_genotype_equal_effects (const unsigned int trait) const;
+
+  virtual double get_dominant_genotype_distr_effects (const unsigned int trait) const;
+  virtual double get_dominant_genotype_equal_effects (const unsigned int trait) const;
+  virtual double get_dominant_genotype_equal_effectsAndDom (const unsigned int trait) const;
+
+  void set_optimised_genotyper_func_ptr (bool has_equal_effect, bool has_equal_dom);
+
+private:
+  // func pointer to get_additive and get_dominant genotype values to allow for specialisation
+  double (TTQuanti_diallelic_bitstring_no_pleio::* _get_additive_genotype_funcPtr ) (const unsigned int) const;
+  double (TTQuanti_diallelic_bitstring_no_pleio::* _get_dominant_genotype_funcPtr ) (const unsigned int) const;
+
+  // flags for lazy allocation of scratch buffers
+  bool _needs_htz, _needs_hmz;
+  // scratch buffers for dominance genotype computation, allocated only when dominance is active
+  mutable bitstring _htz, _hmz;
 };
 // ------------------------------------------------------------------------------
 /**

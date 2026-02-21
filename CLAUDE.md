@@ -52,6 +52,10 @@ A shell script for running automated tests:
 
 The `test-phenoexpr/` directory contains phenotypic expression test configurations and reference logs.
 
+## Git policy
+
+Make nucleated commits with one commit per feature and the minimum number of files affected. Prompt me before adding files or directories. Maintain the .gitignore file up to date.
+
 ## Architecture
 
 ### Simulation Entry Point

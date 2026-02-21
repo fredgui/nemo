@@ -174,12 +174,14 @@ public:
   bool operator[] (size_t n) const
   { return bool( _data[ n / BITS_PER_WORD ] & ( 1UL << ( n % BITS_PER_WORD ) ) ); }
   
-  bitstring& operator= (const bitstring& b) 
+  bitstring& operator= (const bitstring& b)
   {
     _size = b._size;
-    _words = b._words;
-    if(_data != NULL) delete [] _data;
-    _data = new _ul [_words];
+    if (_words != b._words) {
+      _words = b._words;
+      if(_data != NULL) delete [] _data;
+      _data = new _ul [_words];
+    }
     memcpy(_data, b._data, _words * sizeof(_ul));
     return *this;
   }
@@ -264,6 +266,36 @@ public:
     return cnt;
   }
   
+  /**Count set bits in the range [from, to). */
+  unsigned int count (size_t from, size_t to)
+  {
+      assert(from < to && to <= _size);
+
+      unsigned int cnt = 0;
+      size_t start_w = from / BITS_PER_WORD;
+      size_t end_w   = to   / BITS_PER_WORD;
+      size_t start_l = from % BITS_PER_WORD;
+      size_t end_l   = to   % BITS_PER_WORD;
+
+      if (start_w == end_w) {
+          _ul mask = (MASK << start_l) & (MASK >> (BITS_PER_WORD - end_l));
+          return local_popcountl( _ul(_data[start_w] & mask) );
+      }
+
+      // first partial word
+      cnt += local_popcountl(_data[start_w] & (MASK << start_l));
+
+      // full words in between
+      for (size_t i = start_w + 1; i < end_w; ++i)
+          cnt += local_popcountl(_data[i]);
+
+      // last partial word
+      if (end_l > 0)
+          cnt += local_popcountl(_data[end_w] & (MASK >> (BITS_PER_WORD - end_l)));
+
+      return cnt;
+  }
+
   /**Set a bit to 1.*/
   void set (size_t n) {_data[n / BITS_PER_WORD] |= (1UL << (n % BITS_PER_WORD));}
   

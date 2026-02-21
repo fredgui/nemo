@@ -154,6 +154,10 @@ TProtoQuanti::TProtoQuanti() :
 // some pointer initialization:
   _sequence_diallele_values[0] = NULL;
   _sequence_diallele_values[1] = NULL;
+  _equal_effects  = false;
+  _equal_val_0    = 0.0;
+  _equal_val_1    = 0.0;
+  _equal_val_diff = 0.0;
 
 }
 // ----------------------------------------------------------------------------------------
@@ -204,6 +208,10 @@ TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
 
   _sequence_diallele_values[0] = NULL;
   _sequence_diallele_values[1] = NULL;
+  _equal_effects  = T._equal_effects;
+  _equal_val_0    = T._equal_val_0;
+  _equal_val_1    = T._equal_val_1;
+  _equal_val_diff = T._equal_val_diff;
 
   _epistatic_coefs_indices.copy(T._epistatic_coefs_indices);
   _epistatic_coefs_matrix.copy(T._epistatic_coefs_matrix);
@@ -275,7 +283,7 @@ bool TProtoQuanti::setParameters()
       return error("\"quanti_diallele_datatype\" has options \"byte\" or \"bitstring\"\n");
   }
   else
-    _diallele_datatype = "byte";
+    _diallele_datatype = "byte"; //@TODO change default datatype to bit in ttquanti
 
   if(_allele_model <= 2)
     _sizeofLocusType = sizeof(unsigned char); // only used for "byte" datatype; i.e. di-allelic loci
@@ -1393,6 +1401,19 @@ bool TProtoQuanti::setDiallelicMutationModel ()
     }
   }
 
+  // detect equal-effects case for bulk bitstring genotype computation
+  _equal_val_0 = _allele_value.get(0, 0);
+  _equal_val_1 = _allele_value.get(0, 1);
+  _equal_effects = true;
+  for (unsigned int i = 1; i < _num_locus; ++i) {
+    if (_allele_value.get(i, 0) != _equal_val_0 ||
+        _allele_value.get(i, 1) != _equal_val_1) {
+      _equal_effects = false;
+      break;
+    }
+  }
+  _equal_val_diff = _equal_val_1 - _equal_val_0;
+
   return true;
 }
 //---------------------------------------------------------------------------------------------
@@ -2230,16 +2251,27 @@ bool TProtoQuanti::setDominanceParameters ()
       get_parameter("quanti_dominance_effects")->getMatrix(&tmp_mat);
 
       if(tmp_mat.nrows() > _num_traits)
-        return error("the dominance effect matrix must hold at most as many rows as the number of quantitative loci.\n");
+        return error("the dominance effect matrix must hold at most as many rows as the number of quantitative trait.\n");
 
       if(tmp_mat.ncols() > _num_locus)
-        return error("the dominance effect matrix must hold at most as many columns as the number of quantitative traits.\n");
+        return error("the dominance effect matrix must hold at most as many columns as the number of quantitative loci.\n");
 
       _dominance_effects.copy_recycle(tmp_mat);
 
+      _equal_dom_coeff = true;
+      double k = _dominance_effects.get(0,0);
+      for(unsigned int i=0; i < _dominance_effects.nrows(); ++i) {
+        for(unsigned int j=0; j < _dominance_effects.ncols(); ++j) {
+          if(k != _dominance_effects.get(i,j)) {
+            _equal_dom_coeff = false;
+            break;
+          }
+        }
+      }
     }
     else {
       _dominance_effects.assign( get_parameter_value("quanti_dominance_effects") );
+      _equal_dom_coeff = true;
     }
 
     // set dominance flag active
@@ -2805,6 +2837,7 @@ TTQuanti* TProtoQuanti::hatch()
         kid = new TTQuanti_diallelic_no_pleio();
       } else {
         kid = new TTQuanti_diallelic_bitstring_no_pleio();
+        dynamic_cast<TTQuanti_diallelic_bitstring_no_pleio*>(kid)->set_optimised_genotyper_func_ptr(_equal_effects, _equal_dom_coeff);
       }
 
     } else { // continuous
@@ -2851,6 +2884,9 @@ TTQuanti* TProtoQuanti::hatch()
   }
 
   kid->set_proto(this);
+
+  // set specific optimisations:
+
 
   return kid;
 }
@@ -3017,7 +3053,7 @@ inline void TTQuanti::set_value ()
 // ----------------------------------------------------------------------------------------
 // reset_phenotype_to_genotypic
 // ----------------------------------------------------------------------------------------
-void TTQuanti::reset_phenotype_to_genotypic ()
+void TTQuanti::reset_phenotype_to_genotypic_value ()
 {
   assert(_genotypic_values != NULL && _phenotypes != NULL);
   memcpy(_phenotypes, _genotypic_values, _myProto->get_num_traits() * sizeof(double));

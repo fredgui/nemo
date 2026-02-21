@@ -763,7 +763,7 @@ void LCE_PhenotypeExpression::setIndPhenotype_labile (Patch* patch, sex_t SEX, a
 
     // reset phenotypes to genotypic values before applying the NOR
     // this prevents compounding of the plasticity effect across generations
-    trait->reset_phenotype_to_genotypic();
+    trait->reset_phenotype_to_genotypic_value();
 
     (this->*_set_phenotype_func)(patch->getID(), trait);
 

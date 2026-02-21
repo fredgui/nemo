@@ -27,7 +27,7 @@ test-phenoexpr/
 *.tar.gz
 
 # Logs
-nemo.log
+*.log
 
 # Personal / session files
 claude-session.txt

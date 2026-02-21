@@ -231,12 +231,49 @@ void TTQuanti_diallelic_bitstring::set_bit_sequence (const bitstring* inseq)
 //                             TTQuanti_diallelic_bitstring_no_pleio
 
 // ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio::init ()
+{
+  TTQuanti_diallelic_bitstring::init();
+
+  // allocate scratch buffers only when dominance optimisation needs them
+  if(_needs_htz) _htz.reset(_myProto->get_seq_length());
+  if(_needs_hmz) _hmz.reset(_myProto->get_seq_length());
+}
+// ----------------------------------------------------------------------------------------
+void TTQuanti_diallelic_bitstring_no_pleio::set_optimised_genotyper_func_ptr (bool has_equal_effect, bool has_equal_dom)
+{
+  if(has_equal_effect) {
+
+    _get_additive_genotype_funcPtr = &TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_equal_effects;
+
+    if(has_equal_dom) {
+      _get_dominant_genotype_funcPtr = &TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_equal_effectsAndDom;
+      _needs_htz = true;
+      _needs_hmz = true;
+    } else {
+      _get_dominant_genotype_funcPtr = &TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_equal_effects;
+      _needs_htz = true;
+    }
+
+  } else {
+    _get_additive_genotype_funcPtr = &TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_distr_effects;
+    _get_dominant_genotype_funcPtr = &TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_distr_effects;
+  }
+}
+// ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
-  unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  return (this->*_get_additive_genotype_funcPtr)(trait);
+}
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_distr_effects (const unsigned int trait) const
+{
+  unsigned int L   = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
+  double genotype = 0;
   for(unsigned int j = 0; j < L; ++j, ++pos) {
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
@@ -244,11 +281,28 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (cons
 
   return genotype;
 }
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_equal_effects (const unsigned int trait) const
+{
+  unsigned int L   = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
+  // bulk path: replace O(L) per-bit loop with two popcount calls over [pos, pos+L)
+  unsigned int n0 = _sequence[0].count(pos, pos + L);
+  unsigned int n1 = _sequence[1].count(pos, pos + L);
+  return 2.0 * L * _myProto->get_equal_val_0()
+      + (n0 + n1) * _myProto->get_equal_val_diff();
+}
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (const unsigned int trait) const
+{
+  return (this->*_get_dominant_genotype_funcPtr)(trait);
+}
+// ----------------------------------------------------------------------------------------
+// Both the additive and dominance coefficient varies, no gain possible when dom coeff is constant
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_distr_effects (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -265,6 +319,63 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (cons
   }
 
   return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// The additive effects are constant across loci but the dominance coefficient varies
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_equal_effects (const unsigned int trait) const
+{
+  unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  unsigned int locID;
+  unsigned long word;
+
+  // additive effects are equal across loci, only dominance varies
+  double het_val = fabs(_myProto->get_equal_val_1() - _myProto->get_equal_val_0());
+
+  double genotype = get_additive_genotype_equal_effects(trait); // includes add efx of all loci
+
+  _htz.copy(_sequence[0]);
+  _htz ^= _sequence[1];              // XOR: heterozygous loci have bit=1
+
+  // Per-locus part (only heterozygous loci — iterate over set bits in htz)
+  for (size_t w = pos/BITS_PER_WORD; w <= (pos+L-1)/BITS_PER_WORD; ++w) {
+      word = *_htz.getword_atIdx(w);  // only heterozygous bits
+      while (word) {
+          unsigned int bit = __builtin_ctzl(word);   // find lowest set bit
+          unsigned int locus = w * BITS_PER_WORD + bit;
+          double k = _myProto->get_dominance(locus, trait);
+          genotype += k * het_val;       // add dominance deviation at that locus
+          word &= word - 1;  // clear lowest set bit
+      }
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// Both the additive and dominance effects are constant across loci
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype_equal_effectsAndDom (const unsigned int trait) const
+{
+  size_t L   = _myProto->get_num_locus(trait);
+  size_t pos = _myProto->get_locus_seq_pos(0, trait);
+
+  _htz.copy(_sequence[0]);
+  _htz ^= _sequence[1]; // XOR: heterozygous loci have bit=1
+
+  unsigned int n_htz  = _htz.count(pos, pos + L);
+
+  _hmz.copy(_sequence[0]);
+  _hmz &= _sequence[1];             // AND: homozygous derived loci have bit=1
+
+  unsigned int n_hmz1 = _hmz.count(pos, pos + L);
+  unsigned int n_hmz0 = L - n_htz - n_hmz1;  // remainder are homozygous ancestral
+
+  double val_0 = _myProto->get_equal_val_0();
+  double val_1 = _myProto->get_equal_val_1();
+  double k     = _myProto->get_dominance(0, trait);  // uniform k
+
+  return n_hmz0 * 2.0 * val_0
+      + n_htz  * (val_0 + val_1 + k * fabs(val_1 - val_0))
+      + n_hmz1 * 2.0 * val_1;
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -320,8 +431,8 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
       // no need to set alleles to 0 since it was initialized that way
 
       if(i%2) { // odd locus
-        _sequence[1][ i ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
-        _sequence[0][ i ].flip(); // = _myProto->get_allele_value(i, 1);
+        _sequence[1][ i ].flip(); //set with the alternate/negative allele value
+        _sequence[0][ i ].flip();
       }
     }
   }
