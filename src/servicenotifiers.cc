@@ -440,6 +440,7 @@ void GenotyperFH::FHwrite()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 
   // --------------------------------------------------------------------------------------
   // write the map position of the loci to a separate file:
@@ -468,6 +469,7 @@ void GenotyperFH::FHwrite()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 
   // reset the pop ptr to the main pop
   _pop = get_service()->get_pop_ptr();

@@ -832,6 +832,7 @@ void TTNeutralGenesFH::write_TAB ()
 
   FILE.close();
 
+  std::ios_base::sync_with_stdio(true); // reset
 }
 // ----------------------------------------------------------------------------------------
 // write_patch_TAB
@@ -948,6 +949,8 @@ void TTNeutralGenesFH::write_PLINK ()
   }
 
   MAP.close();
+
+  std::ios_base::sync_with_stdio(true); // reset
 
   for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
   delete [] map;
@@ -1081,6 +1084,7 @@ void TTNeutralGenesFH::write_FSTAT ()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 
 }
 // ----------------------------------------------------------------------------------------
@@ -1168,6 +1172,7 @@ void TTNeutralGenesFH::write_GENEPOP ()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 
 }
 // ----------------------------------------------------------------------------------------
@@ -2042,6 +2047,7 @@ void TTNOhtaStats::FHwrite()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 }
 
 
