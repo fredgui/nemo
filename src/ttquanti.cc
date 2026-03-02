@@ -2848,7 +2848,6 @@ TTQuanti* TProtoQuanti::hatch()
         kid = new TTQuanti_diallelic_no_pleio();
       } else {
         kid = new TTQuanti_diallelic_bitstring_no_pleio();
-        dynamic_cast<TTQuanti_diallelic_bitstring_no_pleio*>(kid)->set_optimised_genotyper_func_ptr(_equal_effects, _equal_dom_coeff);
       }
 
     } else { // continuous
