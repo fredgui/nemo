@@ -2493,7 +2493,6 @@ inline double TProtoQuanti::get_genotype_dominance_h(double a1, double a2, doubl
 // ----------------------------------------------------------------------------------------
 // get_genotype_dominance_k
 // ----------------------------------------------------------------------------------------
-
 /*
  * G = a1 + a2 + k(a2-a1)       // a1 < a2
  * k < -1:  underdominant
@@ -3597,9 +3596,15 @@ inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigne
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
-  for(unsigned int j = 0; j < L; ++j, ++pos) {
-    genotype += _sequence[0][pos] + _sequence[1][pos];
-  }
+  // to help with vectorization:
+  const double* __restrict__ s0 = _sequence[0] + pos;
+  const double* __restrict__ s1 = _sequence[1] + pos;
+
+  for (unsigned int j = 0; j < L; ++j)  genotype += s0[j] + s1[j];
+
+//  for(unsigned int j = 0; j < L; ++j, ++pos) {
+//    genotype += _sequence[0][pos] + _sequence[1][pos];
+//  }
 
   return genotype;
 }
@@ -3608,16 +3613,41 @@ inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
+  double genotype = 0, k, a1, a2;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
   unsigned int locID;
 
-  for(unsigned int j = 0; j < L; ++j, ++pos) {
+  const double* __restrict__ s0 = _sequence[0] + pos;
+  const double* __restrict__ s1 = _sequence[1] + pos;
+  const TMatrix& __restrict__ dom_coef = _myProto->get_dominance_effects();
+
+//  if(_myProto->has_equal_domCoeff()){
+//    k = dom_coef.get(trait, _myProto->get_locus_ID(0, trait));
+//    for (unsigned int j = 0; j < L; ++j) {
+//      double a1 = s0[j], a2 = s1[j];
+//      genotype += a1 + a2 + k * fabs(a2 - a1);
+//    }
+//    return genotype;
+//  }
+//
+  //    double a1 = s0[j], a2 = s1[j];
+  for (unsigned int j = 0; j < L; ++j) {
     locID = _myProto->get_locus_ID(j, trait);
-    genotype += _myProto->get_genotype_with_dominance(_sequence[0][pos] , _sequence[1][pos],
-        locID, trait);
+//    genotype += _myProto->get_genotype_dominance_k(s0[j], s1[j],
+//                                 _myProto->get_dominance(locID, trait));
+    a1 = s0[j]; a2 = s1[j];
+    k = dom_coef.get(trait, locID);
+    genotype += a1 + a2 + k * fabs(a2 - a1);
   }
+
+//  for(unsigned int j = 0; j < L; ++j, ++pos) {
+//    locID = _myProto->get_locus_ID(j, trait);
+//    genotype += _myProto->get_genotype_dominance_k(_sequence[0][pos], _sequence[1][pos],
+//                             _myProto->get_dominance(locID, trait));
+////    genotype += _myProto->get_genotype_with_dominance(_sequence[0][pos] , _sequence[1][pos],
+////        locID, trait);
+//  }
 
   return genotype;
 }
@@ -3963,6 +3993,17 @@ inline double TTQuanti_diallelic_no_pleio::get_additive_genotype (const unsigned
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+
+  if (_myProto->has_equal_effects()) {
+      const unsigned char* __restrict__ s0 = _sequence[0] + pos;
+      const unsigned char* __restrict__ s1 = _sequence[1] + pos;
+      unsigned int n0 = 0, n1 = 0;
+      for (unsigned int j = 0; j < L; ++j) {
+          n0 += s0[j]; n1 += s1[j];
+      }
+      return 2.0 * L * _myProto->get_equal_val_0()
+          + (n0 + n1) * _myProto->get_equal_val_diff();
+  }
 
   for(unsigned int j = 0; j < L; ++j, ++pos) {
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
@@ -5695,6 +5736,7 @@ void TTQuantiFH::write_TABLE()
 
   FILE.close();
   std::ios_base::sync_with_stdio(true); // reset
+
 }
 // ----------------------------------------------------------------------------------------
 // FHwrite
