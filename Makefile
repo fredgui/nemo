@@ -36,7 +36,7 @@ SPRNG_PATH = ../sprng5/
 
 ## ---------- END EDIT ---------- ##
 
-C_OPTS=-fPIC
+C_OPTS=-fPIC -march=native
 
 # -std=c++11
 
