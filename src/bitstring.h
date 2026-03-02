@@ -238,12 +238,12 @@ public:
   /**Counts number of one's in a word using hardware POPCNT when available,
      falling back to a byte-table lookup otherwise.*/
 #ifdef __POPCNT__
-  unsigned int local_popcountl (_ul wd)
+  unsigned int local_popcountl (_ul wd) const
   {
     return (unsigned int) __builtin_popcountl(wd);
   }
 #else
-  unsigned int local_popcountl (_ul wd)
+  unsigned int local_popcountl (_ul wd) const
   {
     unsigned char* c = (unsigned char*)&wd;
     unsigned short cnt = 0;
@@ -294,6 +294,33 @@ public:
           cnt += local_popcountl(_data[end_w] & (MASK >> (BITS_PER_WORD - end_l)));
 
       return cnt;
+  }
+
+  /**Masked popcount: count set bits in (this AND mask). */
+  unsigned int count_and (const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl(_data[i] & mask._data[i]);
+    return cnt;
+  }
+
+  /**Fused XOR + mask popcount: count set bits in ((this XOR other) AND mask). */
+  unsigned int count_xor_and (const bitstring& other, const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl((_data[i] ^ other._data[i]) & mask._data[i]);
+    return cnt;
+  }
+
+  /**Fused AND + mask popcount: count set bits in ((this AND other) AND mask). */
+  unsigned int count_and_and (const bitstring& other, const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl((_data[i] & other._data[i]) & mask._data[i]);
+    return cnt;
   }
 
   /**Set a bit to 1.*/
