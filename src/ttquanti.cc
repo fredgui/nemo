@@ -280,10 +280,11 @@ bool TProtoQuanti::setParameters()
     _diallele_datatype = get_parameter("quanti_diallele_datatype")->getArg();
 
     if(_diallele_datatype != "byte" && _diallele_datatype != "bit")
-      return error("\"quanti_diallele_datatype\" has options \"byte\" or \"bitstring\"\n");
+      return error("\"quanti_diallele_datatype\" received \"%s\", valid options are \"byte\" or \"bit\"\n",
+                   _diallele_datatype.c_str());
   }
   else
-    _diallele_datatype = "byte"; //@TODO change default datatype to bit in ttquanti
+    _diallele_datatype = "bit";
 
   if(_allele_model <= 2)
     _sizeofLocusType = sizeof(unsigned char); // only used for "byte" datatype; i.e. di-allelic loci
