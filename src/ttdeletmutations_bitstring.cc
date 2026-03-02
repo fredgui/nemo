@@ -885,14 +885,31 @@ double TTDeletMutations_bitstring::viability_epist()
 // ----------------------------------------------------------------------------------------
 double TTDeletMutations_bitstring::viability_multi_continuous()
 {
-  //w = (1-s)^hmz * (1-hs)^htz
+  //w = prod_i (1-s_i)^hmz_i * (1-hs_i)^htz_i
+  //sparse iteration: only visit set bits (mutated loci) using ctz
   double fitness = 1.0;
-  
-  for(unsigned int i = 0; i < _nb_locus; ++i)
-    //_effects[0] stores hs, _effects[1] stores s
-    fitness *=  (1.0f - (*_hmz)[i]*_myProto->get_effect(1, i))
-              * (1.0f - (*_htz)[i]*_myProto->get_effect(0, i));
-  
+  float** effects = _myProto->get_effects();
+
+  for (size_t w = 0; w < _hmz->nb_words(); ++w) {
+    auto word = *_hmz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness *= (1.0f - effects[1][locus]);
+      word &= word - 1;
+    }
+  }
+
+  for (size_t w = 0; w < _htz->nb_words(); ++w) {
+    auto word = *_htz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness *= (1.0f - effects[0][locus]);
+      word &= word - 1;
+    }
+  }
+
   return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
@@ -900,12 +917,31 @@ double TTDeletMutations_bitstring::viability_multi_continuous()
 // ----------------------------------------------------------------------------------------
 double TTDeletMutations_bitstring::viability_epist_continuous()
 {
-  //w = 1 - s(hmz + h*htz)
+  //w = 1 - sum_i(s_i*hmz_i + hs_i*htz_i)
+  //sparse iteration: only visit set bits (mutated loci) using ctz
   double fitness = 1.0;
-  
-  for(unsigned int i = 0; i < _nb_locus; ++i)
-    fitness -= (*_hmz)[i]*_myProto->get_effect(1,i) + (*_htz)[i]*_myProto->get_effect(0,i);
-  
+  float** effects = _myProto->get_effects();
+
+  for (size_t w = 0; w < _hmz->nb_words(); ++w) {
+    auto word = *_hmz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness -= effects[1][locus];
+      word &= word - 1;
+    }
+  }
+
+  for (size_t w = 0; w < _htz->nb_words(); ++w) {
+    auto word = *_htz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness -= effects[0][locus];
+      word &= word - 1;
+    }
+  }
+
   return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
@@ -1215,6 +1251,8 @@ void TTDeletMutBitstrFH::FHwrite()
   }
   
   FILE.close();
+
+  std::ios_base::sync_with_stdio(true); // reset
   
   // reset to pop ptr to main pop:
   _pop = get_service()->get_pop_ptr();

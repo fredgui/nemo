@@ -258,23 +258,43 @@ void TTDeletMutBitstrSH::setDeletStats(age_t AGE)
 
       _deletHtzLoci += trait->get_nb_htz_mutations();
 
-      for(k = 0; k < nb_locus; ++k)
-        patch_freqbylocus[k] += trait->get_nb_mut_atLocus(k);
+      //sparse iteration over set bits in both chromosomes
+      bitstring** seq = (bitstring**)trait->get_sequence();
+      for (unsigned int c = 0; c < 2; ++c) {
+        for (size_t w = 0; w < seq[c]->nb_words(); ++w) {
+          auto word = *seq[c]->getword_atIdx(w);
+          while (word) {
+            unsigned int bit = __builtin_ctzl(word);
+            patch_freqbylocus[w * BITS_PER_WORD + bit] += 1;
+            word &= word - 1;
+          }
+        }
+      }
 
     }//end for females
-    
+
     //Males
     for(j = 0; j < current_patch->size(MAL, agex); ++j) {
-      
+
       trait = dynamic_cast< TTDeletMutations_bitstring* > ( current_patch->get( MAL, agex, j )->getTrait( _SHLinkedTraitIndex ) );
-      
+
       _deletHmzLoci += trait->get_nb_hmz_mutations();
-      
+
       _deletHtzLoci += trait->get_nb_htz_mutations();
-      
-      for(k = 0; k < nb_locus; ++k)
-        patch_freqbylocus[k] += trait->get_nb_mut_atLocus(k);
-      
+
+      //sparse iteration over set bits in both chromosomes
+      bitstring** seq = (bitstring**)trait->get_sequence();
+      for (unsigned int c = 0; c < 2; ++c) {
+        for (size_t w = 0; w < seq[c]->nb_words(); ++w) {
+          auto word = *seq[c]->getword_atIdx(w);
+          while (word) {
+            unsigned int bit = __builtin_ctzl(word);
+            patch_freqbylocus[w * BITS_PER_WORD + bit] += 1;
+            word &= word - 1;
+          }
+        }
+      }
+
     }//end for males
     
     double dipl_size = psize*2.0;
