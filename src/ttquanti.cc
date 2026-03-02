@@ -2466,7 +2466,7 @@ double TProtoQuanti::get_genotype_with_dominance (const double a1, const double 
 // ----------------------------------------------------------------------------------------
 // get_genotype_dominance_h
 // ----------------------------------------------------------------------------------------
-/* From quantiNEMO v2.0 (c) 2018
+/*
  * G = 2*[(1-h)*a1 + h*a2]       // a1 < a2
  * h < 0:   underdominant
  * h = 0:   the smaller allele (a1) is dominant
@@ -2483,7 +2483,7 @@ inline double TProtoQuanti::get_genotype_dominance_h(double a1, double a2, doubl
 // get_genotype_dominance_k
 // ----------------------------------------------------------------------------------------
 
-/* From quantiNEMO v2.0 (c) 2018
+/*
  * G = a1 + a2 + k(a2-a1)       // a1 < a2
  * k < -1:  underdominant
  * k = -1:  the smaller allele (a1) is dominant
@@ -2493,7 +2493,7 @@ inline double TProtoQuanti::get_genotype_dominance_h(double a1, double a2, doubl
  */
 inline double TProtoQuanti::get_genotype_dominance_k(double a1, double a2, double k)
 {
-  return a1 + a2 + k*abs(a2-a1);
+  return a1 + a2 + k*fabs(a2-a1);
 }
 // ----------------------------------------------------------------------------------------
 // get_trait_mutation_variance
