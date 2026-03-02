@@ -1415,6 +1415,16 @@ bool TProtoQuanti::setDiallelicMutationModel ()
   }
   _equal_val_diff = _equal_val_1 - _equal_val_0;
 
+  // build trait masks for bulk bitstring genotype computation
+  // one bitstring per trait, with 1s at sequence positions belonging to that trait
+  // works for all pleiotropy types (no_pleio, full_pleio, var_pleio)
+  _trait_masks.clear();
+  for (unsigned int t = 0; t < _num_traits; ++t) {
+    _trait_masks.push_back(bitstring(_seq_length));
+    for (unsigned int l = 0; l < get_num_locus(t); ++l)
+      _trait_masks[t].set(_trait_table[t][l], true);
+  }
+
   return true;
 }
 //---------------------------------------------------------------------------------------------
@@ -3444,15 +3454,8 @@ inline double TTQuanti_continuous_var_pleio::get_dominant_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
-  unsigned int size = 0;
   assert(to > from);
-
-  for (unsigned int i = from; i < to; ++i) {
-
-    size += _myProto->get_locus_PD(i);  // count number of allelic values to copy
-
-  }
-  return size * _myProto->get_size_locus_type(); // multiply with number of bytes used to store allele values
+  return _myProto->get_sequence_block_size(from, to) * _myProto->get_size_locus_type();
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -3464,7 +3467,7 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, uns
   double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
-  size_t block_size = get_sequence_block_size(from_locus, to_locus);
+  size_t block_size = _myProto->get_sequence_block_size(from_locus, to_locus) * _myProto->get_size_locus_type();
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 
@@ -4299,15 +4302,8 @@ inline double TTQuanti_diallelic_var_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
-  size_t size = 0;
   assert(to > from);
-
-  for (unsigned int i = from; i < to; ++i) {
-
-    size += _myProto->get_locus_PD(i) * _myProto->get_size_locus_type(); //multiply PD by size in byte of a locus
-
-  }
-  return size; //number of values to read in the sequence, each one is a byte
+  return _myProto->get_sequence_block_size(from, to) * _myProto->get_size_locus_type();
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -4321,7 +4317,7 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsign
   unsigned char *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
-  size_t block_size = get_sequence_block_size(from_locus, to_locus);
+  size_t block_size = _myProto->get_sequence_block_size(from_locus, to_locus) * _myProto->get_size_locus_type();
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 

@@ -34,6 +34,7 @@
 #include <vector>
 #include <set>
 #include "ttrait_with_map.h"
+#include "bitstring.h"
 #include "filehandler.h"
 #include "stathandler.h"
 #include "metapop.h"
@@ -436,10 +437,13 @@ public:
                                     {return _allele_value.get(locus, allele);}
   double                    get_seq_diallele_value (unsigned int position, unsigned int allele)
                                     {return _sequence_diallele_values[allele][position];}
+  bool                      has_equal_domCoeff()                {return _equal_dom_coeff;}
   bool                      has_equal_effects ()                {return _equal_effects;}
   double                    get_equal_val_0 ()                  {return _equal_val_0;}
   double                    get_equal_val_1 ()                  {return _equal_val_1;}
   double                    get_equal_val_diff ()               {return _equal_val_diff;}
+  const bitstring&          get_trait_mask (unsigned int trait) const
+                                                                {return _trait_masks[trait];}
   double                    get_init_value (unsigned int i)     {return _init_value.get(0,i); }
   double                    get_init_variance (unsigned int i)  {return _init_variance.get(0,i);}
   unsigned int              get_doInitMutation ()               {return _doInitMutation;}
@@ -452,6 +456,10 @@ public:
                                                                 {return _trait_locus_table[trait][locus];}
   unsigned int              get_locus_PD        (unsigned int locus)  {return _locus_table[locus][1];}
   unsigned int              get_locus_start_pos (unsigned int locus)  {return _locus_table[locus][0];}
+  unsigned int              get_sequence_block_size (unsigned int from, unsigned int to) {
+                              return (to < _num_locus ? _locus_table[to][0] : _seq_length)
+                                     - _locus_table[from][0];
+                            }
 
   void                      set_eVarianceSD                     (unsigned int trait, double SD);
   void                      set_init_values                     (const double *values, unsigned int nval);
@@ -470,7 +478,7 @@ public:
   unsigned int              get_dominance_model                 () {return _dominance_model;}
   double                    get_dominance                       (unsigned int locus, unsigned int trait)
                                                                    {return _dominance_effects.get(trait, locus); }
-//  TMatrix                   get_dominance_effects               () {return _dominance_effects;}
+  const TMatrix&            get_dominance_effects               () {return _dominance_effects;}
 
   double                    get_trait_mutation_variance         (unsigned int trait);
 
@@ -617,6 +625,7 @@ private:
   double          _equal_val_0;      // shared ancestral allele value
   double          _equal_val_1;      // shared derived allele value
   double          _equal_val_diff;   // val_1 - val_0, precomputed
+  vector<bitstring> _trait_masks;    // one per trait, bit i set iff position i belongs to that trait
   TMatrix         _init_value;    // initial value of each trait
   TMatrix         _init_variance; // initial variance of each trait
 //  double*         _phenotypes;   // num traits
