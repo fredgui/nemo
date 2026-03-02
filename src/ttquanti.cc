@@ -5698,6 +5698,7 @@ void TTQuantiFH::write_TABLE()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 }
 // ----------------------------------------------------------------------------------------
 // FHwrite
@@ -5899,6 +5900,8 @@ void TTQuantiFH::write_PLINK ()
 
   }
   MAP.close();
+
+  std::ios_base::sync_with_stdio(true); // reset
 
 }
 // ----------------------------------------------------------------------------------------
@@ -6341,6 +6344,8 @@ void TTQFreqExtractor::FHwrite()
       FILE<<_records[i]<<endl;
 
     FILE.close();
+
+    std::ios_base::sync_with_stdio(true); // reset
   }
 }
 
@@ -6614,4 +6619,5 @@ void TTQOhtaStats::FHwrite()
   }
 
   FILE.close();
+  std::ios_base::sync_with_stdio(true); // reset
 }

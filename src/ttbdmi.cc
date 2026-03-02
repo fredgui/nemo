@@ -754,6 +754,10 @@ void TTBDMI_FH::FHwrite ()
     }
   }    
 
+  FILE.close();
+
+  std::ios_base::sync_with_stdio(true); // reset
+
   // reset main ptr to main pop
   _pop = get_service()->get_pop_ptr();
 }
