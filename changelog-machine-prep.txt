@@ -1,13 +1,120 @@
 ================================================================================
 CHANGELOG - nemo-base (machine-prepared)
 ================================================================================
-Last updated: 2026-02-20
+Last updated: 2026-03-02
 
-Branch: development/nemo2.4.0
-Base version: nemo2.4.0b [06 Aug 2025]
+Branch: development/bitstring-optimisation
+Base version: nemo2.4.0b [20 Feb 2026]
 
 ================================================================================
-Uncommitted changes (working tree)
+Committed changes — bitstring-optimisation branch
+================================================================================
+
+Commit 9: 11a850a — MOD sparse iteration for deleterious mutation viability and allele frequency stats
+------------------------------------------------------------------------------------------------------
+Files: ttdeletmutations_bitstring.cc, stats_delet_bitstring.cc
+
+- viability_multi_continuous: replaced O(L) per-locus loop with sparse
+  set-bit iteration using __builtin_ctzl over _hmz and _htz bitstrings.
+  Only mutated loci are visited; ~15x speedup at typical 1-5% mutation load.
+- viability_epist_continuous: same sparse iteration (sum instead of product).
+- setDeletStats: replaced per-locus get_nb_mut_atLocus(k) calls with
+  word-level sparse iteration over both chromosomes' raw bitstrings
+  for allele frequency counting.
+
+
+Commit 8: 98c9046 — MOD bulk genotype optimizations for continuous and diallelic (byte) quanti traits
+-----------------------------------------------------------------------------------------------------
+Files: ttquanti.cc
+
+- TTQuanti_continuous_no_pleio::get_additive_genotype: added equal-effects
+  fast path using precomputed sums, bypassing per-locus value lookup.
+- TTQuanti_continuous_no_pleio::get_dominant_genotype: added equal-effects +
+  equal-dom bulk path using genotype class counts.
+- TTQuanti_diallelic_no_pleio::get_additive_genotype: added equal-effects
+  fast path accumulating allele sums over the byte sequence.
+
+
+Commit 7: 3b74b4a — MOD bitstring genotype: inline bulk popcount dispatch, remove dead func-ptr machinery
+----------------------------------------------------------------------------------------------------------
+Files: ttquanti_bitstring.cc, ttquanti_bitstring.h, ttquanti.cc
+
+- Replaced function-pointer dispatch with inline if/else in
+  get_additive_genotype and get_dominant_genotype for all three pleiotropy
+  types (no_pleio, full_pleio, var_pleio).
+- Equal-effects additive path uses fused masked popcount (count_and) for
+  O(L/64) genotype computation.
+- Equal-effects + equal-dominance path uses count_xor_and and count_and_and
+  to classify loci into hmz0/htz/hmz1 in O(L/64).
+- Equal-effects + variable-dominance path uses sparse ctz iteration over
+  heterozygous loci only.
+- Removed dead functions: set_optimised_genotyper_func_ptr,
+  get_additive_genotype_distr_effects, get_dominant_genotype_distr_effects,
+  get_dominant_genotype_equal_effects (stub), get_dominant_genotype_equal_effectsAndDom (stub).
+- Removed dead members: _get_additive_genotype_funcPtr,
+  _get_dominant_genotype_funcPtr, _needs_htz, _needs_hmz, _htz, _hmz.
+- Removed ~150 lines of commented-out code.
+
+
+Commit 6: ab9ecb4 — ADD trait mask infrastructure and accessors for bulk bitstring genotype computation
+-------------------------------------------------------------------------------------------------------
+Files: ttquanti.h, ttquanti.cc
+
+- Added _trait_masks (vector<bitstring>): one per trait, bit i set iff
+  sequence position i belongs to that trait. Built in setDiallelicMutationModel.
+- New accessors: has_equal_domCoeff(), get_trait_mask(), get_dominance_effects().
+- New get_sequence_block_size(from, to) method: O(1) block size from locus
+  table, replacing O(n) per-locus PD summation loops.
+- Consolidated get_sequence_block_size in TTQuanti_continuous_var_pleio and
+  TTQuanti_diallelic_var_pleio to use the new proto method.
+
+
+Commit 5: 6156b17 — ADD fused popcount methods to bitstring, fix const on local_popcountl
+------------------------------------------------------------------------------------------
+Files: bitstring.h
+
+- count_and(mask): popcount of (this AND mask).
+- count_xor_and(other, mask): popcount of ((this XOR other) AND mask).
+- count_and_and(other, mask): popcount of ((this AND other) AND mask).
+- Added const qualifier to local_popcountl (both POPCNT and fallback paths).
+
+
+Commit 4: 08390f6 — ADD -march=native to compiler flags
+--------------------------------------------------------
+Files: Makefile
+
+- Enables hardware POPCNT instruction and auto-vectorization for the
+  build platform.
+
+
+Commit 3: 1c88cd9 — MOD change default quanti_diallele_datatype from "byte" to "bit"
+-------------------------------------------------------------------------------------
+Files: ttquanti.cc
+
+- Default diallelic storage changed from byte array to bitstring encoding.
+- Improved error message to show the invalid value received.
+
+
+Commit 2: 4b30c7d — FIX add sync_with_stdio(true) reset after file I/O in quanti and BDMI file handlers
+---------------------------------------------------------------------------------------------------------
+Files: ttquanti.cc, ttbdmi.cc
+
+- Added sync_with_stdio(true) reset after FILE.close() in write_TABLE,
+  write_PLINK, TTQFreqExtractor::FHwrite, TTQOhtaStats::FHwrite (ttquanti.cc)
+  and TTBDMI_FH::FHwrite (ttbdmi.cc). Prevents stdout/stderr desync after
+  sync_with_stdio(false) used for file write performance.
+
+
+Commit 1: 4da48bb — FIX abs()→fabs() bug in get_genotype_dominance_k
+---------------------------------------------------------------------
+Files: ttquanti.cc
+
+- get_genotype_dominance_k was calling integer abs() on a double argument,
+  truncating fractional differences to zero. Changed to fabs().
+
+
+================================================================================
+Uncommitted changes (working tree) — development/nemo2.4.0 branch
 ================================================================================
 
 Version bump
