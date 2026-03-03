@@ -63,6 +63,8 @@ private:
   //globs:
 //  static  float** _effects;
   
+  bool _is_continuous;
+
   //counters:
   unsigned int _nb_mutations;
   unsigned int _nb_hmz_mutations;
@@ -77,22 +79,25 @@ private:
   void            set_nb_mutations              ( );
   void            set_nb_htz_mutations          ( );
   void            set_nb_hmz_mutations          ( );
+  void            set_counts_and_bitstrings     ( );
   
   
 public:
   
     //'tors:
-    TTDeletMutations_bitstring () 
+    TTDeletMutations_bitstring ()
   : _myProto(0), _nb_locus(0), _genomic_mut_rate(0),
-     _viability_func_ptr(0), _inherit_func_ptr(0),_mutation_func_ptr(0), _nb_mutations(0), 
-     _nb_hmz_mutations(0),_nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
+     _viability_func_ptr(0), _inherit_func_ptr(0),_mutation_func_ptr(0), _is_continuous(false),
+     _nb_mutations(0), _nb_hmz_mutations(0),_nb_htz_mutations(0), _htz(0), _hmz(0),
+     _phenotype(0), _type(DELE)
   {sequence[0] = sequence[1] = NULL;}
   
-  TTDeletMutations_bitstring(const TTDeletMutations_bitstring& T) 
+  TTDeletMutations_bitstring(const TTDeletMutations_bitstring& T)
   : _myProto(T._myProto), _nb_locus(T._nb_locus),
   _genomic_mut_rate(T._genomic_mut_rate),
-  _viability_func_ptr(T._viability_func_ptr),_inherit_func_ptr(T._inherit_func_ptr), 
-  _mutation_func_ptr(T._mutation_func_ptr), _nb_mutations(0), _nb_hmz_mutations(0), 
+  _viability_func_ptr(T._viability_func_ptr),_inherit_func_ptr(T._inherit_func_ptr),
+  _mutation_func_ptr(T._mutation_func_ptr), _is_continuous(T._is_continuous),
+  _nb_mutations(0), _nb_hmz_mutations(0),
   _nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
   {sequence[0] = sequence[1] = NULL;}
   
@@ -115,6 +120,7 @@ public:
   void            set_proto     (TProtoDeletMutations_bitstring* proto) {_myProto = proto;}
   void            set_nb_locus                  (int val)               {_nb_locus = val;}
   void            set_mut_rate                  (double val, int nloc)  {_genomic_mut_rate = 2*nloc*val;}
+  void            set_is_continuous              (bool val)              {_is_continuous = val;}
   void            set_viability_func_ptr        (unsigned int f_model, bool is_cont);
   void            set_inherit_func_ptr          (void(TProtoDeletMutations_bitstring::* theFunc)(sex_t, bitstring*, bitstring**)) 
                                                                         {_inherit_func_ptr = theFunc;}

@@ -395,6 +395,7 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
   new_trait->set_nb_locus(_nb_locus);
   new_trait->set_mut_rate(_mut_rate,_nb_locus);
   
+  new_trait->set_is_continuous(_continuous_effects);
   new_trait->set_viability_func_ptr(_fitness_model, _continuous_effects);
   new_trait->set_inherit_func_ptr(_inherit_func_ptr);
   new_trait->set_mutation_func_ptr(_mutation_model);
@@ -834,9 +835,13 @@ void TTDeletMutations_bitstring::mutate_noredraw_noBackMutation ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::set_value ( )
 {
-  set_nb_mutations();
-  set_nb_hmz_mutations();
-  set_nb_htz_mutations();
+  if (_is_continuous) {
+    set_counts_and_bitstrings();
+  } else {
+    _nb_hmz_mutations = sequence[0]->count_and(*sequence[1]);
+    _nb_htz_mutations = sequence[0]->count_xor(*sequence[1]);
+    _nb_mutations = 2 * _nb_hmz_mutations + _nb_htz_mutations;
+  }
   _phenotype = (this->*_viability_func_ptr)();
 }
 // ----------------------------------------------------------------------------------------
@@ -861,6 +866,27 @@ void TTDeletMutations_bitstring::set_nb_hmz_mutations ()
 {
   (*_hmz) = *sequence[0] & *sequence[1];
   _nb_hmz_mutations = _hmz->count();
+}
+// ----------------------------------------------------------------------------------------
+// set_counts_and_bitstrings: single fused pass for continuous effects models
+// ----------------------------------------------------------------------------------------
+void TTDeletMutations_bitstring::set_counts_and_bitstrings ()
+{
+  unsigned int hmz_cnt = 0, htz_cnt = 0;
+  size_t nw = sequence[0]->nb_words();
+  for (size_t w = 0; w < nw; ++w) {
+    auto w0 = *sequence[0]->getword_atIdx(w);
+    auto w1 = *sequence[1]->getword_atIdx(w);
+    auto hmz_word = w0 & w1;
+    auto htz_word = w0 ^ w1;
+    *_hmz->getword_atIdx(w) = hmz_word;
+    *_htz->getword_atIdx(w) = htz_word;
+    hmz_cnt += __builtin_popcountl(hmz_word);
+    htz_cnt += __builtin_popcountl(htz_word);
+  }
+  _nb_hmz_mutations = hmz_cnt;
+  _nb_htz_mutations = htz_cnt;
+  _nb_mutations = 2 * hmz_cnt + htz_cnt;
 }
 // ----------------------------------------------------------------------------------------
 // viability_multi
@@ -979,9 +1005,6 @@ bool TTDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::show_up ()
 {
-  set_nb_mutations();
-  set_nb_hmz_mutations();
-  set_nb_htz_mutations();
   set_value();
   std::cout<<"\n  Trait type: delet"
   <<"\n       value: "<<*(double*)getValue()
