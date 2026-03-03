@@ -232,6 +232,10 @@ public:
   void setMapIndex (unsigned int idx) {_mapIndex = idx;}
   
   unsigned int getMapIndex () {return _mapIndex;}
+
+  static GeneticMap& getGeneticMapRef () {return _map;}
+
+  double getRecombRate () const {return _recombRate;}
   
   bool setGeneticMapParameters (string prefix);
 

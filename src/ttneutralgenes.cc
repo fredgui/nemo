@@ -35,6 +35,7 @@
 #include <math.h>
 #include "simenv.h"
 #include "ttneutralgenes.h"
+#include "ttneutralgenes_bitstring.h"
 #include "Uniform.h"
 #include "output.h"
 #include "tstring.h"
@@ -375,11 +376,18 @@ void TProtoNeutralGenes::loadStatServices  (StatServices* loader)
 // ----------------------------------------------------------------------------------------
 TTNeutralGenes* TProtoNeutralGenes::hatch ()
 {
-  TTNeutralGenes_byte* kid = new TTNeutralGenes_byte();
+  TTNeutralGenes* kid;
+
+  if (_allele_num == 2) {
+    kid = new TTNeutralGenes_bitstring();
+  } else {
+    TTNeutralGenes_byte* bkid = new TTNeutralGenes_byte();
+    bkid->set_mut_func_ptr(_mutate_func_ptr);
+    bkid->set_inherit_func_ptr(_inherit_func_ptr);
+    kid = bkid;
+  }
 
   kid->set_proto(this);
-  kid->set_mut_func_ptr(_mutate_func_ptr);
-  kid->set_inherit_func_ptr(_inherit_func_ptr);
 
   return kid;
 }
