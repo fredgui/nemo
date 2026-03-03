@@ -29,8 +29,10 @@
 
 #include <iostream>
 #include <cmath>
+#include <cstring>
 #include "metapop.h"
 #include "ttneutralgenes.h"
+#include "ttneutralgenes_bitstring.h"
 #include <assert.h>
 
 // ------------------------------------------------------------------------------
@@ -91,33 +93,66 @@ void TTNeutralGenesSH::setAlleleTables(age_t AGE)
 
   _alleleCountTable.init(0);
 
-  //counting the copies of each allele present in each patch:
-  for(unsigned int k = 0; k < patchNbr; ++k) {
+  if (_is_diallelic_bitstring) {
 
-    crnt_patch = _pop->getPatch(k);
+    unsigned int* count1 = new unsigned int[nb_locus]();
 
-    for(unsigned int i = 0, size = crnt_patch->size(FEM, age_pos); i < size; ++i) {
+    for(unsigned int k = 0; k < patchNbr; ++k) {
 
-      trait = crnt_patch->get(FEM, age_pos, i)->getTrait(_SHLinkedTraitIndex);
+      crnt_patch = _pop->getPatch(k);
+      memset(count1, 0, nb_locus * sizeof(unsigned int));
 
-      for (unsigned int j = 0; j < nb_locus; ++j)
-        _alleleCountTable.increment(k, j, trait->get_allele(j, 0));
+      for (int sx = 0; sx < 2; ++sx) {
 
-      for (unsigned int j = 0; j < nb_locus; ++j)
-        _alleleCountTable.increment(k, j, trait->get_allele(j, 1));
+        for(unsigned int i = 0, size = crnt_patch->size(sex_t(sx), age_pos); i < size; ++i) {
 
+          const TTNeutralGenes_bitstring* bs = static_cast<const TTNeutralGenes_bitstring*>(
+              crnt_patch->get(sex_t(sx), age_pos, i)->getTrait(_SHLinkedTraitIndex));
+
+          for (int chr = 0; chr < 2; ++chr) {
+            const bitstring& seq = bs->get_bit_sequence(chr);
+            size_t nwords = seq.nb_words();
+            for (size_t w = 0; w < nwords; ++w) {
+              bitstring::_ul word = *seq.getword_atIdx(w);
+              while (word) {
+                count1[w * BITS_PER_WORD + __builtin_ctzl(word)]++;
+                word &= word - 1;
+              }
+            }
+          }
+        }
+      }
+
+      for (unsigned int j = 0; j < nb_locus; ++j) {
+        _alleleCountTable.set(k, j, 1, count1[j]);
+        _alleleCountTable.set(k, j, 0,
+          crnt_patch->size(age_pos) * 2 - count1[j]);
+      }
     }
 
-    for(unsigned int i = 0, size = crnt_patch->size(MAL, age_pos); i < size; ++i) {
+    delete[] count1;
 
-      trait = crnt_patch->get(MAL, age_pos, i)->getTrait(_SHLinkedTraitIndex);
+  } else {
 
-      for (unsigned int j = 0; j < nb_locus; ++j)
-        _alleleCountTable.increment(k, j, trait->get_allele(j, 0));
+    //counting the copies of each allele present in each patch:
+    for(unsigned int k = 0; k < patchNbr; ++k) {
 
-      for (unsigned int j = 0; j < nb_locus; ++j)
-        _alleleCountTable.increment(k, j, trait->get_allele(j, 1));
+      crnt_patch = _pop->getPatch(k);
 
+      for (int sx = 0; sx < 2; ++sx) {
+
+        for(unsigned int i = 0, size = crnt_patch->size(sex_t(sx), age_pos); i < size; ++i) {
+
+          trait = crnt_patch->get(sex_t(sx), age_pos, i)->getTrait(_SHLinkedTraitIndex);
+
+          for (unsigned int j = 0; j < nb_locus; ++j)
+            _alleleCountTable.increment(k, j, trait->get_allele(j, 0));
+
+          for (unsigned int j = 0; j < nb_locus; ++j)
+            _alleleCountTable.increment(k, j, trait->get_allele(j, 1));
+
+        }
+      }
     }
   }
   
@@ -192,29 +227,19 @@ void TTNeutralGenesSH::setHeteroTable (age_t AGE)
 
     if(!patch->size(age_pos)) continue;
 
-    for(unsigned int j = 0, size = patch->size(FEM, age_pos); j < size; ++j) {
+    for (int sx = 0; sx < 2; ++sx) {
 
-      trait = patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+      for(unsigned int j = 0, size = patch->size(sex_t(sx), age_pos); j < size; ++j) {
 
-      for (unsigned int l = 0; l < nb_locus; ++l) {
-        a0 = trait->get_allele(l, 0);
-        a1 = trait->get_allele(l, 1);
-        isHetero = (a0 != a1);
-        _heteroTable.plus(i, l, a0, isHetero);
-        _heteroTable.plus(i, l, a1, isHetero);
-      }
-    }
+        trait = patch->get(sex_t(sx), age_pos, j)->getTrait(_SHLinkedTraitIndex);
 
-    for(unsigned int j = 0, size = patch->size(MAL, age_pos); j < size; ++j) {
-
-      trait = patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex);
-
-      for (unsigned int l = 0; l < nb_locus; ++l) {
-        a0 = trait->get_allele(l, 0);
-        a1 = trait->get_allele(l, 1);
-        isHetero = (a0 != a1);
-        _heteroTable.plus(i, l, a0, isHetero);
-        _heteroTable.plus(i, l, a1, isHetero);
+        for (unsigned int l = 0; l < nb_locus; ++l) {
+          a0 = trait->get_allele(l, 0);
+          a1 = trait->get_allele(l, 1);
+          isHetero = (a0 != a1);
+          _heteroTable.plus(i, l, a0, isHetero);
+          _heteroTable.plus(i, l, a1, isHetero);
+        }
       }
     }
   }  
@@ -367,43 +392,56 @@ double TTNeutralGenesSH::setHo (age_idx age_pos)
 {
   unsigned int nloc = _SHLinkedTrait->get_locus_num(), nbpatch = _pop->getPatchNbr(), psize;
   double indloc = 0, hetero = 0;
-  TTrait* trait;
   Patch* current_patch;
 
-  for (unsigned int i = 0; i < nbpatch; ++i) {
+  if (_is_diallelic_bitstring) {
 
-    current_patch = _pop->getPatch(i);
+    for (unsigned int i = 0; i < nbpatch; ++i) {
+      current_patch = _pop->getPatch(i);
 
-    psize = current_patch->size(FEM, age_pos);
+      psize = current_patch->size(FEM, age_pos);
+      indloc += psize;
+      for(unsigned int j = 0; j < psize; ++j) {
+        const TTNeutralGenes_bitstring* bs = static_cast<const TTNeutralGenes_bitstring*>(
+            current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex));
+        hetero += bs->get_bit_sequence(0).count_xor(bs->get_bit_sequence(1));
+      }
 
-    indloc += psize;
+      psize = current_patch->size(MAL, age_pos);
+      indloc += psize;
+      for(unsigned int j = 0; j < psize; ++j) {
+        const TTNeutralGenes_bitstring* bs = static_cast<const TTNeutralGenes_bitstring*>(
+            current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex));
+        hetero += bs->get_bit_sequence(0).count_xor(bs->get_bit_sequence(1));
+      }
+    }
 
-    for(unsigned int j = 0; j < psize; ++j) {
+  } else {
 
-      trait = current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+    TTrait* trait;
 
-      for (unsigned int k = 0; k < nloc; ++k)  hetero += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+    for (unsigned int i = 0; i < nbpatch; ++i) {
+      current_patch = _pop->getPatch(i);
+      psize = current_patch->size(FEM, age_pos);
+      indloc += psize;
+      for(unsigned int j = 0; j < psize; ++j) {
+        trait = current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+        for (unsigned int k = 0; k < nloc; ++k)  hetero += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      }
+    }
+    for (unsigned int i = 0; i < nbpatch; ++i) {
+      current_patch = _pop->getPatch(i);
+      psize = current_patch->size(MAL, age_pos);
+      indloc += psize;
+      for(unsigned int j = 0; j < psize; ++j) {
+        trait = current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+        for (unsigned int k = 0; k < nloc; ++k)  hetero += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      }
     }
   }
-  //doing some unrolling, loops for the males here:
-  for (unsigned int i = 0; i < nbpatch; ++i) {
 
-    current_patch = _pop->getPatch(i);
-
-    psize = current_patch->size(MAL, age_pos);
-
-    indloc += psize;
-
-    for(unsigned int j = 0; j < psize; ++j) {
-
-      trait = current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex);
-
-      for (unsigned int k = 0; k < nloc; ++k)  hetero += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
-    }
-  }
-  
   indloc *= nloc;
-  
+
   return (indloc != 0 ? hetero/indloc : 0.0);
 }
 
@@ -548,41 +586,59 @@ void TTNeutralGenesSH::setFstat2(age_t AGE)
 deque<double> TTNeutralGenesSH::setHo2 (age_idx age_pos)
 {
   unsigned int nloc = _SHLinkedTrait->get_locus_num(), nbpatch = _pop->getPatchNbr();
-  unsigned int msize, fsize, psize;
+  unsigned int psize;
   deque<double> hetero(nloc,0);
-  TTrait* trait;
   Patch* current_patch;
 
-  for (unsigned int i = 0; i < nbpatch; ++i) {
+  if (_is_diallelic_bitstring) {
 
-    current_patch = _pop->getPatch(i);
+    for (unsigned int i = 0; i < nbpatch; ++i) {
+      current_patch = _pop->getPatch(i);
 
-    fsize = current_patch->size(FEM, age_pos);
-
-    for(unsigned int j = 0; j < fsize; ++j) {
-
-      trait = current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex);
-
-      for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      for (int sx = 0; sx < 2; ++sx) {
+        sex_t sex = (sx == 0) ? FEM : MAL;
+        for(unsigned int j = 0, size = current_patch->size(sex, age_pos); j < size; ++j) {
+          const TTNeutralGenes_bitstring* bs = static_cast<const TTNeutralGenes_bitstring*>(
+              current_patch->get(sex, age_pos, j)->getTrait(_SHLinkedTraitIndex));
+          const bitstring& s0 = bs->get_bit_sequence(0);
+          const bitstring& s1 = bs->get_bit_sequence(1);
+          size_t nwords = s0.nb_words();
+          for (size_t w = 0; w < nwords; ++w) {
+            bitstring::_ul xword = *s0.getword_atIdx(w) ^ *s1.getword_atIdx(w);
+            while (xword) {
+              hetero[w * BITS_PER_WORD + __builtin_ctzl(xword)]++;
+              xword &= xword - 1;
+            }
+          }
+        }
+      }
     }
 
-    msize = current_patch->size(MAL, age_pos);
+  } else {
 
-    for(unsigned int j = 0; j < msize; ++j) {
+    TTrait* trait;
 
-      trait = current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+    for (unsigned int i = 0; i < nbpatch; ++i) {
+      current_patch = _pop->getPatch(i);
 
-      for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      for(unsigned int j = 0, fsize = current_patch->size(FEM, age_pos); j < fsize; ++j) {
+        trait = current_patch->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+        for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      }
+
+      for(unsigned int j = 0, msize = current_patch->size(MAL, age_pos); j < msize; ++j) {
+        trait = current_patch->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex);
+        for (unsigned int k = 0; k < nloc; ++k)  hetero[k] += (trait->get_allele(k, 0) != trait->get_allele(k, 1));
+      }
     }
-
   }
 
   psize = _pop->size(age_pos);
-  
-  if(psize != 0) 
-    for (unsigned int k = 0; k < nloc; ++k)  
+
+  if(psize != 0)
+    for (unsigned int k = 0; k < nloc; ++k)
       hetero[k] /= psize;
-  
+
   return hetero;
 }
 

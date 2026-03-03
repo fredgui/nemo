@@ -325,6 +325,7 @@ class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGen
   DataTable< double > _heteroTable;
   TMatrix _globalAlleleFreq;
   unsigned int _table_set_gen, _table_set_age, _table_set_repl;
+  bool _is_diallelic_bitstring;
   
   double Theta_FF, Theta_MM, Theta_FM;
   double _mean_theta, _mean_alpha;
@@ -354,10 +355,10 @@ class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGen
   
 public:
   
-	TTNeutralGenesSH (TProtoNeutralGenes* TP) 
+	TTNeutralGenesSH (TProtoNeutralGenes* TP)
     : TraitStatHandler<TProtoNeutralGenes, TTNeutralGenesSH>(TP), _table_set_gen(0), _table_set_age(0),
-    _table_set_repl(0), _coa_matrix(0), _fst_WC_loc(0), _fis_WC_loc(0), _fit_WC_loc(0), _fst_matrix(0),
-	_D(0)
+    _table_set_repl(0), _is_diallelic_bitstring(false), _coa_matrix(0), _fst_WC_loc(0), _fis_WC_loc(0),
+    _fit_WC_loc(0), _fst_matrix(0), _D(0)
 	{ }
   
   virtual ~TTNeutralGenesSH ( ) 

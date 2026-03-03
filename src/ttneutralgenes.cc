@@ -2068,6 +2068,8 @@ void TTNeutralGenesSH::init()
 {
   StatHandler<TTNeutralGenesSH>::init();
 
+  _is_diallelic_bitstring = (_SHLinkedTrait->get_allele_num() == 2);
+
   allocateTables(_SHLinkedTrait->get_locus_num(),_SHLinkedTrait->get_allele_num());
 }
 // ----------------------------------------------------------------------------------------

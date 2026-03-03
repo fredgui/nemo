@@ -305,6 +305,15 @@ public:
     return cnt;
   }
 
+  /**Fused XOR popcount: count set bits in (this XOR other). */
+  unsigned int count_xor (const bitstring& other) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl(_data[i] ^ other._data[i]);
+    return cnt;
+  }
+
   /**Fused XOR + mask popcount: count set bits in ((this XOR other) AND mask). */
   unsigned int count_xor_and (const bitstring& other, const bitstring& mask) const
   {
