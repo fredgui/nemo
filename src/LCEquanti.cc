@@ -171,7 +171,7 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
   if(!size) return;
   
   Individual* ind;
-  TTQuanti_diallelic* trait;
+  TTQuanti* trait;
 
 
   if(size == 1) {  // just one individual in a patch
@@ -187,7 +187,7 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
           allele = 1;
 
         ind = _popPtr->get(SEX, age, 0, deme);
-        trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+        trait = static_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
         trait->set_allele_bit(l, a, bool(allele));
       }
     }
@@ -210,13 +210,13 @@ void LCE_QuantiInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size,
 
         for (unsigned int i = 0; i < num_A ; i++) {
           ind = _popPtr->get(SEX, age, ind_A[i], deme);
-          trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait = static_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
           trait->set_allele_bit(l, a, 0);
         }
 
         for (unsigned int i = 0; i < num_a ; i++) {
           ind = _popPtr->get(SEX, age, ind_a[i], deme);
-          trait = dynamic_cast<TTQuanti_diallelic*> ( ind->getTrait(_LCELinkedTraitIndex) );
+          trait = static_cast<TTQuanti*> ( ind->getTrait(_LCELinkedTraitIndex) );
           trait->set_allele_bit(l, a, 1);
         }
       }
