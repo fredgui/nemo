@@ -1,7 +1,7 @@
 ================================================================================
 CHANGELOG - nemo-base (machine-prepared)
 ================================================================================
-Last updated: 2026-03-02
+Last updated: 2026-03-03
 
 Branch: development/bitstring-optimisation
 Base version: nemo2.4.0b [20 Feb 2026]
@@ -9,6 +9,34 @@ Base version: nemo2.4.0b [20 Feb 2026]
 ================================================================================
 Committed changes — bitstring-optimisation branch
 ================================================================================
+
+Commit 11: 5aa4322 — MOD delet bitstring stats: dynamic_cast to static_cast, VLA to heap alloc
+-----------------------------------------------------------------------------------------------
+Files: stats_delet_bitstring.cc
+
+- setDeletStats: replaced dynamic_cast with static_cast for per-individual
+  trait access (trait index guarantees correct type, removes RTTI overhead).
+- setDeletStats: replaced VLA (patch_freqbylocus[nb_locus]) with heap-allocated
+  array to avoid stack overflow with large locus counts (e.g. 800KB for L=100k).
+
+
+Commit 10: bc4692b — MOD fused single-pass set_value() for deleterious mutation bitstring trait
+-----------------------------------------------------------------------------------------------
+Files: ttdeletmutations_bitstring.h, ttdeletmutations_bitstring.cc, version.h
+
+- Added _is_continuous flag to TTDeletMutations_bitstring, set from prototype
+  in hatch(). Enables branching by effects model in set_value().
+- Non-continuous models: set_value() now uses count_and/count_xor (2 fused
+  popcount passes, no heap temporaries) and derives _nb_mutations from the
+  identity 2*hmz + htz. Replaces 6 separate word-level passes + 2 temporary
+  bitstring heap alloc/free cycles per individual.
+- Continuous models: new set_counts_and_bitstrings() performs a single fused
+  loop computing AND/XOR words, writing _hmz/_htz bitstrings, and accumulating
+  popcount in one pass (was 6 passes + 2 temp allocs).
+- show_up() now delegates to set_value() instead of redundant separate calls
+  to set_nb_mutations/set_nb_hmz_mutations/set_nb_htz_mutations.
+- Version bumped to 2.4.1b "BitsAndBolts" [03 Mar 2026].
+
 
 Commit 9: 11a850a — MOD sparse iteration for deleterious mutation viability and allele frequency stats
 ------------------------------------------------------------------------------------------------------
@@ -208,11 +236,13 @@ Files: ttbdmi.cc
 
 
 ================================================================================
-Files modified (17 in previous commits + 7 uncommitted):
+Files modified (19 in previous commits + 7 uncommitted):
   LCEbreed.cc, LCEbreed.h, LCEcomposite.cc, LCEcomposite.h, LCEdisperse.cc,
   bitstring.h, indfactory.cc, indfactory.h, metapop.h, param.cc,
-  stats_fstat.cc, ttneutralgenes.cc, ttquanti.cc, ttquanti.h,
-  ttquanti_bitstring.cc, ttquanti_bitstring.h, version.h
+  stats_delet_bitstring.cc, stats_fstat.cc, ttneutralgenes.cc,
+  ttdeletmutations_bitstring.cc, ttdeletmutations_bitstring.h,
+  ttquanti.cc, ttquanti.h, ttquanti_bitstring.cc, ttquanti_bitstring.h,
+  version.h
   [uncommitted: LCEphenoexpression.cc, LCEphenoexpression.h, ttbdmi.cc,
    ttquanti.cc, ttquanti.h, ttquanti_bitstring.cc, version.h]
 ================================================================================
