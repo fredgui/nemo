@@ -230,7 +230,7 @@ void TTDeletMutBitstrSH::setDeletStats(age_t AGE)
 
   _deletFreqTable = new double [nb_locus];
 
-  double patch_freqbylocus[nb_locus];
+  double* patch_freqbylocus = new double[nb_locus];
 
   for(i = 0; i < nb_locus; ++i)
     _deletFreqTable[i] = 0;
@@ -252,7 +252,7 @@ void TTDeletMutBitstrSH::setDeletStats(age_t AGE)
     //Females
     for(j = 0; j < current_patch->size(FEM, agex); ++j) {
 
-      trait = dynamic_cast< TTDeletMutations_bitstring* > ( current_patch->get( FEM, agex, j )->getTrait( _SHLinkedTraitIndex ) );
+      trait = static_cast< TTDeletMutations_bitstring* > ( current_patch->get( FEM, agex, j )->getTrait( _SHLinkedTraitIndex ) );
 
       _deletHmzLoci += trait->get_nb_hmz_mutations();
 
@@ -276,7 +276,7 @@ void TTDeletMutBitstrSH::setDeletStats(age_t AGE)
     //Males
     for(j = 0; j < current_patch->size(MAL, agex); ++j) {
 
-      trait = dynamic_cast< TTDeletMutations_bitstring* > ( current_patch->get( MAL, agex, j )->getTrait( _SHLinkedTraitIndex ) );
+      trait = static_cast< TTDeletMutations_bitstring* > ( current_patch->get( MAL, agex, j )->getTrait( _SHLinkedTraitIndex ) );
 
       _deletHmzLoci += trait->get_nb_hmz_mutations();
 
@@ -354,6 +354,7 @@ void TTDeletMutBitstrSH::setDeletStats(age_t AGE)
   
   setFst(AGE);
   
+  delete [] patch_freqbylocus;
   delete [] _deletFreqTable;
   _deletFreqTable = 0;
 }
