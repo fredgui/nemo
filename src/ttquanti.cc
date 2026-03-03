@@ -664,7 +664,7 @@ bool TProtoQuanti::setGeneticMapParams () {
     // loci are not independent, ie recomb rate < 0.5
 
     // the loci positions will be registered in the genetic map
-    if( !setGeneticMapParameters("quanti") ) return false;
+    if( !setGeneticMapParameters("quanti", _num_locus) ) return false;
 
     _inherit_fun_ptr = &TProtoQuanti::inherit_low;
 

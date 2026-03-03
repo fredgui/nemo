@@ -237,7 +237,7 @@ public:
 
   double getRecombRate () const {return _recombRate;}
   
-  bool setGeneticMapParameters (string prefix);
+  bool setGeneticMapParameters (string prefix, unsigned int numLoci = 0);
 
   void addGeneticMapParameters (string prefix);
   

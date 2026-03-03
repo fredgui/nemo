@@ -123,16 +123,16 @@ bool TTProtoWithMap::isRecombinationFree(string prefix)
 // ----------------------------------------------------------------------------------
 // setGeneticMapParameters
 // ----------------------------------------------------------------------------------
-bool TTProtoWithMap::setGeneticMapParameters (string prefix)
+bool TTProtoWithMap::setGeneticMapParameters (string prefix, unsigned int numLoci)
 {
   TMatrix tmp_matx;
   bool map_set = false;
-  
+
   _paramPrefix = prefix;
-  
+
   string param_name;
-  
-  _numLoci = (unsigned int)get_parameter_value(prefix + "_loci");
+
+  _numLoci = numLoci ? numLoci : (unsigned int)get_parameter_value(prefix + "_loci");
   
 //map resolution:
   param_name = prefix + "_genetic_map_resolution";
