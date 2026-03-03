@@ -46,49 +46,95 @@ class TTNeutralGenesSH;
 class TTNtrlPhenotyperFH;
 class TTNOhtaStats;
 class TProtoNeutralGenes;
+class TTNeutralGenes_byte;
 // ----------------------------------------------------------------------------------------
 
-//                                 N E U T R A L   T R A I T
+//                                 N E U T R A L   T R A I T   (abstract base)
 
 // ----------------------------------------------------------------------------------------
-/**Microsatellites genome.*/ 
-class TTNeutralGenes : public TTrait 
+/**Abstract base class for neutral gene traits.*/
+class TTNeutralGenes : public TTrait
 {
-private:
+protected:
   TProtoNeutralGenes* _myProto;
-  //parameters:
-  void (TTNeutralGenes::* _mutate_func_ptr) (void);
-  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
-
-  //_sequence:
-  unsigned char** _sequence; // ordered as [ploidy][locus]
-
   const trait_t _type;
-   
+
 public:
-  
-  TTNeutralGenes () 
-    : _myProto(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
-  
-  TTNeutralGenes(const TTNeutralGenes& T) 
-    : _myProto(T._myProto),_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr),
-    _sequence(0), _type(NTRL) { }
-  
-  virtual ~TTNeutralGenes ();
-    
+
+  TTNeutralGenes ()
+    : _myProto(0), _type(NTRL) { }
+
+  TTNeutralGenes(const TTNeutralGenes& T)
+    : _myProto(T._myProto), _type(NTRL) { }
+
+  virtual ~TTNeutralGenes () {}
+
   ///@name Accessors
   ///@{
   void            set_proto          (TProtoNeutralGenes* proto) {_myProto = proto;}
-  
-  void            set_mut_func_ptr     (void(TTNeutralGenes::* theFunc)(void))
+  ///@}
+
+  ///@name Implementations
+  ///@{
+  virtual TTNeutralGenes& operator= (const TTrait& T) = 0;
+  virtual bool    operator== (const TTrait& T);
+  virtual bool    operator!= (const TTrait& T);
+  virtual void    init                 ( ) = 0;
+  virtual void    init_sequence        ( ) = 0;
+  virtual void    reset                ( ) = 0;
+  virtual void*   set_trait            (void* value)           {return NULL;}
+  virtual void**  get_sequence         ( )  const = 0;
+  virtual unsigned int    get_allele   (int loc, int all) const = 0;
+  virtual double  get_allele_value     (int loc, int all)  const = 0;
+  virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) = 0;
+  virtual void    set_sequence         (void** seq) = 0;
+  virtual trait_t get_type             ( )  const              {return _type;}
+  virtual void    set_value            ( )                     { }
+  virtual void*   getValue             ( )	const              {return 0;}
+  virtual void    inherit              (const TTrait* mother, const TTrait* father) = 0;
+  virtual void    mutate               ( ) = 0;
+  virtual void    show_up              ( ) = 0;
+  virtual TTNeutralGenes*  clone       ( ) = 0;
+
+  //implements StorableComponent
+  virtual void    store_data       (BinaryStorageBuffer* saver) = 0;
+  virtual bool    retrieve_data    (BinaryStorageBuffer* reader) = 0;
+  ///@}
+};
+// ----------------------------------------------------------------------------------------
+
+//                                 N E U T R A L   T R A I T   (byte encoding)
+
+// ----------------------------------------------------------------------------------------
+/**Byte-encoded neutral gene trait (unsigned char per allele). Used for multi-allelic loci.*/
+class TTNeutralGenes_byte : public TTNeutralGenes
+{
+private:
+  void (TTNeutralGenes_byte::* _mutate_func_ptr) (void);
+  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
+
+  unsigned char** _sequence; // ordered as [ploidy][locus]
+
+public:
+
+  TTNeutralGenes_byte ()
+    : TTNeutralGenes(), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0) { }
+
+  TTNeutralGenes_byte(const TTNeutralGenes_byte& T)
+    : TTNeutralGenes(T), _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr),
+    _sequence(0) { }
+
+  virtual ~TTNeutralGenes_byte ();
+
+  ///@name Accessors
+  ///@{
+  void            set_mut_func_ptr     (void(TTNeutralGenes_byte::* theFunc)(void))
   {_mutate_func_ptr = theFunc;}
   void            set_inherit_func_ptr (void(TProtoNeutralGenes::* theFunc)(sex_t, unsigned char*, const unsigned char**))
   {_inherit_func_ptr = theFunc;}
   void            set_allele           (unsigned int loc, unsigned int al, unsigned char val) {_sequence[al][loc] = val;}
   ///@}
-  
- // static void     set_recomb_template           (unsigned int size);
-  
+
   ///@name Mutation models
   ///@{
   void            mutate_SSM           ( );
@@ -99,25 +145,19 @@ public:
   ///@name Implementations
   ///@{
   virtual TTNeutralGenes& operator= (const TTrait& T);
-  virtual bool    operator== (const TTrait& T);
-  virtual bool    operator!= (const TTrait& T);
   virtual void    init                 ( );
   virtual void    init_sequence        ( );
   virtual void    reset                ( );
-  virtual void*   set_trait            (void* value)           {return NULL;}
   virtual void**  get_sequence         ( )  const              {return (void**)_sequence;}
   virtual unsigned int    get_allele   (int loc, int all) const;
   virtual double  get_allele_value     (int loc, int all)  const ;
   virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) ;
   virtual void    set_sequence         (void** seq);
-  virtual trait_t get_type             ( )  const              {return _type;}
-  virtual void    set_value            ( )                     { }
-  virtual void*   getValue             ( )	const              {return 0;}
   virtual void    inherit              (const TTrait* mother, const TTrait* father);
   virtual void    mutate               ( )                      {(this->*_mutate_func_ptr) ();}
   virtual void    show_up              ( );
-  virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes(*this);}
-  
+  virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes_byte(*this);}
+
   //implements StorableComponent
   virtual void    store_data       (BinaryStorageBuffer* saver);
   virtual bool    retrieve_data    (BinaryStorageBuffer* reader);
@@ -140,9 +180,9 @@ private:
   unsigned int  _2L; //genome size (ploidy*num_locus)
   unsigned int  _init_model;
   double _recomb_rate;
-  void (TTNeutralGenes::* _mutate_func_ptr) (void);
+  void (TTNeutralGenes_byte::* _mutate_func_ptr) (void);
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
-  
+
   vector< TTNeutralGenesFH* > _writers;
   TTNOhtaStats* _ohtaStats;
   TTNeutralGenesSH* _stats;
@@ -457,7 +497,7 @@ public:
      @param ind2 second _sequence, treated as of type (unsigned char**)
      @param nb_locus number of loci present in each _sequence
   */
-  double Coancestry               (void** ind1, void** ind2, unsigned int nb_locus);
+  double Coancestry               (const TTrait* ind1, const TTrait* ind2, unsigned int nb_locus);
   /**Computes the within and between patches coancestry coefficients.
     @param age_pos the age class index
     @param dim the dimension of the matrix to fill:

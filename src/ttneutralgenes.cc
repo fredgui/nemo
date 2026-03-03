@@ -115,17 +115,17 @@ bool TProtoNeutralGenes::setParameters ()
   switch(_mut_model) {
   case 0:
   {
-    _mutate_func_ptr = &TTNeutralGenes::mutate_NULL;
+    _mutate_func_ptr = &TTNeutralGenes_byte::mutate_NULL;
     break;
   }
   case 1:
   {
-    _mutate_func_ptr = &TTNeutralGenes::mutate_SSM;
+    _mutate_func_ptr = &TTNeutralGenes_byte::mutate_SSM;
     break;
   }
   case 2:
   {
-    _mutate_func_ptr = &TTNeutralGenes::mutate_KAM;
+    _mutate_func_ptr = &TTNeutralGenes_byte::mutate_KAM;
     break;
   }
   default:
@@ -135,7 +135,7 @@ bool TProtoNeutralGenes::setParameters ()
   }
   }
   //special case:
-  if(_allele_num==2) _mutate_func_ptr = &TTNeutralGenes::mutate_2all;
+  if(_allele_num==2) _mutate_func_ptr = &TTNeutralGenes_byte::mutate_2all;
 
   // we want to bypass the genetic map if loci are not linked
   if( TTProtoWithMap::isRecombinationFree("ntrl")) { //test all possible options to set recomb rate = 0.5
@@ -375,7 +375,7 @@ void TProtoNeutralGenes::loadStatServices  (StatServices* loader)
 // ----------------------------------------------------------------------------------------
 TTNeutralGenes* TProtoNeutralGenes::hatch ()
 {
-  TTNeutralGenes* kid = new TTNeutralGenes();
+  TTNeutralGenes_byte* kid = new TTNeutralGenes_byte();
 
   kid->set_proto(this);
   kid->set_mut_func_ptr(_mutate_func_ptr);
@@ -489,21 +489,21 @@ bool TProtoNeutralGenes::resetParameterFromSource (std::string param, SimCompone
 //----------------------------------------------------------------------------------------
 // get_allele
 // ----------------------------------------------------------------------------------------
-unsigned int  TTNeutralGenes::get_allele     (int loc, int all)  const
+unsigned int  TTNeutralGenes_byte::get_allele     (int loc, int all)  const
 {
   return ( !(loc<(int)_myProto->get_locus_num()) || !(all<(int)_myProto->get_ploidy()) ? 0 : (double)_sequence[all][loc]);
 }
 //----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-double  TTNeutralGenes::get_allele_value     (int loc, int all)  const
+double  TTNeutralGenes_byte::get_allele_value     (int loc, int all)  const
 {
   return ( !(loc<(int)_myProto->get_locus_num()) || !(all<(int)_myProto->get_ploidy()) ? 0 : (double)_sequence[all][loc]);
 }
 //----------------------------------------------------------------------------------------
 // set_allele_value
 // ----------------------------------------------------------------------------------------
-void    TTNeutralGenes::set_allele_value (unsigned int locus, unsigned int allele, double value)
+void    TTNeutralGenes_byte::set_allele_value (unsigned int locus, unsigned int allele, double value)
 {
   assert(locus < _myProto->get_locus_num() && allele < 2);
   _sequence[allele][locus] = (unsigned char)value;
@@ -512,9 +512,9 @@ void    TTNeutralGenes::set_allele_value (unsigned int locus, unsigned int allel
 //----------------------------------------------------------------------------------------
 // operator=
 // ----------------------------------------------------------------------------------------
-TTNeutralGenes& TTNeutralGenes::operator= (const TTrait& T)
+TTNeutralGenes& TTNeutralGenes_byte::operator= (const TTrait& T)
 {
-  const TTNeutralGenes& TN = dynamic_cast<const TTNeutralGenes&> (T);
+  const TTNeutralGenes_byte& TN = dynamic_cast<const TTNeutralGenes_byte&> (T);
 
   if(this != &TN) {
 
@@ -557,7 +557,7 @@ bool TTNeutralGenes::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // Destructor
 // ----------------------------------------------------------------------------------------
-TTNeutralGenes::~TTNeutralGenes()
+TTNeutralGenes_byte::~TTNeutralGenes_byte()
 {
   if(_sequence != NULL){
     for(unsigned int i = 0; i < _myProto->get_ploidy(); i++)
@@ -568,7 +568,7 @@ TTNeutralGenes::~TTNeutralGenes()
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::init ()
+void TTNeutralGenes_byte::init ()
 {
   if(_sequence != NULL)
     fatal("TTNeutralGenes::init::_sequence is not NULL !\n");
@@ -587,7 +587,7 @@ void TTNeutralGenes::init ()
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::init_sequence ()
+void TTNeutralGenes_byte::init_sequence ()
 {
   if(_sequence == NULL) { //that should never happen
     _sequence = new unsigned char* [_myProto->get_ploidy()];
@@ -621,7 +621,7 @@ void TTNeutralGenes::init_sequence ()
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::reset()
+void TTNeutralGenes_byte::reset()
 {
   if(_sequence != NULL) {
 
@@ -635,7 +635,7 @@ void TTNeutralGenes::reset()
 // ----------------------------------------------------------------------------------------
 // set_sequence
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::set_sequence(void** seq)
+void TTNeutralGenes_byte::set_sequence(void** seq)
 {
   reset(); init();
   memcpy(_sequence[0],seq[0],_myProto->get_locus_num());
@@ -644,7 +644,7 @@ void TTNeutralGenes::set_sequence(void** seq)
 // ----------------------------------------------------------------------------------------
 // show_up
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::show_up ()
+void TTNeutralGenes_byte::show_up ()
 {
   message("\n  Trait's type: ntrl\n\
        locus: %i\n\
@@ -659,7 +659,7 @@ void TTNeutralGenes::show_up ()
 // ----------------------------------------------------------------------------------------
 // store_data
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::store_data       (BinaryStorageBuffer* saver)
+void TTNeutralGenes_byte::store_data       (BinaryStorageBuffer* saver)
 {
   for(unsigned int i = 0; i < _myProto->get_locus_num(); ++i)
     for(unsigned int j = 0; j < _myProto->get_ploidy(); ++j)
@@ -668,7 +668,7 @@ void TTNeutralGenes::store_data       (BinaryStorageBuffer* saver)
 // ----------------------------------------------------------------------------------------
 // retrieve_data
 // ----------------------------------------------------------------------------------------
-bool TTNeutralGenes::retrieve_data    (BinaryStorageBuffer* reader)
+bool TTNeutralGenes_byte::retrieve_data    (BinaryStorageBuffer* reader)
 {
   for(unsigned int i = 0; i < _myProto->get_locus_num(); ++i)
     for(unsigned int j = 0; j < _myProto->get_ploidy(); ++j)
@@ -678,7 +678,7 @@ bool TTNeutralGenes::retrieve_data    (BinaryStorageBuffer* reader)
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::inherit (const TTrait* mother, const TTrait* father)
+void TTNeutralGenes_byte::inherit (const TTrait* mother, const TTrait* father)
 {
   const unsigned char** mother_seq = (const unsigned char**)mother->get_sequence();
   const unsigned char** father_seq = (const unsigned char**)father->get_sequence();
@@ -690,7 +690,7 @@ void TTNeutralGenes::inherit (const TTrait* mother, const TTrait* father)
 // ----------------------------------------------------------------------------------------
 // mutate_SSM
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::mutate_SSM ()
+void TTNeutralGenes_byte::mutate_SSM ()
 {
   unsigned int mutAll, mutLocus;
   bool direction;
@@ -713,7 +713,7 @@ void TTNeutralGenes::mutate_SSM ()
 // ----------------------------------------------------------------------------------------
 // mutate_KAM
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenes::mutate_KAM ()
+void TTNeutralGenes_byte::mutate_KAM ()
 {
   unsigned int mutAll, mutLocus;
   unsigned char mut;
@@ -732,7 +732,7 @@ void TTNeutralGenes::mutate_KAM ()
 // ----------------------------------------------------------------------------------------
 // mutate_2all
 // ----------------------------------------------------------------------------------------
-inline void TTNeutralGenes::mutate_2all ()
+inline void TTNeutralGenes_byte::mutate_2all ()
 {
   unsigned int mutAll, mutLocus;
   unsigned int NbMut = _myProto->get_num_mutations();
@@ -787,9 +787,7 @@ void TTNeutralGenesFH::write_TAB ()
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
-  unsigned char** seq;
   Patch* current_patch;
-  Individual *ind;
 
   std::string filename = get_path() + this->get_service()->getGenerationReplicateFileName()
                                         + get_extension();
@@ -839,7 +837,7 @@ void TTNeutralGenesFH::write_TAB ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH)
 {
-  unsigned char** seq;
+  TTrait* trait;
   Individual *ind;
 
   for (unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
@@ -847,18 +845,18 @@ void TTNeutralGenesFH::write_patch_TAB(Patch* patch, sex_t SEX, age_idx AGE, ofs
     FH<<patch->getID() + 1<<" ";
 
     ind = patch->get(SEX, AGE, j);
-    seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     if(_output_option == "snp") {
 
       for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k)
-        FH<<(unsigned int)(seq[0][k])+(unsigned int)(seq[1][k])<<" ";
+        FH<<trait->get_allele(k, 0)+trait->get_allele(k, 1)<<" ";
 
     } else {
 
       for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
         for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
-          FH<<(unsigned int)(seq[l][k]+1)<<" ";
+          FH<<(trait->get_allele(k, l)+1)<<" ";
         }
       }
     }
@@ -962,9 +960,8 @@ void TTNeutralGenesFH::write_PLINK ()
 void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 {
   Individual *ind;
-  unsigned char** seq;
+  TTrait* trait;
   char BASE[2] = {'A','G'};
-  unsigned int loc;
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
 
@@ -1000,10 +997,10 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     FH<<" 2 -9";
 
-    seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     for(unsigned int k = 0; k < nb_locus; ++k) {
-        FH<<" "<< BASE[ seq[FEM][k] ]<<" "<< BASE[ seq[MAL][k] ];  // the maternally inherited allele comes first
+        FH<<" "<< BASE[ trait->get_allele(k, FEM) ]<<" "<< BASE[ trait->get_allele(k, MAL) ];  // the maternally inherited allele comes first
     }
 
     FH <<std::endl;
@@ -1024,10 +1021,10 @@ void TTNeutralGenesFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
 
     FH<<" 1 -9";
 
-    seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     for(unsigned int k = 0; k < nb_locus; ++k) {
-      FH<<" "<< BASE[ seq[FEM][k] ]<<" "<< BASE[ seq[MAL][k] ];  // the maternally inherited allele comes first
+      FH<<" "<< BASE[ trait->get_allele(k, FEM) ]<<" "<< BASE[ trait->get_allele(k, MAL) ];  // the maternally inherited allele comes first
     }
 
     FH<<std::endl;
@@ -1046,9 +1043,7 @@ void TTNeutralGenesFH::write_FSTAT ()
   unsigned int nb_all   = _FHLinkedTrait->get_allele_num();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
-  unsigned char** seq;
   Patch* current_patch;
-  Individual *ind;
 
   position = nb_all > 99 ? 3 : nb_all > 9 ? 2 : 1; //assumes nb_all not sup. to 999
 
@@ -1092,20 +1087,20 @@ void TTNeutralGenesFH::write_FSTAT ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_patch_FSTAT(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits)
 {
-  unsigned char** seq;
+  TTrait* trait;
   Individual *ind;
 
   for (unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
 
     FH<<patch->getID() + 1<<" ";
     ind = patch->get(SEX, AGE, j);
-    seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
       for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
         FH.fill('0');
         FH.width(digits);
-        FH<<(unsigned int)(seq[l][k]+1);
+        FH<<(trait->get_allele(k, l)+1);
       }
       FH<<" ";
     }
@@ -1129,9 +1124,7 @@ void TTNeutralGenesFH::write_GENEPOP ()
   unsigned int nb_all   = _FHLinkedTrait->get_allele_num();
   unsigned int nb_locus = _FHLinkedTrait->get_locus_num();
   unsigned int patchNbr = _pop->getPatchNbr();
-  unsigned char** seq;
   Patch* current_patch;
-  Individual *ind;
 
   position = nb_all > 99 ? 3 : 2; //assumes nb_all not sup. to 999
 
@@ -1180,20 +1173,20 @@ void TTNeutralGenesFH::write_GENEPOP ()
 // ----------------------------------------------------------------------------------------
 void TTNeutralGenesFH::write_patch_GENEPOP(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits)
 {
-  unsigned char** seq;
+  TTrait* trait;
   Individual *ind;
 
   for (unsigned int j = 0; j < patch->size(SEX, AGE); ++j) {
 
     FH<<patch->getID() + 1<<", ";
     ind = patch->get(SEX, AGE, j);
-    seq = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     for(unsigned int k = 0; k < _FHLinkedTrait->get_locus_num(); ++k) {
       for (unsigned int l = 0; l < _FHLinkedTrait->get_ploidy(); ++l) {
         FH.fill('0');
         FH.width(digits);
-        FH<<(unsigned int)(seq[l][k]+1);
+        FH<<(trait->get_allele(k, l)+1);
       }
       FH<<" ";
     }
@@ -1278,10 +1271,8 @@ void TTNeutralGenesFH::FHread (string& filename)
   unsigned int patch, genot, all0, all1, age, sex, ped, origin;
   age_idx agex;
   Individual *ind;
-  unsigned char* seq[2];
+  TTrait* trait;
   int lnbr = nloci_infile +2; //line counter
-  seq[0] = new unsigned char[nb_locus];
-  seq[1] = new unsigned char[nb_locus];
 
   while(FILE>>patch) {
 
@@ -1294,6 +1285,9 @@ void TTNeutralGenesFH::FHread (string& filename)
 
     //check patch value
     if(patch > patchNbr) fatal("found an illegal patch identifier in FSTAT file (%i) at line %i",patch, lnbr);
+
+    unsigned int *loc_all0 = new unsigned int[nb_locus];
+    unsigned int *loc_all1 = new unsigned int[nb_locus];
 
     for(unsigned int i = 0; i < nb_locus; ++i) {
       FILE>>genot;
@@ -1310,7 +1304,7 @@ first allele value %d is greater than the max value specified (%i)!\n", lnbr, i+
 
       } else if ( all0 > 0 ) {
 
-        seq[0][i] = all0 - 1;
+        loc_all0[i] = all0 - 1;
 
       } else {
 
@@ -1328,7 +1322,7 @@ second allele value %i is greater than the max value specified (%i)!\n", lnbr, i
 
       } else if (all1 > 0) {
 
-        seq[1][i] = all1 - 1;
+        loc_all1[i] = all1 - 1;
 
       } else {
 
@@ -1370,9 +1364,16 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
 
     ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin - 1);
     ind->setPedigreeClass((unsigned char)ped);
-    ind->getTrait(_FHLinkedTraitIndex)->set_sequence((void**)seq);
+    trait = ind->getTrait(_FHLinkedTraitIndex);
+    for(unsigned int i = 0; i < nb_locus; ++i) {
+      trait->set_allele_value(i, 0, (double)loc_all0[i]);
+      trait->set_allele_value(i, 1, (double)loc_all1[i]);
+    }
 
     _pop->getPatch(patch-1)->add(sex_t(sex), agex, ind);
+
+    delete [] loc_all0;
+    delete [] loc_all1;
 
     lnbr++;
 
@@ -1383,9 +1384,6 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
 #ifdef _DEBUG_
   message(">>>>     read FSTAT file with %i lines, %i individuals in pop \n", lnbr, _pop->size());
 #endif
-
-  delete [] seq[0];
-  delete [] seq[1];
 }
 // ----------------------------------------------------------------------------------------
 // write_Fst_i
@@ -1802,7 +1800,7 @@ void TTNOhtaStats::FHwrite()
 
   ostringstream REC;
   Individual* ind;
-  unsigned char** genes;
+  TTrait* trait;
   Patch* current_patch;
 
   vector<double> Dis(num_comb, 0.0),
@@ -1853,17 +1851,17 @@ void TTNOhtaStats::FHwrite()
     size_t loc1 = _pairwiseCombs.get(pcomb,0),
            loc2 = _pairwiseCombs.get(pcomb,1);
 
-    char refLoc1, refLoc2;
+    unsigned int refLoc1, refLoc2;
 
     current_patch = pop->getPatch(0);
 
     ind = current_patch->get(FEM, ADLTx, 0);
 
-    genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+    trait = ind->getTrait(_FHLinkedTraitIndex);
 
     //  reference alleles from the first female adult of the first patch
-    refLoc1 = genes[0][loc1];
-    refLoc2 = genes[0][loc2];
+    refLoc1 = trait->get_allele(loc1, 0);
+    refLoc2 = trait->get_allele(loc2, 0);
 
     meanGenoFreq.assign(4, 0.0);
     meanHapFreq.assign(4,0.0);
@@ -1884,11 +1882,11 @@ void TTNOhtaStats::FHwrite()
 
           ind = current_patch->get(sex_t(s), ADLTx, j);
 
-          genes = (unsigned char**)ind->getTrait(_FHLinkedTraitIndex)->get_sequence();
+          trait = ind->getTrait(_FHLinkedTraitIndex);
 
           //  Homologous copy 1
           //  locus 1
-          if (genes[0][loc1] == refLoc1) {
+          if (trait->get_allele(loc1, 0) == refLoc1) {
             ++genoFreq[patch][0];
             a1 = 0;
           }
@@ -1898,7 +1896,7 @@ void TTNOhtaStats::FHwrite()
           }
 
           //  locus 2
-          if (genes[0][loc2] == refLoc2) {
+          if (trait->get_allele(loc2, 0) == refLoc2) {
             ++genoFreq[patch][2];
             a2 = 0;
           }
@@ -1911,7 +1909,7 @@ void TTNOhtaStats::FHwrite()
 
           //  Homologous copy 2
           //  locus 1
-          if (genes[1][loc1] == refLoc1) {
+          if (trait->get_allele(loc1, 1) == refLoc1) {
             ++genoFreq[patch][0];
             a1 = 0;
           }
@@ -1921,7 +1919,7 @@ void TTNOhtaStats::FHwrite()
           }
 
           //  locus 2
-          if (genes[1][loc2] == refLoc2) {
+          if (trait->get_allele(loc2, 1) == refLoc2) {
             ++genoFreq[patch][2];
             a2 = 0;
           }
@@ -2659,7 +2657,7 @@ void LCE_NtrlInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, u
   if(!size) return;
 
   Individual* ind;
-  TTNeutralGenes* trait;
+  TTrait* trait;
   unsigned int num_A, num_a;
   unsigned int *ind_A = 0, *ind_a = 0;
 
@@ -2676,14 +2674,14 @@ void LCE_NtrlInit::init_allele_freq(sex_t SEX, age_idx age, unsigned int size, u
 
       for (unsigned int i = 0; i < num_A ; i++) {
         ind = _popPtr->get(SEX, age, ind_A[i], deme);
-        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, 0);
+        trait = ind->getTrait(_LCELinkedTraitIndex);
+        trait->set_allele_value(l, a, 0.0);
       }
 
       for (unsigned int i = 0; i < num_a ; i++) {
         ind = _popPtr->get(SEX, age, ind_a[i], deme);
-        trait = dynamic_cast<TTNeutralGenes*> ( ind->getTrait(_LCELinkedTraitIndex) );
-        trait->set_allele(l, a, 1);
+        trait = ind->getTrait(_LCELinkedTraitIndex);
+        trait->set_allele_value(l, a, 1.0);
       }
 
       delete [] ind_A;
