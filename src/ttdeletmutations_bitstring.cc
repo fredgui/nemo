@@ -1293,24 +1293,25 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   
   if(!FILE) fatal("could not open DELET input file \"%s\"\n",filename.c_str());
   
-  unsigned int genot, age, sex, ped, origin, xline = 0;
-  unsigned long ID;
+  unsigned int genot, age, sex, home, ped, isMigrant, xline = 0;
+  unsigned long fatherID, motherID, ID;
   int pop;
   age_idx agex;
   Individual *ind;
   unsigned char all0, all1;
-  bitstring *seq[2];  
+  bitstring *seq[2];
   seq[0] = new bitstring(nb_locus);
   seq[1] = new bitstring(nb_locus);
-  
+
   double* effects[2];
   int lnbr = 3;
-  
+
   effects[0] = new double [nb_locus];
   effects[1] = new double [nb_locus];
-  
-  string str;  // swallow header line, read pop + num locus + 5 info fields
-  for (unsigned int i = 0; i < nb_locus + 6; ++i) {
+
+  // swallow header: pop + nb_locus loci + age sex home ped isMigrant father mother ID
+  string str;
+  for (unsigned int i = 0; i < nb_locus + 9; ++i) {
     FILE>>str;
   }
 
@@ -1335,8 +1336,9 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       for(unsigned int i = 0; i < nb_locus; ++i) {
         FILE>>effects[xline][i];
       }
-      // read last five columns, unused (set to -1 in the file)
-      for(unsigned int i = 0; i < 5; ++i)
+      // read last 8 columns, unused (set to -1 in the file)
+      // format: age sex home ped isMigrant father mother ID
+      for(unsigned int i = 0; i < 8; ++i)
         FILE>>str;
 
       if(!FILE)
@@ -1375,18 +1377,18 @@ void TTDeletMutBitstrFH::FHread (string& filename)
         }
       }
       
-      FILE >> age >> sex >> ped >> origin >> ID;
+      FILE >> age >> sex >> home >> ped >> isMigrant >> fatherID >> motherID >> ID;
 
       if(!FILE)
         fatal("reading delet genotypes from \"%s\" failed (expecting %i elements per line)\n",
-            filename.c_str(), nb_locus + 6);
+            filename.c_str(), nb_locus + 9);
 
-      agex = (age == ADULTS ? ADLTx : OFFSx);
-      
-      ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin);
+      agex = static_cast<age_idx>(age);
+
+      ind = _pop->makeNewIndividual(0, 0, sex_t(sex), home);
       ind->setPedigreeClass((unsigned char)ped);
       ind->setAge(age);
-      ind->setHome(origin);
+      ind->setHome(home);
       trait = dynamic_cast<TTDeletMutations_bitstring*> (ind->getTrait(_FHLinkedTraitIndex));
       trait->set_sequence(seq);   //copy the sequence
       trait->set_value();         //sets the hetero- and homozygosity counters
