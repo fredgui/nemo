@@ -1,7 +1,7 @@
 ================================================================================
 CHANGELOG - nemo-base (machine-prepared)
 ================================================================================
-Last updated: 2026-03-03
+Last updated: 2026-03-04
 
 Branch: development/bitstring-optimisation
 Base version: nemo2.4.0b [20 Feb 2026]
@@ -9,6 +9,47 @@ Base version: nemo2.4.0b [20 Feb 2026]
 ================================================================================
 Committed changes — bitstring-optimisation branch
 ================================================================================
+
+Commit 14: d6a1f73 — FIX heap-buffer-overflow in quanti copy_sequence_block when genetic map loci exceed truncated _num_locus
+-----------------------------------------------------------------------------------------------------------
+Files: ttrait_with_map.h, ttrait_with_map.cc, ttquanti.cc
+
+- When _num_locus is truncated to a multiple of _num_traits (e.g. 50→48 for
+  3 traits), setGeneticMapParameters() still read the original parameter value
+  (50) and set up the genetic map with 50 loci. reduceJunctions() then produced
+  locus indices up to 50, causing copy_sequence_block() to memcpy past the end
+  of the 48-element sequence buffer (heap-buffer-overflow, crashed as segfault).
+- Added optional numLoci parameter to setGeneticMapParameters(); TProtoQuanti
+  now passes _num_locus so the genetic map uses the actual (truncated) count.
+  The existing consistency check correctly catches mismatches between the
+  genetic map positions and the effective locus count.
+
+
+Commit 13: 1863745 — FIX delet bitstring FHread: field count, order, and age class mismatch with FHwrite
+------------------------------------------------------------------------------------------------------
+Files: ttdeletmutations_bitstring.cc
+
+- FHread header skip read nb_locus+6 tokens instead of nb_locus+9, leaving
+  3 header fields unconsumed ("father mother ID"), causing FILE>>pop to fail
+  on a string and the while loop to never execute (empty population).
+- Effects rows skipped 5 trailing fields instead of the 8 written by FHwrite.
+- Data rows read 5 fields in wrong order (age sex ped origin ID) instead of
+  the 8 written (age sex home ped isMigrant father mother ID).
+- Age class comparison (age==ADULTS) never matched the age_idx value (ADLTx=2)
+  written to file, placing all loaded individuals as offspring instead of
+  adults. Changed to static_cast<age_idx>(age).
+
+
+Commit 12: 252bd8c — FIX segfault in init_allele_freq when using bitstring diallelic quanti trait
+---------------------------------------------------------------------------------------------------
+Files: LCEquanti.cc
+
+- init_allele_freq: dynamic_cast<TTQuanti_diallelic*> returned null for
+  TTQuanti_diallelic_bitstring because the two classes are siblings (both
+  derive from TTQuanti, not from each other). Changed cast to
+  static_cast<TTQuanti*> which declares set_allele_bit as virtual and works
+  for both byte and bitstring implementations.
+
 
 Commit 11: 5aa4322 — MOD delet bitstring stats: dynamic_cast to static_cast, VLA to heap alloc
 -----------------------------------------------------------------------------------------------
@@ -236,12 +277,13 @@ Files: ttbdmi.cc
 
 
 ================================================================================
-Files modified (19 in previous commits + 7 uncommitted):
+Files modified (22 in previous commits + 7 uncommitted):
   LCEbreed.cc, LCEbreed.h, LCEcomposite.cc, LCEcomposite.h, LCEdisperse.cc,
-  bitstring.h, indfactory.cc, indfactory.h, metapop.h, param.cc,
+  LCEquanti.cc, bitstring.h, indfactory.cc, indfactory.h, metapop.h, param.cc,
   stats_delet_bitstring.cc, stats_fstat.cc, ttneutralgenes.cc,
   ttdeletmutations_bitstring.cc, ttdeletmutations_bitstring.h,
   ttquanti.cc, ttquanti.h, ttquanti_bitstring.cc, ttquanti_bitstring.h,
+  ttrait_with_map.cc, ttrait_with_map.h,
   version.h
   [uncommitted: LCEphenoexpression.cc, LCEphenoexpression.h, ttbdmi.cc,
    ttquanti.cc, ttquanti.h, ttquanti_bitstring.cc, version.h]
