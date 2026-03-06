@@ -110,7 +110,10 @@ protected:
   
   /**Number of quantitative traits under selection.*/
   int _selectTraitDimension;
-  
+
+  /**Mapping from selection dimension index to quanti trait index (0-based).*/
+  vector<unsigned int> _selectTraitMapping;
+
   /**Patch-specific selection variance.*/
   vector< double > _selection_variance;
   
@@ -157,7 +160,8 @@ public:
   virtual ~LCE_Selection_base ( );
   
   bool setSelectionMatrix();
-  bool setLocalOptima ();  
+  bool setSelectTraitMapping(unsigned int num_quanti_traits);
+  bool setLocalOptima ();
   const TMatrix& getLocalOptima () const {return _local_optima;}
   bool set_sel_model  ();
   bool set_fit_model  ();

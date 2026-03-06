@@ -304,8 +304,11 @@ bool LCE_Selection_base::set_fit_model()
 bool LCE_Selection_base::set_sel_model()
 {  
   
-  _selectTraitDimension = (int)get_parameter_value("selection_trait_dimension");
-  
+  // _selectTraitDimension is set per-model in gaussian/quadratic via setSelectTraitMapping()
+  _selectTraitDimension = 1;
+  _selectTraitMapping.clear();
+  _selectTraitMapping.push_back(0);
+
   // -------------------------------------------------------------------------------------
   // ENVIRONMENTAL VARIANCE
 
@@ -414,19 +417,8 @@ bool LCE_Selection_base::set_sel_model()
         return error("the selection model \"quadratic\" works only with the \"quant\" trait, your trait %i has type \"%s\"\n",
             t, _Traits[t].c_str());
 
-      if( get_parameter("selection_trait_dimension")->isSet() )
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-      else
-        _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
-        return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
- the selection trait dimensionality set with \"selection_trait_dimension\"\n");
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if((int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") > 1)
-        return error("The number of quantitative traits set with \"quanti_traits\" must be one with the \"quadratic\" selection model\n");
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
 
       //set the selection variance params
       if(!setSelectionMatrix()) return error("LCE selection::failed to set the selection matrix\n");
@@ -441,15 +433,8 @@ bool LCE_Selection_base::set_sel_model()
       if(_Traits[t] != "quant")
         return error("the selection model \"gaussian\" works only with the \"quant\" trait, your trait type is \"%s\"\n", _Traits[t].c_str());
 
-      if( get_parameter("selection_trait_dimension")->isSet() )
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-      else
-        _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < _selectTraitDimension)
-        return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
- the selection trait dimensionality set with \"selection_trait_dimension\"\n");
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
 
      // set the selection matrices for multi-stage or spatially variable cases
      if( !setSelectionMatrix() ) return error("LCE selection::failed to set the selection matrix\n");
@@ -540,6 +525,52 @@ bool LCE_Selection_base::set_sel_model()
   return true;
 }
 // ----------------------------------------------------------------------------------------
+// setSelectTraitMapping
+// ----------------------------------------------------------------------------------------
+bool LCE_Selection_base::setSelectTraitMapping(unsigned int num_quanti_traits)
+{
+  _selectTraitMapping.clear();
+
+  if(get_parameter("selection_trait_dimension")->isSet()) {
+
+    if(get_parameter("selection_trait_dimension")->isMatrix()) {
+
+      // matrix mode: array of 1-based trait indices
+      TMatrix tmp;
+      get_parameter("selection_trait_dimension")->getMatrix(&tmp);
+
+      if(tmp.nrows() > 1)
+        return error("\"selection_trait_dimension\" must be a single row array when specifying trait indices.\n");
+
+      for(unsigned int i = 0; i < tmp.ncols(); ++i) {
+        int idx = (int)tmp.get(0, i);
+        if(idx < 1 || idx > (int)num_quanti_traits)
+          return error("\"selection_trait_dimension\" trait index %i is out of range [1, %i].\n", idx, num_quanti_traits);
+        _selectTraitMapping.push_back((unsigned int)idx - 1);  // 1-based to 0-based
+      }
+
+    } else {
+
+      // integer mode: number of traits, identity mapping
+      unsigned int N = (unsigned int)get_parameter_value("selection_trait_dimension");
+
+      if(N > num_quanti_traits)
+        return error("\"selection_trait_dimension\" (%i) exceeds the number of quantitative traits (%i).\n", N, num_quanti_traits);
+
+      for(unsigned int i = 0; i < N; ++i)
+        _selectTraitMapping.push_back(i);
+    }
+
+  } else {
+    // default: single trait
+    _selectTraitMapping.push_back(0);
+  }
+
+  _selectTraitDimension = _selectTraitMapping.size();
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
 // setSelectionMatrix
 // ----------------------------------------------------------------------------------------
 bool LCE_Selection_base::setSelectionMatrix()
@@ -594,16 +625,13 @@ bool LCE_Selection_base::setSelectionMatrix()
   } else {
     // selection_matrix not set in input, only selection_variance is set
 
-    // some double checking in case selParameters wasn't call before
+    // _selectTraitDimension and _selectTraitMapping already set by setSelectTraitMapping()
     if( get_parameter("selection_trait_dimension")->isSet() ) {
 
-      if(_selectTraitDimension != (unsigned int)get_parameter_value("selection_trait_dimension"))
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-
       //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < (unsigned int)get_parameter_value("selection_trait_dimension"))
+      if((int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < _selectTraitDimension)
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
-the selection trait dimensionality set with \"selection_trait_dimension\"\n");
+ the selection trait dimensionality set with \"selection_trait_dimension\"\n");
 
     } // alternative case already checked at the onset
 
@@ -844,7 +872,7 @@ double LCE_Selection_base::getFitnessUnivariateQuadratic ( Individual* ind, unsi
   
   for(unsigned int t = 0; t < _selectTraitDimension; ++t){
 
-    diff = _phe[t] - _local_optima.get(patch, t);
+    diff = _phe[_selectTraitMapping[t]] - _local_optima.get(patch, t);
 
     res2 = 1 - diff*diff / _selection_variance[patch];
 
@@ -862,8 +890,8 @@ double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsig
 
   double *_phe = (double*)ind->getTraitValue(trait);
 
-  diff = _phe[0] - _local_optima.get(patch, 0);
-  
+  diff = _phe[_selectTraitMapping[0]] - _local_optima.get(patch, 0);
+
   res2 = diff*diff / _selection_variance[patch];
 
   return exp( -0.5 * res2 );
@@ -874,20 +902,18 @@ double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsig
 double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2;
-  
-//  if(!ind) fatal("passing NULL ind ptr to LCE_Selection_base::getFitnessMultivariateGaussian!!!\n");
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   for( int i = 0; i < _selectTraitDimension; i++)
-    gsl_vector_set(_diffs, i, _phe[i] - _local_optima.get(patch, i));
-  
-  //(diff)T * W * diff:  
+    gsl_vector_set(_diffs, i, _phe[_selectTraitMapping[i]] - _local_optima.get(patch, i));
+
+  //(diff)T * W * diff:
   //right partial product:
   gsl_blas_dsymv(CblasUpper, 1.0, _gsl_selection_matrix[patch], _diffs, 0.0, _res1);
   //left product:
   gsl_blas_ddot(_diffs, _res1, &res2);
-  
+
   return exp( -0.5 * res2 );
 }
 // ----------------------------------------------------------------------------------------
@@ -896,14 +922,14 @@ double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, uns
 double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2, diff;
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   //add the environmental variance here:
-  diff = _phe[0] + RAND::Gaussian(_eVariance) - _local_optima.get(patch, 0);
-  
+  diff = _phe[_selectTraitMapping[0]] + RAND::Gaussian(_eVariance) - _local_optima.get(patch, 0);
+
   res2 = diff*diff / _selection_variance[patch];
-  
+
   return exp( -0.5 * res2 );
 }
 // ----------------------------------------------------------------------------------------
@@ -912,12 +938,12 @@ double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, un
 double LCE_Selection_base::getFitnessMultivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2;
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   //add the environmental variance here:
   for( int i = 0; i < _selectTraitDimension; i++)
-    gsl_vector_set(_diffs, i, _phe[i]  + RAND::Gaussian(_eVariance) - _local_optima.get(patch, i));
+    gsl_vector_set(_diffs, i, _phe[_selectTraitMapping[i]]  + RAND::Gaussian(_eVariance) - _local_optima.get(patch, i));
   
   //(diff)T * W * diff:  
   //right partial product:
@@ -1332,7 +1358,7 @@ void LCE_Selection_base::addPhenotypicSD (unsigned int deme, double *stDev)
     _phe = (double*)ind->getTraitValue(_LCELinkedTraitIndex);
     
     for (int i = 0; i < _selectTraitDimension; ++i)
-      phenot[i][pos] = _phe[i];
+      phenot[i][pos] = _phe[_selectTraitMapping[i]];
     
     pos++;
     
@@ -1344,7 +1370,7 @@ void LCE_Selection_base::addPhenotypicSD (unsigned int deme, double *stDev)
     _phe = (double*)ind->getTraitValue(_LCELinkedTraitIndex);
     
     for (int i = 0; i < _selectTraitDimension; ++i)
-      phenot[i][pos] = _phe[i];
+      phenot[i][pos] = _phe[_selectTraitMapping[i]];
     
     pos++;
     
