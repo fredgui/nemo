@@ -435,7 +435,9 @@ void Param::parse_matrix (TMatrix* mat)
       } else if(c == '}')
         //go to next row
         break;
-      
+      else if(isdigit(c) || c == '.' || c == '-' || c == '+')
+        fatal("param \"%s\": matrix values must be separated by commas, not spaces.\n", _name.c_str());
+
     }
   }
   //check for matrix coherence:
