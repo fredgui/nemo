@@ -135,6 +135,7 @@ TProtoQuanti::TProtoQuanti() :
 
   //epsistasis
   add_parameter("quanti_epistatic_effects", MAT, false, false, 0, 0, 0);
+  add_parameter("quanti_epistatic_network", MAT, false, false, 0, 0, 0);
 
   //genetic map parameters:
   TTProtoWithMap::addGeneticMapParameters("quanti");
@@ -694,35 +695,103 @@ bool TProtoQuanti::setEpistasisParameters()
 
   if(get_parameter("quanti_epistatic_effects")->isSet()) {
 
-    _num_epi_coefs = nChooseK(_num_locus, 2);
+    if(get_parameter("quanti_epistatic_network")->isSet()) {
 
-    unsigned int num_interact = _num_locus*(_num_locus-1)/2.0; //num of pairwise interactions
+      // --- sparse/network mode ---
 
-    assert(num_interact == _num_epi_coefs);
+      vector< vector<double> > net_mat, efx_mat;
 
-    _epistatic_coefs_matrix.reset(1, _num_epi_coefs, 0.0);
+      get_parameter("quanti_epistatic_network")->getVariableMatrix(&net_mat);
+      get_parameter("quanti_epistatic_effects")->getVariableMatrix(&efx_mat);
 
-    TMatrix readEpiCoefs;
+      if(net_mat.size() != efx_mat.size())
+        return error("\"quanti_epistatic_network\" and \"quanti_epistatic_effects\" must have the same number of rows (%i vs %i).\n",
+                     (int)net_mat.size(), (int)efx_mat.size());
 
-    get_parameter("quanti_epistatic_effects")->getMatrix(&readEpiCoefs);
+      // validate and count total interactions
+      _num_epi_coefs = 0;
 
-    if(readEpiCoefs.nrows() > 1)
-      return error("\"quanti_epistatic_effects\" must be an array, i.e., have one row only\n");
+      for(size_t r = 0; r < net_mat.size(); ++r) {
 
-    if(readEpiCoefs.ncols() > _num_epi_coefs){
+        unsigned int M = net_mat[r].size();
 
-      return error("The number of epistatic coefficients provided with \"quanti_epistatic_effects\
-must be at least equal to the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
+        if(M < 2)
+          return error("\"quanti_epistatic_network\" row %i must contain at least 2 loci (got %i).\n", (int)(r+1), M);
+
+        unsigned int n_pairs = M * (M - 1) / 2;
+
+        if(efx_mat[r].size() != n_pairs)
+          return error("\"quanti_epistatic_effects\" row %i must have %i values for %i loci (%i*(%i-1)/2), got %i.\n",
+                       (int)(r+1), n_pairs, M, M, M, (int)efx_mat[r].size());
+
+        for(unsigned int i = 0; i < M; ++i) {
+          int loc = (int)net_mat[r][i];
+          if(loc < 1 || loc > (int)_num_locus)
+            return error("\"quanti_epistatic_network\" row %i: locus index %i is out of range [1, %i].\n",
+                         (int)(r+1), loc, _num_locus);
+        }
+
+        _num_epi_coefs += n_pairs;
+      }
+
+      _epistatic_coefs_indices.reset(_num_epi_coefs, 2, 0.0);
+      _epistatic_coefs_matrix.reset(1, _num_epi_coefs, 0.0);
+
+      unsigned int idx = 0;
+
+      for(size_t r = 0; r < net_mat.size(); ++r) {
+
+        unsigned int M = net_mat[r].size();
+        unsigned int efx_idx = 0;
+
+        for(unsigned int i = 0; i < M - 1; ++i) {
+          for(unsigned int j = i + 1; j < M; ++j) {
+            unsigned int loc_i = (unsigned int)net_mat[r][i] - 1;  // 1-based to 0-based
+            unsigned int loc_j = (unsigned int)net_mat[r][j] - 1;
+            _epistatic_coefs_indices.set(idx, 0, min(loc_i, loc_j));
+            _epistatic_coefs_indices.set(idx, 1, max(loc_i, loc_j));
+            _epistatic_coefs_matrix.set(0, idx, efx_mat[r][efx_idx]);
+            efx_idx++;
+            idx++;
+          }
+        }
+      }
+
+    } else {
+
+      // --- dense mode (existing behavior) ---
+
+      _num_epi_coefs = nChooseK(_num_locus, 2);
+
+      unsigned int num_interact = _num_locus*(_num_locus-1)/2.0; //num of pairwise interactions
+
+      assert(num_interact == _num_epi_coefs);
+
+      _epistatic_coefs_matrix.reset(1, _num_epi_coefs, 0.0);
+
+      TMatrix readEpiCoefs;
+
+      get_parameter("quanti_epistatic_effects")->getMatrix(&readEpiCoefs);
+
+      if(readEpiCoefs.nrows() > 1)
+        return error("\"quanti_epistatic_effects\" must be an array, i.e., have one row only\n");
+
+      if(readEpiCoefs.ncols() > _num_epi_coefs){
+
+        return error("The number of epistatic coefficients provided with \"quanti_epistatic_effects\"\
+ must be at most equal to the total number of pairwise locus interactions (%i for %i loci).\n", _num_epi_coefs, _num_locus);
+
+      }
+
+      _epistatic_coefs_matrix.copy_recycle(readEpiCoefs);
+
+      assert(_epistatic_coefs_matrix.length() == _num_epi_coefs);
+
+      //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
+      //  and has dimensions nbCoefs x 2
+      _epistatic_coefs_indices.copy(nChooseKVec(_num_locus, 2));
 
     }
-
-    _epistatic_coefs_matrix.copy_recycle(readEpiCoefs);
-
-    assert(_epistatic_coefs_matrix.length() == _num_epi_coefs);
-
-    //  Here _epistatic_coefs_indices covers only pairwise epistatic interactions
-    //  and has dimensions nbCoefs x 2
-    _epistatic_coefs_indices.copy(nChooseKVec(_num_locus, 2));
 
     _epistasis = true;
   }
@@ -2830,9 +2899,6 @@ TTQuanti* TProtoQuanti::hatch()
 {
   TTQuanti* kid;
 
-  if(_epistasis && _diallele_datatype == "bit")
-    fatal("diallelic quantitative trait loci coded on bitstring are not implemented for the epistatic case.\n");
-
   if(_epistasis && _pleio_type == 2)
     fatal("quantitative trait loci with variable pleiotropy are not implemented for the epistatic case.\n");
 
@@ -2841,7 +2907,10 @@ TTQuanti* TProtoQuanti::hatch()
     if(_allele_model <= 2) { // diallelic
 
       if(_epistasis) {
-        kid = new TTQuanti_diallelic_no_pleio_epistasis();
+        if(_diallele_datatype == "byte")
+          kid = new TTQuanti_diallelic_no_pleio_epistasis();
+        else
+          kid = new TTQuanti_diallelic_bitstring_no_pleio_epistasis();
       }
       else if(_diallele_datatype == "byte") {
         kid = new TTQuanti_diallelic_no_pleio();
@@ -2862,7 +2931,10 @@ TTQuanti* TProtoQuanti::hatch()
     if(_allele_model <= 2) {
 
       if(_epistasis) {
-        kid = new TTQuanti_diallelic_full_pleio_epistasis();
+        if(_diallele_datatype == "byte")
+          kid = new TTQuanti_diallelic_full_pleio_epistasis();
+        else
+          kid = new TTQuanti_diallelic_bitstring_full_pleio_epistasis();
       }
       else if(_diallele_datatype == "byte") {
         kid = new TTQuanti_diallelic_full_pleio();
