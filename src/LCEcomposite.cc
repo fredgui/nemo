@@ -694,7 +694,10 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
     patch = _popPtr->getPatch(i);
     
     if(patch->size(OFFSx) != 0) patch->flush(OFFSx, _popPtr);
-    
+
+    // compute per-patch scaling factor (needed by linear selection to set mean trait values)
+    (this->*_setScalingFactor)(ADLTx, i);
+
     _mean_fitness = getMeanPatchFitness(ADLTx, i);
 
     // catch the case of zero fitness in a population with one patch during a run
@@ -708,7 +711,7 @@ void LCE_Breed_Selection_Disperse::breed_selection_disperse (int* counter)
       abort();
     }
 
-
+    //@TODO breed_selection_disperse fix override of fitness scaling_factor set for linear selection
     if(_mean_fitness != 0) {
 
       if(_mean_fitness < _base_fitness) {
@@ -1002,7 +1005,10 @@ void LCE_Breed_Selection::do_breed_selection_OffSurvival (Patch* patch, unsigned
   Individual* FatherPtr;
   Individual* MotherPtr;
   Individual* NewOffsprg;
-  
+
+  // compute per-patch scaling factor (needed by linear selection to set mean trait values)
+  (this->*_setScalingFactor)(ADLTx, patchID);
+
   for(unsigned int size = patch->size(FEM, ADLTx), indexOfMother = 0;
       indexOfMother < size;
       indexOfMother++) {
@@ -1040,12 +1046,12 @@ void LCE_Breed_Selection::do_breed_selection_FecFitness (Patch* patch, unsigned 
   Individual* NewOffsprg;
   unsigned int cat;
 
+  (this->*_setScalingFactor)(ADLTx, patchID); // @TODO fitness cached when computing fitness scaling factor?
+
   for(unsigned int size = patch->size(FEM, ADLTx), indexOfMother = 0;
       indexOfMother < size;
       indexOfMother++) {
-    
-    (this->*_setScalingFactor)(ADLTx, patchID); //from within LCE_selection_base
-    
+
     MotherPtr = patch->get(FEM, ADLTx, indexOfMother);
         
     nbBaby = (unsigned int)MotherPtr->setFecundity( getFecundity(getMeanFecundity(patchID)*
@@ -1086,6 +1092,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_2sex (Patch* patch, un
   Individual* NewOffsprg = 0;
   unsigned int size_parent[2] = {patch->size(MAL, ADLTx), patch->size(FEM, ADLTx)};//[MAL=0,FEM=1]
   unsigned int size_offspring;
+
+  // compute per-patch scaling factor (needed by linear selection to set mean trait values)
+  (this->*_setScalingFactor)(ADLTx, patchID);
 
   gsl_ran_discrete_t* lookup_females = setReproScaledFitness_gsl(FEM, size_parent[FEM], patch);
   gsl_ran_discrete_t* lookup_males   = setReproScaledFitness_gsl(MAL, size_parent[MAL], patch);
@@ -1135,6 +1144,9 @@ void LCE_Breed_Selection::do_breed_selection_WrightFisher_1sex (Patch* patch, un
   Individual* NewOffsprg = 0;
   unsigned int size_parent = patch->size(FEM, ADLTx);
   unsigned int size_offspring;
+
+  // compute per-patch scaling factor (needed by linear selection to set mean trait values)
+  (this->*_setScalingFactor)(ADLTx, patchID);
 
   // FEMALE fitness
 
@@ -1194,6 +1206,7 @@ gsl_ran_discrete_t* LCE_Breed_Selection::setReproScaledFitness_gsl (sex_t SEX, u
 
   for(unsigned int i = 0; i < numReproInd; ++i) {
     fitnessCache[i] = getFitness(patch->get(SEX, ADLTx, i), patch->getID());
+    if(fitnessCache[i] < 0) fitnessCache[i] = 0; // clamp for gsl_ran_discrete
   }
 
   gsl_ran_discrete_t* table = gsl_ran_discrete_preproc(numReproInd, fitnessCache);
