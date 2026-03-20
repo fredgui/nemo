@@ -149,8 +149,8 @@ Setting your PATH to access Nemo from anywhere on your computer:
         To make this permanent, add the two path-setting commands above to your 
         hidden system file ".bashrc" or ".profile" in your home directory. This 
         will allow you to not reset your path everytime you start a terminal. Note
-        that if your terminal is not using bash, the file ".bashrc" my be replaced
-        by another similar file, maybe ".zhrc" if your shell is zh.
+        that if your terminal is not using bash, the file ".bashrc" may be replaced
+        by another similar file, maybe ".zshrc" if your shell is zsh.
          
 
 Installing Mac Binaries:
@@ -291,12 +291,12 @@ Compiling for MacOS on different architectures:
       options define the parameters necessary to compile Nemo for the different 
       types of processor on Apple machines. In particular, if you have a new M 
       chip (introduced in November 2020), define `MAC_ARM=1` on the command line. 
-      Otherwise, if you have an old Intel chip, then define `MAC_INTEL=1` on the
+      Otherwise, if you have an old Intel chip, then define `MAC_x86=1` on the
       command line as argument to the `make` command:
       
         $ make MAC_ARM=1
       or
-        $ make MAC_INTEL=1
+        $ make MAC_x86=1
     
     - Linking with the GSL may not work if you installed the GSL as a binary (for
       instance with `brew`) and that binary wasn't compiled for your architecture.
@@ -394,8 +394,7 @@ o The Makefile defines the following macros you can set to your convenience:
         DEBUG=1
       
       this will generate an executable with letter "D" added to the end:
-      "nemox.y.zD". It will print a lot of messages to the terminal window when
-      running.
+      "nemox.y.zD". It will print a lot of messages to the terminal window.
 
     >> Note that you can define all these macros on the command line like this:
     

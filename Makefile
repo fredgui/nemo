@@ -70,7 +70,7 @@ ifdef GSL
 endif
 
 ifdef STATIC
-    BIN_NAME = nemoage$(VERSION)-static
+    BIN_NAME = nemo$(VERSION)-static
     LD_OPTS += -static
 endif
 

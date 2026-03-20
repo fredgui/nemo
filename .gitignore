@@ -1,35 +1,43 @@
-# Compiled binaries
+# Build artifacts
 bin/
+build/
 src/*.o
+*.log
 
-# Benchmark binaries
-bitstring-optimization-profiling/bench_*
-
-# Test config and simulation output directories
-test-runs/
-test-phenoexpr/
-
-# IDE and editor files
+# IDE / editor
+.clangd
 .cproject
 .project
 .settings/
-.metadata/
-.claude/
-
-# Editor backup and lock files
 *~
-\#*\#
-.#*
-.~lock.*
+.DS_Store
 
-# Archives and large files
-*.tgz
-*.tar.gz
+# Backup files
+*.bak
 
-# Logs
-*.log
+# Platform-specific makefiles
+Makefile-mac
 
-# Personal / session files
-claude-session.txt
-start-claude.sh
-merge-plan-nemo-base-age.txt
+# Scripts (internal)
+*.sh
+!getVersion.sh
+
+# Doxygen
+Doxyfile
+doxygen/
+doc/
+
+# Release packaging (internal)
+archives/
+files/
+maco/
+Nemo-*/
+readme.txt
+
+# Internal tests
+tests/
+
+# nemo-base specific
+CLAUDE.md
+changelog-machine-prep.txt
+bitstring-optimization-profiling/

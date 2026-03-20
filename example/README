@@ -1,0 +1,36 @@
+## N E M O 
+## example simulations
+
+Nemo2.ini
+---------
+    This example shows how to setup a set of multiple simulations that evolve the dispersal, neutral markers, and deleterious mutations traits in a metapopulation with an extinction/recolonisation dynamics, over two different mating systems and dispersal models. The combination of multiple values per parameter automatically generates simulations that combine all values. There are three such parameters (sequential parameters): "dispersal_cost", "dispersal_model", and "mating_system".
+
+    The genotypes for the neutral and deleterious genes are saved in seperate files, as well as
+    the stats and binary data.
+
+    The binary and text data files will be used as input for the next examples.
+
+fstat_input_and_cross.ini
+-------------------------
+    We use two FSTAT text files from two simulations generated from the parameter set in Nemo2.ini (MONO_dcost01_SSM and MONO_dcost10_SSM) to seed the population of each replicate of this simulation. The individuals are used as the adult population to perform a half-sib/full-sib cross and get the variance components of neutral markers allele frequencies. We perform only within-pop crossing. Each replicate is seeded from a different input genotype file from the previous simulations. Only one generation is run because we are only interested in computing statistics after one crossing generation.
+    
+delet_trait_input_and_stats.ini
+-------------------------------
+    Following the previous example, this example shows how to load a population from a text genotype file to then compute summary stats on an existing population at a given generation (the last simulated). The trait here will be the deleterious mutations trait whose genotype data are loaded from two previous simulations MONO_dcost10_ISM and POLY_dcost10_ISM_100. 
+
+binary_input_and_cross.ini  (compute heterosis from a cross)
+--------------------------
+    This examples combines the two previous ones, but it loads the population from one binary file, generated from the parameter set in Nemo2.ini. After loading both trait's genotypes from a binary file, we perform a half-sib, full-sib cross, within and among patches to get an estimate of the heterosis among patches (i.e., heterozygote fitness increase of individuals from between-patch matings relative to withi-patch matings).
+
+binary_input_and_stat.ini
+-------------------------
+    Same as above but without any cross. The goal here is to compute the trait and population summary statistics on the population stored in a binary file. Note that the results should match those saved from the source simulation at the corresponding generation.
+
+matric-example.ini
+------------------
+    This example shows how to setup a simulation with sequential matrix arguments and how to format different simulation names for each simulation generated.
+
+multiselection.ini  (simulated background selection and stabilizing selection)
+------------------
+    This simulation has two traits under selection, the 'delet' and 'quanti' traits, each with its separate fitness model ("direct" for deleterious mutations, and "gaussian" for the quantitative trait). The two traits' loci are placed on a common genetic map.
+
