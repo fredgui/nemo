@@ -503,25 +503,7 @@ bool LCE_Selection_base::set_sel_model()
       }
 
       // offset defaults to 1.0, giving W = 1 + beta*(z - z_bar) (Carter et al. 2005)
-      _selection_offset.reset(patchNbr, _selectTraitDimension, 1.0);
-
-      if(get_parameter("selection_offset")->isSet()) {
-
-        if(get_parameter("selection_offset")->isMatrix()) {
-          get_parameter("selection_offset")->getMatrix(&tmp_matx);
-
-          if(tmp_matx.getNbRows() > patchNbr)
-            return error("\"selection_offset\" must have at max as many rows as the number of patches.\n");
-
-          if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
-            return error("\"selection_offset\" must have at max as many columns as the number of selected traits.\n");
-
-          _selection_offset.copy_recycle(tmp_matx);
-        } else {
-          // scalar value: uniform offset across patches and traits
-          _selection_offset.assign(get_parameter_value("selection_offset"));
-        }
-      }
+      if(!setSelectionOffset(1.0, 0.0)) return false;
 
       _mean_trait_value.assign(_selectTraitDimension, 0.0);
 
@@ -561,24 +543,7 @@ bool LCE_Selection_base::set_sel_model()
 
       // offset = asymptotic fitness far from optimum, default 1.0
       // W = offset * (1 - exp(-d^2 / (2*Vs)))
-      _selection_offset.reset(patchNbr, _selectTraitDimension, 1.0);
-
-      if(get_parameter("selection_offset")->isSet()) {
-
-        if(get_parameter("selection_offset")->isMatrix()) {
-          get_parameter("selection_offset")->getMatrix(&tmp_matx);
-
-          if(tmp_matx.getNbRows() > patchNbr)
-            return error("\"selection_offset\" must have at max as many rows as the number of patches.\n");
-
-          if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
-            return error("\"selection_offset\" must have at max as many columns as the number of selected traits.\n");
-
-          _selection_offset.copy_recycle(tmp_matx);
-        } else {
-          _selection_offset.assign(get_parameter_value("selection_offset"));
-        }
-      }
+      if(!setSelectionOffset(1.0, 0.0)) return false;
 
       if(_selectTraitDimension > 1)
         _getRawFitness.push_back(&LCE_Selection_base::getFitnessMultivariateDisruptive);
@@ -631,24 +596,7 @@ bool LCE_Selection_base::set_sel_model()
       }
 
       // offset: default 0 (hard truncation: W=0 below, W=1 above)
-      _selection_offset.reset(patchNbr, _selectTraitDimension, 0.0);
-
-      if(get_parameter("selection_offset")->isSet()) {
-
-        if(get_parameter("selection_offset")->isMatrix()) {
-          get_parameter("selection_offset")->getMatrix(&tmp_matx);
-
-          if(tmp_matx.getNbRows() > patchNbr)
-            return error("\"selection_offset\" must have at max as many rows as the number of patches.\n");
-
-          if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
-            return error("\"selection_offset\" must have at max as many columns as the number of selected traits.\n");
-
-          _selection_offset.copy_recycle(tmp_matx);
-        } else {
-          _selection_offset.assign(get_parameter_value("selection_offset"));
-        }
-      }
+      if(!setSelectionOffset(0.0, 0.0)) return false;
 
       _getRawFitness.push_back(&LCE_Selection_base::getFitnessTruncation);
 
@@ -870,6 +818,41 @@ bool LCE_Selection_base::setSelectionMatrix()
   
   return true;
 }
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::setSelectionOffset
+// ----------------------------------------------------------------------------------------
+bool LCE_Selection_base::setSelectionOffset(double default_val, double min_val)
+{
+  unsigned int patchNbr = _popPtr->getPatchNbr();
+
+  _selection_offset.reset(patchNbr, _selectTraitDimension, default_val);
+
+  if(get_parameter("selection_offset")->isSet()) {
+
+    if(get_parameter("selection_offset")->isMatrix()) {
+      TMatrix tmp_matx;
+      get_parameter("selection_offset")->getMatrix(&tmp_matx);
+
+      if(tmp_matx.getNbRows() > patchNbr)
+        return error("\"selection_offset\" must have at max as many rows as the number of patches.\n");
+
+      if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
+        return error("\"selection_offset\" must have at max as many columns as the number of selected traits.\n");
+
+      _selection_offset.copy_recycle(tmp_matx);
+    } else {
+      _selection_offset.assign(get_parameter_value("selection_offset"));
+    }
+  }
+
+  for(unsigned int i = 0; i < patchNbr; ++i)
+    for(int j = 0; j < _selectTraitDimension; ++j)
+      if(_selection_offset.get(i, j) < min_val)
+        return error("\"selection_offset\" value %g at patch %i, trait %i is below the minimum allowed value (%g).\n",
+                     _selection_offset.get(i, j), i+1, j+1, min_val);
+
+  return true;
+}
 
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::set_local_optima
@@ -999,7 +982,7 @@ double LCE_Selection_base::getFitnessUnivariateLinear ( Individual* ind, unsigne
     w *= _selection_offset.get(patch, t)
        + _linear_selection_strength.get(patch, t) * (_phe[_selectTraitMapping[t]] - _mean_trait_value[t]);
 
-  return w;
+  return (w < 0 ? 0 : w);
 }
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::getFitnessUnivariateDisruptive

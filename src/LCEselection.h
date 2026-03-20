@@ -173,6 +173,7 @@ public:
   
   bool setSelectionMatrix();
   bool setSelectTraitMapping(unsigned int num_quanti_traits);
+  bool setSelectionOffset(double default_val, double min_val);
   bool setLocalOptima ();
   const TMatrix& getLocalOptima () const {return _local_optima;}
   bool set_sel_model  ();
