@@ -265,7 +265,7 @@ bool LCE_Breed_base::setFecundity ()
 {
   // FECUNDITY
 
-  _mean_fecundity.reset();
+  _mean_fecundity.reset(1,1,-1); // set it in the "unset" state with fecundity = -1
   
   if (get_parameter("mean_fecundity")->isMatrix()) {
     
