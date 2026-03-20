@@ -25,7 +25,6 @@ Makefile-mac
 # Doxygen
 Doxyfile
 doxygen/
-doc/
 
 # Release packaging (internal)
 archives/

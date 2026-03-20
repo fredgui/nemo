@@ -1,0 +1,155 @@
+# Nemo
+
+**A forward-time, individual-based, genetically explicit simulation program for evolutionary biology**
+
+Nemo is designed to study the evolution of quantitative traits and population genetics in flexible metapopulation frameworks. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
+
+**Version 2.4.0** &mdash; [20 Mar 2026]
+
+> Website and code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
+
+---
+
+## Features
+
+### Genetic elements on a shared genetic map
+
+- **Neutral markers** &mdash; microsatellites, SNPs (byte or bitstring encoding)
+- **Deleterious mutations** &mdash; locus-specific fitness and dominance effects
+- **Quantitative traits** &mdash; pleiotropic QTL with additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model)
+- **Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci
+
+### Additional evolvable traits
+
+- **Dispersal rate** &mdash; sex-specific expression on two sets of loci
+- **Wolbachia** &mdash; maternally inherited cytoplasmic-incompatibility endosymbiont
+
+### Life cycle events (composable, in any order)
+
+| Event | Description |
+|-------|-------------|
+| **Breeding** | Promiscuity, polygyny, monogamy, selfing, cloning; Wright-Fisher model |
+| **Dispersal** | Island model, 1D & 2D lattices, propagule pool, custom matrices |
+| **Selection** | Gaussian, quadratic, linear, disruptive, truncation; multivariate; spatially & temporally variable optima |
+| **Phenotypic plasticity** | Linear reaction norms with evolving intercept and slope |
+| **Aging** | With ceiling patch regulation |
+| **Extinction / harvesting** | Patch-specific rates, partial harvesting |
+| **Population dynamics** | Patch fusion/fission, population expansion, bottlenecks |
+| **Crossing designs** | Full-sib / half-sib designs on existing pedigrees |
+
+### Metapopulation framework
+
+- Patch-specific carrying capacities, dispersal rates, and selection pressures
+- Dynamic modification of populations during a simulation
+- Demographic and environmental stochasticity
+- Sparse connectivity matrices for large landscapes (1000+ patches)
+- Batch processing and MPI parallel computing
+
+### Output formats
+
+- Summary statistics (CSV)
+- Binary population snapshots
+- PLINK format (`.ped`, `.fam`, `.map`, `.bin`)
+- FSTAT and GENEPOP formats
+- Genotype and allele frequency files
+
+---
+
+## Quick start
+
+### 1. Install dependencies
+
+Nemo requires the **GNU Scientific Library (GSL)** version 2.0 or higher.
+
+```bash
+# Ubuntu / Debian
+sudo apt-get install libgsl-dev
+
+# macOS (Homebrew)
+brew install gsl
+
+# macOS (from source, for architecture matching) — see INSTALL for details
+```
+
+### 2. Compile
+
+```bash
+tar xzf Nemo-2.4.0-src.tgz
+cd Nemo-2.4.0
+mkdir bin
+make
+```
+
+Platform-specific builds:
+
+```bash
+make MAC_ARM=1     # Apple Silicon (M1/M2/M3/M4)
+make MAC_x86=1     # Intel Mac
+make MPI=1         # Parallel computing (requires MPI 4.0+ and SPRNG 5.0)
+make DEBUG=1       # Debug build (creates nemo2.4.0D)
+```
+
+### 3. Install
+
+```bash
+make install       # copies to ~/bin/ by default
+```
+
+### 4. Run a simulation
+
+```bash
+nemo2.4.0 my_simulation.ini
+```
+
+Without arguments, Nemo looks for a file named `Nemo2.ini` in the current directory. Example configuration files are provided in the `example/` directory.
+
+---
+
+## Documentation
+
+- **User manual**: available at the [download site](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.0/)
+- **Code documentation**: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
+- **[Development guide](doc/DEVELOPMENT.md)**: how to extend Nemo with new traits, life cycle events, and handlers
+- **[Publications](doc/PUBLICATIONS.md)**: papers using Nemo as a research tool
+- **INSTALL**: detailed compilation and installation instructions for all platforms
+- **CHANGELOG**: version history and release notes
+
+---
+
+## Related projects
+
+- **[Nemo-age](https://bitbucket.org/ecoevo/nemo-age-release)** &mdash; age- and stage-structured version of Nemo
+  *Cotto O, Schmid M, and F Guillaume (2020) Nemo-age: spatially explicit simulations of eco-evolutionary dynamics in stage-structured populations under changing environments. Methods in Ecology and Evolution. doi:10.1111/2041-210X.13460*
+
+- **[nemosub](https://bitbucket.org/ecoevo/nemosub)** &mdash; utility to submit Nemo jobs to cluster schedulers (Slurm, OAR, PBS, LSF)
+
+---
+
+## Citation
+
+Please cite Nemo as:
+
+> **Guillaume, F., and J. Rougemont. 2006.** Nemo: an evolutionary and population genetics programming framework. [*Bioinformatics* 22:2556-2557.](https://academic.oup.com/bioinformatics/article/22/20/2556/218293)
+
+---
+
+## Support
+
+- **Announcements**: [nemo-announce](https://groups.google.com/g/nemo-announce) mailing list
+- **Questions & bug reports**: [nemo-simul](https://groups.google.com/g/nemo-simul) mailing list
+
+---
+
+## Authors
+
+**Main developer:** Frederic Guillaume
+
+**Contributors:** Jacques Rougemont (MPI), Olivier Cotto, Jobran Chebib (variable pleiotropy), Max Schmid (phenotypic plasticity), Champak Beeravolu Reddy (epistasis), Samuel Neuenschwander, Alistair Blachford, Sam Yeaman, Kimberly Gilbert, Cindy Gidoin
+
+---
+
+## License
+
+Nemo is free software released under the [GNU General Public License v2+](https://www.gnu.org/licenses/gpl-2.0.html).
+
+Copyright 2006&ndash;2026 The Authors. See `COPYING` for details.
