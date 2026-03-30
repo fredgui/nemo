@@ -25,8 +25,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
 #define REVISION 0
-#define RELEASE " \"BitsAndBolts\""
-#define VERSION_DATE "[20 Mar 2026]"
+#define RELEASE " \"pre-release\""
+#define VERSION_DATE "[30 Mar 2026]"
 #define VERSION_YEAR "2026"
 
 inline void START_MESSAGE ()

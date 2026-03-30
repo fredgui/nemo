@@ -56,7 +56,7 @@ _mut_model(0), _2L(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _in
   set_paramset("neutralgenes", false, this);
 
   add_parameter("ntrl_loci",              INT, true, false, 0, 0);
-  add_parameter("ntrl_init_model",        INT, false, true, 0, 3);
+  add_parameter("ntrl_init_model",        INT, false, true, 0, 1);
   add_parameter("ntrl_all",               INT, true, true, 2, 256);
   add_parameter("ntrl_mutation_rate",     DBL, true, true, 0, 1);
   add_parameter("ntrl_mutation_model",    INT, true, true, 0, 2);
