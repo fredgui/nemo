@@ -1,10 +1,9 @@
-/** $Id: paramsparser.cc,v 1.15 2018/09/12 12:17:21 fred Exp $
+/**
 *
 *  @file paramsparser.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -32,6 +31,7 @@
 #include <sstream>
 #include <streambuf>
 #include <fstream>
+#include <cstdint>
 #include <unistd.h>
 #include <errno.h>
 #include <assert.h>
@@ -57,20 +57,21 @@ ParamsParser::ParamsParser(const char* name)
 {
   _sname = name;
 
-  _macroMap["rep"] = &ParamsParser::rep;
-  _macroMap["seq"] = &ParamsParser::seq;
-  _macroMap["tempseq"] = &ParamsParser::tempseq;
-  _macroMap["c"] = &ParamsParser::concat;
-  _macroMap["q"] = &ParamsParser::quote;
-  _macroMap["runif"] = &ParamsParser::runif;
-  _macroMap["rnorm"] = &ParamsParser::rnorm;
-  _macroMap["rpois"] = &ParamsParser::rpoiss;
+  _macroMap["rep"]      = &ParamsParser::rep;
+  _macroMap["seq"]      = &ParamsParser::seq;
+  _macroMap["tempseq"]  = &ParamsParser::tempseq;
+  _macroMap["c"]        = &ParamsParser::concat;
+  _macroMap["q"]        = &ParamsParser::quote;
+  _macroMap["runif"]    = &ParamsParser::runif;
+  _macroMap["rnorm"]    = &ParamsParser::rnorm;
+  _macroMap["rpois"]    = &ParamsParser::rpoiss;
   _macroMap["rlognorm"] = &ParamsParser::rlognorm;
-  _macroMap["rgamma"] = &ParamsParser::rgamma;
+  _macroMap["rgamma"]   = &ParamsParser::rgamma;
   _macroMap["rbernoul"] = &ParamsParser::rbernoul;
-  _macroMap["matrix"] = &ParamsParser::matrix;
-  _macroMap["diag"] = &ParamsParser::diag_matrix;
-  _macroMap["smatrix"] = &ParamsParser::sym_matrix;
+  _macroMap["rexp"]     = &ParamsParser::rexp;
+  _macroMap["matrix"]   = &ParamsParser::matrix;
+  _macroMap["diag"]     = &ParamsParser::diag_matrix;
+  _macroMap["smatrix"]  = &ParamsParser::sym_matrix;
 }
 //----------------------------------------------------------------------------------------
 // getParameters
@@ -736,9 +737,9 @@ string ParamsParser::tempseq (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::matrix (const string& argstr)
 {
-  string syntax = "matrix(x, nrow, ncol)";
+  string syntax = "matrix(x, nrow, ncol, fill_by=row)";
 
-  int max_arg = 3, min_arg = 3;
+  int max_arg = 4, min_arg = 3;
 
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "matrix", syntax, false);
 
@@ -756,19 +757,39 @@ string ParamsParser::matrix (const string& argstr)
   if(elmnts.size() > nrow*ncol)
     fatal("matrix(): too many elements provided, got %i, must be rows*columns = %i\n", elmnts.size(), nrow*ncol);
 
+  // check filling option -------------
+
+  // ---- looking for the argument ----
+   auto has_fill_by = [] (const string& s) {return (s.find("fill_by=") != string::npos);};
+
+   auto argPos = find_if(macro_args.begin(), macro_args.end(), has_fill_by);
+
+   // Initialize fill mode default
+   string fill_mode = "row";
+
+   if( argPos != macro_args.end() )
+     fill_mode = getMacroParamValue(*argPos, "fill_by", syntax);
+
+   if (fill_mode != "row" && fill_mode != "col")
+     fatal("matrix(): invalid value for 'fill_by'. Must be 'row' or 'col'. Received: %s\n", fill_mode.c_str());
+
   // start writing the matrix into the output string
   string out("{");
 
-  for (unsigned int r = 0, e = 0; r < nrow; ++r) {
-
+  for (unsigned int r = 0; r < nrow; ++r) {
     out += "\n{";
 
-    for (unsigned int c = 0; c < ncol - 1 && e < elmnts.size(); ++c, ++e) {
+    for (unsigned int c = 0; c < ncol - 1; ++c) {
+
+      // Index calculation: e = row * ncol + col
+      size_t e = (size_t)(fill_mode == "row"? r * ncol + c : c * nrow + r);
 
       out += elmnts[e] + ",";
     }
-
-    out += elmnts[e++] + "}";
+    // Last element of the row
+    size_t e_last = (size_t)(fill_mode == "row"? r * ncol + (ncol - 1) :
+        (ncol - 1) * nrow + r);
+    out += elmnts[e_last] + "}";
 
   }
 
@@ -1195,7 +1216,7 @@ string ParamsParser::rbernoul (const string& argstr)
   // compute the random deviates
   string out;
 
-  auto draw = [p](){return tstring::dble2str(RAND::Bernoulli(p));};
+  auto draw = [p](){return tstring::int2str(RAND::Bernoulli(p));};
 
   for(unsigned int i = 0; i < num_deviates -1; ++i)
     out += draw() + sep;
@@ -1211,7 +1232,7 @@ string ParamsParser::rexp (const string& argstr)
 {
   string syntax = "rexp(n, mean=1, sep=\",\")";
 
-  int max_arg = 3, min_arg = 2;
+  int max_arg = 3, min_arg = 1;
   double mean=1.0;
   unsigned int num_deviates;
 

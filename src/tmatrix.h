@@ -1,10 +1,9 @@
-/** $Id: tmatrix.h,v 1.12 2016-09-28 14:58:43 fred Exp $
+/** 
  *
  *  @file tmatrix.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -174,7 +173,7 @@ public:
   }
 
   /**Reset the existing matrix to the new dimensions and copies the array, which has to be of the same total length.**/
-  void reset (unsigned int rows, unsigned int cols, double* array) {
+  void reset (unsigned int rows, unsigned int cols, const double* array) {
     reset(rows, cols);
     memcpy(_val, array, _length * sizeof(double));
   }  
@@ -204,18 +203,18 @@ public:
    *@param dims an array of at least 2 elements to store the row [0] and column [1] numbers. May be NULL.
    *@return the total size of the matrix
    **/
-  unsigned int get_dims (unsigned int* dims) {
+  unsigned int get_dims (unsigned int* dims) const {
     if(dims != NULL) { dims[0] = _rows; dims[1] = _cols; }
     return _length;
   }
   /**Gives the number of rows.*/
-  unsigned int getNbRows ( ) {return _rows;}
-  unsigned int nrows () {return _rows;}
+  unsigned int getNbRows ( ) const {return _rows;}
+  unsigned int nrows () const {return _rows;}
   /**Gives the number of columns.*/
-  unsigned int getNbCols ( ) {return _cols;}
-  unsigned int ncols () {return _cols;}
+  unsigned int getNbCols ( ) const {return _cols;}
+  unsigned int ncols () const {return _cols;}
   /**Returns the number of elements in the matrix.*/
-  unsigned int length    ( ) {return _length;}
+  unsigned int length    ( ) const {return _length;}
   /**Gives access to a column of the matrix.
    @param col index of col to view
    @param n size of the storing array passed, must be equal to no. of rows
@@ -269,6 +268,15 @@ public:
        }
      }
   }
+  /**Adds a value to all elements in a matrix.*/
+  void sweep_plus (double value)
+  {
+     for(unsigned int i = 0; i < _rows; ++i){
+       for(unsigned int j = 0; j < _cols; ++j){
+       plus(i,j,value);
+       }
+     }
+  }
   /**Substracts a value from an element of the matrix.*/
   void minus (unsigned int i, unsigned int j, double value)
   {
@@ -276,6 +284,15 @@ public:
       _val[i*_cols + j] -= value;
     else
       error("TMatrix::minus overflow!\n");
+  }
+  /**Substracts a value to all elements in a matrix.*/
+  void sweep_minus (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        minus(i,j,value);
+      }
+    }
   }
   /**Multiply an element of the matrix by a value.*/
   void multi (unsigned int i, unsigned int j, double value)
@@ -285,6 +302,15 @@ public:
     else
       error("TMatrix::multi overflow!\n");
   }
+  /**multiply each element by a value.*/
+  void sweep_multiply (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        multi(i,j,value);
+      }
+    }
+  }
   /**Divide an element of the matrix by a value.*/
   void divide (unsigned int i, unsigned int j, double value)
   {
@@ -292,6 +318,15 @@ public:
       _val[i*_cols + j] /= value;
     else
       error("TMatrix::divide overflow!\n");
+  }
+  /**Divide all elements of the matrix by a value.*/
+  void sweep_divide (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        divide(i,j,value);
+      }
+    }
   }
   /**Transpose the matrix, swaps columns for rows*/
   void transpose ()

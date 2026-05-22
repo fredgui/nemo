@@ -1,0 +1,43 @@
+# Build artifacts
+bin/
+build/
+src/*.o
+*.log
+
+# IDE / editor
+.clangd
+.cproject
+.project
+.settings/
+*~
+.DS_Store
+
+# Backup files
+*.bak
+
+# Platform-specific makefiles
+Makefile-mac
+
+# Scripts (internal)
+*.sh
+!getVersion.sh
+
+# Doxygen & doc
+Doxyfile
+doxygen/
+doc/html/
+*.html
+
+# Release packaging (internal)
+archives/
+files/
+maco/
+Nemo-*/
+readme.txt
+
+# Internal tests
+tests/
+examples/test/
+
+# nemo-base specific
+CLAUDE.md

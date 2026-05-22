@@ -1,10 +1,9 @@
-/** $Id: fileservices.h,v 1.9 2015-07-13 08:52:57 fred Exp $
+/**
 *
 *  @file fileservices.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -80,9 +79,11 @@ private:
   unsigned int _mode;
   
   /**Number of individuals to sample from each patch for the file handlers.*/
-  unsigned int _patch_sample_size;
+  TMatrix* _patch_sample_size;  // num_patch x num_age
 
-  age_t _patch_sample_age;
+  TMatrix* _patch_sample_age;   // num_patch x num_age
+
+  TMatrix* _patch_sampled;      // 1 x num_patch
 
   int _sampled_at_replicate, _sampled_at_generation;
 
@@ -113,9 +114,6 @@ public:
   /**Sets the Metapop reference.*/
   virtual void set_pop_ptr (Metapop* pop) {_popPtr = pop;}
   
-  /**Set the population sampling params.*/
-  void set_sampling_params(unsigned int size, age_t age) {_patch_sample_size = size; _patch_sample_age = age;}
-
   /**Mode setter, determines if file will get overwritten or not.*/
   void setMode(unsigned int m) {_mode = m;}
   
@@ -173,10 +171,23 @@ public:
   /**Accessor to the current file name with generation and replicate counters added.*/
   string  getGenerationReplicateFileName ();
   
+  ///@name population sampling for output files
+  ///@{
+  /**Set the population sampling params.*/
+  void set_sampling_params(TMatrix* size, TMatrix* age, TMatrix* patches) {_patch_sample_size = size; _patch_sample_age = age; _patch_sampled = patches;}
+
+  /**Empty the sampled pop without deleting the individuals since they are also in the main population.*/
+  void empty_sampled_pop ();
+
+  /**Remove the existing sampled metapop, if it has been allocated previously.*/
+  void reset_sampled_pop ();
+
   /**Sets the down-sampled population and provides accessor to file handlers.*/
   Metapop* getSampledPop ();
 
-  void subSamplePatch(sex_t SEX, age_idx AGE, Patch* source_patch, Patch* patch);
+  /**Create a patch from a sample of the corresponding patch in the main metapopulation. */
+  void subSamplePatch(sex_t SEX, age_idx AGE, unsigned int num, Patch* source_patch, Patch* patch);
+  ///@}
 
   /**Tells the SimComponent to load its file handlers.
    *  @param sc the SimComponent*/

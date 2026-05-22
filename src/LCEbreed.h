@@ -1,10 +1,9 @@
-/**  $Id: LCEbreed.h,v 1.17 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file LCEbreed.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -29,6 +28,8 @@
 
 #ifndef LCEBREED_H
 #define LCEBREED_H
+
+#include <functional>
 #include "lifecycleevent.h"
 #include "Uniform.h"
 
@@ -44,21 +45,25 @@ class LCE_Breed_base : public virtual LifeCycleEvent
 {
   ///@name Parameters
   ///@{
-  int _mating_system;
+  int          _mating_system;
   unsigned int _mating_males;
   unsigned int _alpha_male;
-  double _mating_proportion, _sd_fecundity;
-  bool _do_inherit;
+  double       _mating_proportion, _sd_fecundity;
+  bool         _do_inherit;
   ///@}
+
+protected:
+
+  ///@name Function pointers
+  ///@{
   Individual* (LCE_Breed_base::* MatingFuncPtr)   (Patch*, Individual*, unsigned int);
   Individual* (LCE_Breed_base::* DoBreedFuncPtr)  (Individual* mother, Individual* father, unsigned int LocalPatch);
   double (LCE_Breed_base::* FecundityFuncPtr)     (double mean);
   bool   (LCE_Breed_base::* CheckMatingConditionFuncPtr) (Patch* thePatch);
   sex_t  (LCE_Breed_base::* GetOffsprgSex)        ();
-  
-protected:
-
   void    (LCE_Breed_base::* PopModelFuncPtr) (void);
+  ///@}
+  
   TMatrix _mean_fecundity;
   
 public:
@@ -111,10 +116,14 @@ public:
   sex_t  getOffsprgSexSelfing()                       {return FEM;}
   sex_t  getOffsprgSexCloning()                       {return FEM;}
 
+  bool   isWrightFisher      ()                       {return get_parameter("mating_isWrightFisher")->isSet();}
+
   ///@}
   void   NonWrightFisherPopulation ();
 
   void   WrightFisherPopulation    ();
+
+  void   doAgingInWFpop            ();
 
   /**Makes a new individual with the right parents.
      Calls IndFactory::makeNewIndividual. The sex of the offspring is determined by a call to 
@@ -150,6 +159,17 @@ public:
     */
   Individual* makeOffspring   (Individual* ind);
   
+  /**Overloads previous function when a new offspring is created "in-place", that is from existing pointer
+   * in a patch. Used for mating in Wright-Fisher population to bypass the recycling pool. Individuals are,
+   * instead, recycled "in-place".
+   * @param newind ptr to new offspring, can be NULL, in which case a new ptr is generated
+   * @param mother ptr to mother individual
+   * @param father ptr to father individual
+   * @param natalPatch the focal patch where the new offpsring is created
+   */
+  Individual* makeOffspring(Individual* newind, Individual* mother, Individual* father,
+      unsigned int natalPatch);
+
   /**Calls the breeding function unsing its pointer.
      Used to distinguish cloning from other mating systems. 
     */
@@ -367,6 +387,78 @@ public:
   
   virtual LifeCycleEvent* clone ( ) {return new LCE_Breed();}
   
+  virtual void loadFileServices         ( FileServices* loader ) {}
+  virtual void loadStatServices         ( StatServices* loader ) {}
+  virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
+  virtual age_t removeAgeClass          ( ) {return 0;}
+  virtual age_t addAgeClass             ( );
+  virtual age_t requiredAgeClass        ( ) {return ADULTS;}
+  ///@}
+};
+
+// Class LCE_BreedAssortativeMating
+//
+/**Implementation of the basic breeding and mating procedures, does not link to any trait.
+   Individuals mate according to the mating system chosen. The mated adults
+   are not removed from the population. The offspring containers are filled with the new generation. Note that
+   they are first emptied if still containing offspring individuals when starting the breeding process.
+
+   The population's age is set to \c ALL. The mating and realized fecundity counters of the reproducing
+   males and females are updated.
+
+   @see LCE_Breed_base
+**/
+class LCE_BreedAssortativeMating : public virtual LCE_Breed_base
+{
+  // the phenotypic difference indicative of a match. Is zero by default
+  double _assortative_value;
+
+  // assortative tolerance around the difference in phenotype:
+  double _assortative_tolerance;
+
+  double assortative_value_with_tolerance;
+
+  // the functor used to test for a match, following option by the user
+  std::function<bool(double,double)> _assortative_predicate;
+
+  double _prop_non_assortative;
+
+  Individual* (LCE_Breed_base::* MatingFuncPtr_base)   (Patch*, Individual*, unsigned int);
+
+  Individual* (LCE_Breed_base::* AssortativeMatingFuncPtr)   (Patch*, Individual*, unsigned int);
+
+
+public:
+
+  LCE_BreedAssortativeMating ( );
+
+  virtual ~LCE_BreedAssortativeMating   ( ) { }
+
+  ///@name Assortative mating functions
+  ///@{
+  /**Test whether male and female match for mating.*/
+  bool   testAssortativeMatingCouple (const double female_trait_value, const double male_trait_value);
+  /**Proceed with non-assortative mating, choosing a male at random in the patch, conditioned on him being a "virgin".*/
+  Individual* non_assortative_mating (Patch* patch, Individual* mother, unsigned int motherIndex);
+  /**Returns a pointer to a male chosen relative to its phenotypic resemblance with the mother*/
+  Individual* assortative_mating (deque<Individual*>& males, Individual* mother, unsigned int motherIndex);
+  ///@}
+
+  // to randomize males position when mating
+  void ScrambleContainer (const int length, deque<Individual*>& array);
+
+  // LAMPREY specific function:
+  Individual* breed_lamprey(Individual* mother, Individual* father, unsigned int LocalPatch);
+  void setPhenotypeAncestryBased(Individual* ind);
+  void setPhenotypeMotherInherited(Individual* ind);
+
+  ///@name Implementations
+  ///@{
+  virtual bool setParameters ();
+  virtual void  execute ();
+
+  virtual LifeCycleEvent* clone ( ) {return new LCE_BreedAssortativeMating();}
+
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader ) {}
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}

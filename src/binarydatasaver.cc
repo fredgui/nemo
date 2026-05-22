@@ -1,10 +1,9 @@
-/** $Id: binarydatasaver.cc,v 1.13 2018/09/28 14:33:58 fred Exp $
+/**
  *
  *  @file binarydatasaver.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -470,7 +469,7 @@ void BinaryDataSaver::finish ()
 
     sysCmd << "f " << get_path() << get_service()->getBaseFileName();
 
-    if (!_myenv->isMaster()) sysCmd << _myenv->workerRank();
+    if (!_myenv->isMaster()) sysCmd <<"_"<< _myenv->workerRank();
 
     sysCmd << _tar_ext << " --remove-files " << get_filename() << _comp_ext;
   }

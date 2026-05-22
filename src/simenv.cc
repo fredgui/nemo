@@ -1,10 +1,9 @@
-/**  $Id: simenv.cc,v 1.15 2018/09/28 14:56:52 fred Exp $
+/**
  *
  *  @file simenv.cc
  *  Nemo2
  *
- *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2025-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -37,6 +36,7 @@
 #include "LCEselection.h"
 #include "LCEcomposite.h"
 #include "LCEquanti.h"
+#include "LCEphenoexpression.h"
 #include "servicenotifiers.h"
 #include "ttneutralgenes.h"
 #include "ttdeletmutations_bitstring.h"
@@ -82,6 +82,7 @@ void SIMenv::loadDefaultComponents( SimBuilder* sim )
   sim->add_LCE(new LCE_Resize());
   sim->add_LCE(new LCE_QuantiInit());
   sim->add_LCE(new LCE_QuantiModifier());
+  sim->add_LCE(new LCE_PhenotypeExpression());
   sim->add_LCE(new LCE_NtrlInit());
   sim->add_LCE(new LCE_Init_BDMI());
   sim->build_allParams();

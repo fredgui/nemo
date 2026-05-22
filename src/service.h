@@ -1,10 +1,9 @@
-/** $Id: service.h,v 1.7 2015-07-13 08:52:58 fred Exp $
+/**
  *
  *  @file service.h
  *  Nemo2
  *
- *  Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *  Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *

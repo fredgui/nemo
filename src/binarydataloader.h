@@ -1,10 +1,9 @@
-/** $Id: binarydataloader.h,v 1.10 2018/09/28 14:32:19 fred Exp $
+/**
 *
 *  @file binarydataloader.h
 *  Nemo2
 *
-*  Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*  Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

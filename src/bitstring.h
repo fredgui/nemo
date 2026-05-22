@@ -1,10 +1,9 @@
-/**  $Id: bitstring.h,v 1.13 2018/09/28 14:34:52 fred Exp $
+/**
  *
  *  @file bitstring.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -146,20 +145,24 @@ public:
     if(_data) delete [] _data;
 
     _data = new _ul [_words];
-    memset(_data, 0, _words * sizeof(_ul));
+    memset(_data, 0UL, _words * sizeof(_ul));
   }
 
-  _ul* getword_atPos (size_t pos)
+  /**Set all bits to 0.*/
+  void reset ( )
+  { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
+
+  _ul* getword_atPos (size_t pos) const
   { return &_data[ pos / BITS_PER_WORD ]; }
   
-  _ul* getword_atIdx (size_t index)
+  _ul* getword_atIdx (size_t index) const
   { return &_data[ index ]; }
   
-  size_t size     ( ) {return _size;}
+  size_t size     ( ) const {return _size;}
   
-  size_t nb_words ( ) {return _words;}
+  size_t nb_words ( ) const {return _words;}
   
-  bool at (size_t word, unsigned long bitmask)
+  bool at (size_t word, unsigned long bitmask) const
   {
     return bool( _data[ word ] & bitmask );
   }
@@ -170,12 +173,14 @@ public:
   bool operator[] (size_t n) const
   { return bool( _data[ n / BITS_PER_WORD ] & ( 1UL << ( n % BITS_PER_WORD ) ) ); }
   
-  bitstring& operator= (const bitstring& b) 
+  bitstring& operator= (const bitstring& b)
   {
     _size = b._size;
-    _words = b._words;
-    if(_data != NULL) delete [] _data;
-    _data = new _ul [_words];
+    if (_words != b._words) {
+      _words = b._words;
+      if(_data != NULL) delete [] _data;
+      _data = new _ul [_words];
+    }
     memcpy(_data, b._data, _words * sizeof(_ul));
     return *this;
   }
@@ -229,17 +234,25 @@ public:
     return result;
   }
   
-  /**Counts number of one's in string using a bit table count.*/
-  unsigned int local_popcountl (_ul wd)
+  /**Counts number of one's in a word using hardware POPCNT when available,
+     falling back to a byte-table lookup otherwise.*/
+#ifdef __POPCNT__
+  unsigned int local_popcountl (_ul wd) const
+  {
+    return (unsigned int) __builtin_popcountl(wd);
+  }
+#else
+  unsigned int local_popcountl (_ul wd) const
   {
     unsigned char* c = (unsigned char*)&wd;
     unsigned short cnt = 0;
-    
+
     for(unsigned int i = 0; i < sizeof(_ul); i++)
       cnt += _bit_count[ (unsigned int)c[i] ];
-    
+
     return (unsigned int) cnt;
   }
+#endif
   
   /**Count number of set bits.*/
   unsigned int count ( ) 
@@ -252,6 +265,72 @@ public:
     return cnt;
   }
   
+  /**Count set bits in the range [from, to). */
+  unsigned int count (size_t from, size_t to)
+  {
+      assert(from < to && to <= _size);
+
+      unsigned int cnt = 0;
+      size_t start_w = from / BITS_PER_WORD;
+      size_t end_w   = to   / BITS_PER_WORD;
+      size_t start_l = from % BITS_PER_WORD;
+      size_t end_l   = to   % BITS_PER_WORD;
+
+      if (start_w == end_w) {
+          _ul mask = (MASK << start_l) & (MASK >> (BITS_PER_WORD - end_l));
+          return local_popcountl( _ul(_data[start_w] & mask) );
+      }
+
+      // first partial word
+      cnt += local_popcountl(_data[start_w] & (MASK << start_l));
+
+      // full words in between
+      for (size_t i = start_w + 1; i < end_w; ++i)
+          cnt += local_popcountl(_data[i]);
+
+      // last partial word
+      if (end_l > 0)
+          cnt += local_popcountl(_data[end_w] & (MASK >> (BITS_PER_WORD - end_l)));
+
+      return cnt;
+  }
+
+  /**Masked popcount: count set bits in (this AND mask). */
+  unsigned int count_and (const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl(_data[i] & mask._data[i]);
+    return cnt;
+  }
+
+  /**Fused XOR popcount: count set bits in (this XOR other). */
+  unsigned int count_xor (const bitstring& other) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl(_data[i] ^ other._data[i]);
+    return cnt;
+  }
+
+  /**Fused XOR + mask popcount: count set bits in ((this XOR other) AND mask). */
+  unsigned int count_xor_and (const bitstring& other, const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl((_data[i] ^ other._data[i]) & mask._data[i]);
+    return cnt;
+  }
+
+  /**Fused AND + mask popcount: count set bits in ((this AND other) AND mask). */
+  unsigned int count_and_and (const bitstring& other, const bitstring& mask) const
+  {
+    unsigned int cnt = 0;
+    for (size_t i = 0; i < _words; ++i)
+      cnt += local_popcountl((_data[i] & other._data[i]) & mask._data[i]);
+    return cnt;
+  }
+
   /**Set a bit to 1.*/
   void set (size_t n) {_data[n / BITS_PER_WORD] |= (1UL << (n % BITS_PER_WORD));}
   
@@ -276,9 +355,6 @@ public:
     assert(nbwrd == _words);
     memcpy(_data, srce, nbwrd * sizeof(_ul));
   }
-  /**Set all bits to 0.*/
-  void reset ( ) 
-  { for(unsigned int i = 0; i < _words; i++) _data[i] = 0UL; }
   
   /**Unchecked copy, assumes we have sames sizes.*/
   void copy (const bitstring& b) 
@@ -288,6 +364,7 @@ public:
   void copy (const bitstring& b, size_t word_pos)
   { _data[ word_pos ] = b._data[ word_pos ]; }
   
+  /**Copy a delimited sequence block.*/
   void copy (const bitstring& b, size_t from, size_t to)
   {
     assert(to <= _size);
@@ -317,13 +394,17 @@ public:
 
         memcpy(&_data[k], &b._data[k], (end_w - k)*sizeof(_ul));
 
-        //copy within last word:
-        mask =  (MASK >> (BITS_PER_WORD - end_l) );
+        //copy within last word; skip when 'to' is word-aligned (end_l == 0),
+        //since end_w then sits one past the last valid word and there's
+        //nothing left to copy beyond what the memcpy above already did.
+        if (end_l != 0) {
+          mask =  (MASK >> (BITS_PER_WORD - end_l) );
 
-        _data[ end_w ]   &= ~mask;;
-        tmpl = b._data[ end_w ] & mask;
+          _data[ end_w ]   &= ~mask;
+          tmpl = b._data[ end_w ] & mask;
 
-        _data[ end_w ] |= tmpl;
+          _data[ end_w ] |= tmpl;
+        }
 
       } else {
         //bits to copy are within a word:
@@ -398,7 +479,9 @@ private:
   _ul *_data;
   
   
+#ifndef __POPCNT__
   static unsigned char _bit_count[256];
+#endif
   
 };
 

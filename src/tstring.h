@@ -1,10 +1,9 @@
-/** $Id: tstring.h,v 1.12 2016-09-28 14:59:09 fred Exp $
+/**
  *
  *  @file tstring.h
  *  Nemo2
  *
- *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -195,7 +194,11 @@ public:
       else break;
     }
 
-    if(tail.size() != 0) tokens.push_back( removeEnclosingChar(tail, ' ', ' ', true) );
+    if(tail.size() != 0) {  //check for trailing space characters before adding relevant characters
+      if(removeEnclosingChar(tail, ' ', ' ', true).size() != 0)
+        tokens.push_back( removeEnclosingChar(tail, ' ', ' ', true) );
+    }
+
 
     return tokens;
   }

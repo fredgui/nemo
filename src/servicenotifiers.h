@@ -1,10 +1,9 @@
-/** $Id: servicenotifiers.h,v 1.11 2018/09/28 14:55:52 fred Exp $
+/**
  *
  *  @file servicenotifiers.h
  *  Nemo2
  *
- *  Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *  Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -67,23 +66,28 @@ public:
 // LCE_FileServicesNotifier
 //
 // forward decl
-class FileMergerFH;
+class GenotyperFH;
 /**Event used to notify all file handlers to update their state through the FileServices::notify() interface.*/
 class LCE_FileServicesNotifier: public LifeCycleEvent
 {
 
   FileServices* _service;
-  unsigned int _sample_size;
-  age_t _sample_age;
+  TMatrix       _sample_patch;
+  unsigned int  _sample_patch_num;
+  TMatrix       _sample_size;
+  TMatrix       _sample_age;
 
-  FileMergerFH* _mergeWriter;
+  vector< GenotyperFH* >  _genotypers;
 
 public:
   LCE_FileServicesNotifier(); //: LifeCycleEvent("save_files",""), _service(0) { }
   virtual ~LCE_FileServicesNotifier( );
 
   virtual void execute ();
-  virtual bool setParameters (); // {return true;}
+  virtual bool setParameters ();
+
+  bool         setSamplingParameters  ();
+  bool         setGenotyperParameters ();
 
   virtual LifeCycleEvent* clone ( ) {return new LCE_FileServicesNotifier();}
 
@@ -96,33 +100,51 @@ public:
   virtual age_t requiredAgeClass () {return 0;}
 };
 
-// FileMergerFH
+// ----------------------------------------------------------------------------------------
 
-class FileMergerFH : public EventFileHandler < LCE_FileServicesNotifier > {
+// GenotyperFH
 
-  vector< trait_t > _traits; // which traits are selected
-  vector< unsigned int> _map_index; // index in trait table of the genetic map
-  multimap< unsigned int, TraitPrototype* > _locposition_map; // holds the mapping of map position to trait
+// ----------------------------------------------------------------------------------------
+/**FileHandler to write joint genotype files for multiple mappable traits.*/
+class GenotyperFH : public EventFileHandler < LCE_FileServicesNotifier > {
 
-  unsigned int _ntrait;
-
-  string _format;
+  vector< trait_t >       _traits; // which traits are selected
+  vector< unsigned int >  _trait_index;
+  string                  _format;
+  string                  _logtime;
+  bool                    _is_diallelic;
+  bool                    _trim_loci;
+  double                  _trim_maf;
 
 public:
-  FileMergerFH(LCE_FileServicesNotifier* event) :
-    EventFileHandler(event, ""), _ntrait(0) {}
+  GenotyperFH(LCE_FileServicesNotifier* event) : EventFileHandler(event, "") , _is_diallelic(0), _trim_loci(0), _trim_maf(0) {}
 
-  virtual ~FileMergerFH() {}
+  virtual ~GenotyperFH() {}
 
   virtual void FHwrite();
   virtual void FHread (string& filename) {}
 
-  void setTraits(vector< trait_t >& traits);
+  void setTraits           (vector< trait_t >& traits);
 
-  void setFormat(string format) {_format = format;}
+  void setTraitIndex       (vector< unsigned int>& indices);
 
+  void setFormat           (string format) {_format = format;}
 
+  void setLogtime          (string logtime) {_logtime = logtime;}
+
+  void set_isDiallelic     (bool test) {_is_diallelic = test;}
+
+  void set_trimFixedLoci   (bool test, double maf) {_trim_loci = test; _trim_maf = maf;}
+
+  void prepare_data_table  (map< unsigned int, vector<unsigned int> >& trait_locus, vector<string>& col_names);
+  void collate_trait_map_positions (vector< unsigned int >& positions, map< unsigned int, vector<unsigned int> >& table);
+  void print_genotypes     (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_snp_genotypes (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_snp_id        (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_map_positions (ofstream& FH, vector< unsigned int >& positions, vector<string>& col_names);
 };
+
+// ----------------------------------------------------------------------------------------
 
 // LCE_StatFH
 //

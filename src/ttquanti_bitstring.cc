@@ -2,8 +2,7 @@
  * @file ttquanti_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2023 Frederic Guillaume
- *   frederic.guillaume@helsinki.fi
+ *   Copyright (C) 2023-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -86,7 +85,7 @@ bool TTQuanti_diallelic_bitstring::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 bool TTQuanti_diallelic_bitstring::get_allele_bit (unsigned int position, unsigned int allele) const
 {
-  assert(position < (int)_myProto->get_seq_length() && allele < 2);
+  assert(position < _myProto->get_seq_length() && allele < 2);
 
   return _sequence[allele][position];
 }
@@ -100,6 +99,15 @@ void TTQuanti_diallelic_bitstring::set_allele_bit (unsigned int position, unsign
   _sequence[allele].set(position, value); // avoiding reference
 }
 
+// ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+unsigned int TTQuanti_diallelic_bitstring::get_allele (int position, int allele) const
+{
+  assert(position < (int)_myProto->get_seq_length() && allele < 2);
+
+  return _sequence[allele][position];
+}
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
@@ -140,7 +148,10 @@ inline void TTQuanti_diallelic_bitstring::init ()
   _sequence[1].reset(_myProto->get_seq_length());
 
   _phenotypes = new double [_myProto->get_num_traits()];
+  _genotypic_values = new double [_myProto->get_num_traits()];
 
+  memset(_phenotypes, 0.0, _myProto->get_num_traits()*sizeof(double));
+  memset(_genotypic_values, 0.0, _myProto->get_num_traits()*sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
 // reset
@@ -154,6 +165,8 @@ inline void TTQuanti_diallelic_bitstring::reset ()
 
   if(_phenotypes) delete [] _phenotypes;
   _phenotypes = NULL;
+  if(_genotypic_values) delete [] _genotypic_values;
+  _genotypic_values = NULL;
 
 }
 // ----------------------------------------------------------------------------------------
@@ -217,11 +230,27 @@ void TTQuanti_diallelic_bitstring::set_bit_sequence (const bitstring* inseq)
 //                             TTQuanti_diallelic_bitstring_no_pleio
 
 // ----------------------------------------------------------------------------------------
+// init
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio::init ()
+{
+  TTQuanti_diallelic_bitstring::init();
+}
+// ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
-  unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int L   = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  double genotype = 0;
+
+  if(_myProto->has_equal_effects() ) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n0 = _sequence[0].count_and(mask);
+    unsigned int n1 = _sequence[1].count_and(mask);
+    return 2.0 * L * _myProto->get_equal_val_0()
+        + (n0 + n1) * _myProto->get_equal_val_diff();
+  }
 
   for(unsigned int j = 0; j < L; ++j, ++pos) {
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
@@ -230,15 +259,71 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (cons
 
   return genotype;
 }
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_equal_effects (const unsigned int trait) const
+{
+  unsigned int L   = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
 
+  // bulk path: replace O(L) per-bit loop with two popcount calls over [pos, pos+L)
+  unsigned int n0 = _sequence[0].count(pos, pos + L);
+  unsigned int n1 = _sequence[1].count(pos, pos + L);
+  return 2.0 * L * _myProto->get_equal_val_0()
+      + (n0 + n1) * _myProto->get_equal_val_diff();
+}
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+
+  if(_myProto->has_equal_effects() && _myProto->has_equal_domCoeff()) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n_htz  = _sequence[0].count_xor_and(_sequence[1], mask);
+    unsigned int n_hmz1 = _sequence[0].count_and_and(_sequence[1], mask);
+    unsigned int n_hmz0 = L - n_htz - n_hmz1;  // remainder are homozygous ancestral
+
+    double val_0 = _myProto->get_equal_val_0();
+    double val_1 = _myProto->get_equal_val_1();
+    double k     = _myProto->get_dominance(0, trait);  // uniform k
+
+    return n_hmz0 * 2.0 * val_0
+        + n_htz  * (val_0 + val_1 + k * fabs(val_1 - val_0))
+        + n_hmz1 * 2.0 * val_1;
+
+  }//END_has_equal_effect && has_equal_domCoeff
+
+  if(_myProto->has_equal_effects() ) {
+    unsigned long word;
+
+    // additive effects are equal across loci, only dominance varies
+    double het_val = fabs(_myProto->get_equal_val_1() - _myProto->get_equal_val_0());
+    double genotype = get_additive_genotype_equal_effects(trait); // includes add efx of all loci
+
+    bitstring htz(_sequence[0]);
+    htz ^= _sequence[1];              // XOR: heterozygous loci have bit=1
+
+    // Per-locus part (only heterozygous loci — iterate over set bits in htz)
+    for (size_t w = pos/BITS_PER_WORD; w <= (pos+L-1)/BITS_PER_WORD; ++w) {
+      word = *htz.getword_atIdx(w);  // only heterozygous bits
+      while (word) {
+        unsigned int bit = __builtin_ctzl(word);   // find lowest set bit
+        unsigned int locus = w * BITS_PER_WORD + bit;
+        double k = _myProto->get_dominance(locus, trait);
+        genotype += k * het_val;       // add dominance deviation at that locus
+        word &= word - 1;  // clear lowest set bit
+      }
+    }
+
+    return genotype;
+  } //END_has_equal_effect
+
+
+  // non-optimized case:
+  double genotype = 0;
   unsigned int locID;
 
   for(unsigned int j = 0; j < L; ++j, ++pos) {
@@ -251,6 +336,7 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (cons
   }
 
   return genotype;
+
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -285,6 +371,9 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
 
@@ -296,15 +385,15 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) { // process trait-wise
       // no need to set alleles to 0 since it was initialized that way
 
       if(i%2) { // odd locus
-        _sequence[1][ i ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
-        _sequence[0][ i ].flip(); // = _myProto->get_allele_value(i, 1);
+        _sequence[1][ i ].flip(); //set with the alternate/negative allele value
+        _sequence[0][ i ].flip();
       }
     }
   }
@@ -358,9 +447,19 @@ void TTQuanti_diallelic_bitstring_no_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
   unsigned int L = _myProto->get_num_locus();          //number of loci
-  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+
+  if(_myProto->has_equal_effects() ) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n0 = _sequence[0].count_and(mask);
+    unsigned int n1 = _sequence[1].count_and(mask);
+    return 2.0 * L * _myProto->get_equal_val_0()
+        + (n0 + n1) * _myProto->get_equal_val_diff();
+  }
+
+  double genotype = 0;
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position
 
   for(unsigned int j = 0; j < L; ++j) {
     genotype += _myProto->get_seq_diallele_value( pos, _sequence[0][pos] );
@@ -376,10 +475,25 @@ inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (co
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
   unsigned int L = _myProto->get_num_locus();                //number of loci
-  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position,
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position
+  double genotype = 0;
 
+  if(_myProto->has_equal_effects() && _myProto->has_equal_domCoeff()) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n_htz  = _sequence[0].count_xor_and(_sequence[1], mask);
+    unsigned int n_hmz1 = _sequence[0].count_and_and(_sequence[1], mask);
+    unsigned int n_hmz0 = L - n_htz - n_hmz1;
+
+    double val_0 = _myProto->get_equal_val_0();
+    double val_1 = _myProto->get_equal_val_1();
+    double k     = _myProto->get_dominance(0, trait);
+
+    return n_hmz0 * 2.0 * val_0
+        + n_htz  * (val_0 + val_1 + k * fabs(val_1 - val_0))
+        + n_hmz1 * 2.0 * val_1;
+  }
 
   for(unsigned int j = 0; j < L; ++j) {
     genotype += _myProto->get_genotype_with_dominance(
@@ -423,8 +537,6 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t
     _sequence[SEX][pos] = orig[pos];
     pos++;
   }
-
-//  _sequence[SEX].copy(orig, start_pos, start_pos + _myProto->get_num_traits());
 }
 // ----------------------------------------------------------------------------------------
 // init_sequence
@@ -437,6 +549,10 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
 
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
+
   if (_myProto->get_doInitMutation() == 1) {
 
     for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
@@ -447,16 +563,12 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
       for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
         // no need to set to 0 since it was initialized that way
-        //      if (i % 2 == 0){
-        //        _sequence[0][ i ] = _myProto->get_allele_value(i, 0); //set with the positive allele value
-        //        _sequence[1][ i ] = _myProto->get_allele_value(i, 0);
-        //      }
         if(i%2) { // odd locus
           _sequence[1][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1); //set with the alternate/negative allele value
           _sequence[0][ _myProto->get_locus_seq_pos(i, t) ].flip(); // = _myProto->get_allele_value(i, 1);
@@ -509,8 +621,18 @@ void TTQuanti_diallelic_bitstring_full_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_var_pleio::get_additive_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+
+  if(_myProto->has_equal_effects() ) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n0 = _sequence[0].count_and(mask);
+    unsigned int n1 = _sequence[1].count_and(mask);
+    return 2.0 * L * _myProto->get_equal_val_0()
+        + (n0 + n1) * _myProto->get_equal_val_diff();
+  }
+
+  double genotype = 0;
   unsigned int pos;
 
   for(unsigned int j = 0; j < L; ++j) {
@@ -527,8 +649,25 @@ inline double TTQuanti_diallelic_bitstring_var_pleio::get_additive_genotype (con
 // ----------------------------------------------------------------------------------------
 inline double TTQuanti_diallelic_bitstring_var_pleio::get_dominant_genotype (const unsigned int trait) const
 {
-  double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+
+  if(_myProto->has_equal_effects() && _myProto->has_equal_domCoeff()) {
+
+    const bitstring& mask = _myProto->get_trait_mask(trait);
+    unsigned int n_htz  = _sequence[0].count_xor_and(_sequence[1], mask);
+    unsigned int n_hmz1 = _sequence[0].count_and_and(_sequence[1], mask);
+    unsigned int n_hmz0 = L - n_htz - n_hmz1;
+
+    double val_0 = _myProto->get_equal_val_0();
+    double val_1 = _myProto->get_equal_val_1();
+    double k     = _myProto->get_dominance(0, trait);
+
+    return n_hmz0 * 2.0 * val_0
+        + n_htz  * (val_0 + val_1 + k * fabs(val_1 - val_0))
+        + n_hmz1 * 2.0 * val_1;
+  }
+
+  double genotype = 0;
   unsigned int pos, locID;
 
   for(unsigned int j = 0; j < L; ++j) {
@@ -548,15 +687,8 @@ inline double TTQuanti_diallelic_bitstring_var_pleio::get_dominant_genotype (con
 // ----------------------------------------------------------------------------------------
 inline unsigned int TTQuanti_diallelic_bitstring_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
-  unsigned int size = 0;
   assert(to > from);
-
-  for (unsigned int i = from; i < to; ++i) {
-
-    size += _myProto->get_locus_PD(i);
-
-  }
-  return size; //number of values to read in the sequence, each one is a bit
+  return _myProto->get_sequence_block_size(from, to);
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
@@ -568,7 +700,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_block (sex_t S
 
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
 
-  size_t block_size = get_sequence_block_size(from_locus, to_locus);
+  size_t block_size = _myProto->get_sequence_block_size(from_locus, to_locus);
 
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
@@ -601,6 +733,9 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
   //1: max variation, randomly set alleles at each locus
   //2: no variation and initialize with opposite effect alleles at alternating loci.
 
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
 
@@ -612,7 +747,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
 
     }
 
-  } else {
+  } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
     for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {

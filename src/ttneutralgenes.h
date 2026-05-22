@@ -1,10 +1,9 @@
-/**  $Id: ttneutralgenes.h,v 1.21 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file ttneutralgenes.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2012 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -39,77 +38,102 @@
 #include "datatable.h"
 #include "metapop.h"
 #include "binarystoragebuffer.h"
+#include "Uniform.h"
 
 class TTNeutralGenesFH;
 class TTNeutralGenesSH;
 class TTNtrlPhenotyperFH;
 class TTNOhtaStats;
 class TProtoNeutralGenes;
+class TTNeutralGenes_byte;
 // ----------------------------------------------------------------------------------------
 
-//                                 N E U T R A L   T R A I T
+//                                 N E U T R A L   T R A I T   (abstract base)
 
 // ----------------------------------------------------------------------------------------
-/**Microsatellites genome.*/ 
-class TTNeutralGenes : public TTrait 
+/**Abstract base class for neutral gene traits.*/
+class TTNeutralGenes : public TTrait
 {
-private:
+protected:
   TProtoNeutralGenes* _myProto;
-  //parameters:
-  unsigned int _allele_num;
-  unsigned int _locus_num;
-  unsigned int _ploidy;
-  double _mut_rate;
-  double _recomb_rate;
-  unsigned int _mut_model;
-  unsigned int _2L; //genome size (ploidy*num_locus)
-  unsigned short _init_model;
-  void (TTNeutralGenes::* _mutate_func_ptr) (void);
-  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
-
-  //_sequence:
-  unsigned char** _sequence; // ordered as [ploidy][locus]
-
   const trait_t _type;
-   
+
 public:
-  
-  TTNeutralGenes () 
-    : _myProto(0),_allele_num(0),_locus_num(0),_ploidy(2),_mut_rate(0),_recomb_rate(0),_mut_model(0),
-    _2L(0), _init_model(0), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0), _type(NTRL) { }
-  
-  TTNeutralGenes(const TTNeutralGenes& T) 
-    : _myProto(T._myProto),
-    _allele_num(T._allele_num), _locus_num(T._locus_num), _ploidy(2), _mut_rate(T._mut_rate),
-    _recomb_rate(T._recomb_rate),_mut_model(T._mut_model), _2L(T._2L),
-    _init_model(T._init_model),_mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr), 
-    _sequence(0), _type(NTRL) { }
-  
-  virtual ~TTNeutralGenes ();
-    
+
+  TTNeutralGenes ()
+    : _myProto(0), _type(NTRL) { }
+
+  TTNeutralGenes(const TTNeutralGenes& T)
+    : _myProto(T._myProto), _type(NTRL) { }
+
+  virtual ~TTNeutralGenes () {}
+
   ///@name Accessors
   ///@{
-  unsigned int    get_ploidy           ( )				const        {return _ploidy;}
-  unsigned int    get_locus_num        ( )        const        {return _locus_num;}
-  unsigned int    get_allele_num       ( )        const        {return _allele_num;}
-  
   void            set_proto          (TProtoNeutralGenes* proto) {_myProto = proto;}
-  void            set_locus_num        (int value)             {_locus_num = value;}
-  void            set_allele_num       (int value)             {_allele_num = value;}
-  void            set_mut_rate         (double value)          {_mut_rate = value;}
-  void            set_2L               (unsigned int val)      {_2L = val;}
-  void            set_recomb_rate      (double value)          {_recomb_rate = value;}
-  void            set_mut_model        (int value)             {_mut_model = value;}
-  void            set_init_model       (unsigned short val)    {_init_model = val;}
-  void            set_mut_func_ptr     (void(TTNeutralGenes::* theFunc)(void))
+  ///@}
+
+  ///@name Implementations
+  ///@{
+  virtual TTNeutralGenes& operator= (const TTrait& T) = 0;
+  virtual bool    operator== (const TTrait& T);
+  virtual bool    operator!= (const TTrait& T);
+  virtual void    init                 ( ) = 0;
+  virtual void    init_sequence        ( ) = 0;
+  virtual void    reset                ( ) = 0;
+  virtual void*   set_trait            (void* value)           {return NULL;}
+  virtual void**  get_sequence         ( )  const = 0;
+  virtual unsigned int    get_allele   (int loc, int all) const = 0;
+  virtual double  get_allele_value     (int loc, int all)  const = 0;
+  virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) = 0;
+  virtual void    set_sequence         (void** seq) = 0;
+  virtual trait_t get_type             ( )  const              {return _type;}
+  virtual void    set_value            ( )                     { }
+  virtual void*   getValue             ( )	const              {return 0;}
+  virtual void    inherit              (const TTrait* mother, const TTrait* father) = 0;
+  virtual void    mutate               ( ) = 0;
+  virtual void    show_up              ( ) = 0;
+  virtual TTNeutralGenes*  clone       ( ) = 0;
+
+  //implements StorableComponent
+  virtual void    store_data       (BinaryStorageBuffer* saver) = 0;
+  virtual bool    retrieve_data    (BinaryStorageBuffer* reader) = 0;
+  ///@}
+};
+// ----------------------------------------------------------------------------------------
+
+//                                 N E U T R A L   T R A I T   (byte encoding)
+
+// ----------------------------------------------------------------------------------------
+/**Byte-encoded neutral gene trait (unsigned char per allele). Used for multi-allelic loci.*/
+class TTNeutralGenes_byte : public TTNeutralGenes
+{
+private:
+  void (TTNeutralGenes_byte::* _mutate_func_ptr) (void);
+  void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
+
+  unsigned char** _sequence; // ordered as [ploidy][locus]
+
+public:
+
+  TTNeutralGenes_byte ()
+    : TTNeutralGenes(), _mutate_func_ptr(0), _inherit_func_ptr(0), _sequence(0) { }
+
+  TTNeutralGenes_byte(const TTNeutralGenes_byte& T)
+    : TTNeutralGenes(T), _mutate_func_ptr(T._mutate_func_ptr), _inherit_func_ptr(T._inherit_func_ptr),
+    _sequence(0) { }
+
+  virtual ~TTNeutralGenes_byte ();
+
+  ///@name Accessors
+  ///@{
+  void            set_mut_func_ptr     (void(TTNeutralGenes_byte::* theFunc)(void))
   {_mutate_func_ptr = theFunc;}
   void            set_inherit_func_ptr (void(TProtoNeutralGenes::* theFunc)(sex_t, unsigned char*, const unsigned char**))
   {_inherit_func_ptr = theFunc;}
   void            set_allele           (unsigned int loc, unsigned int al, unsigned char val) {_sequence[al][loc] = val;}
   ///@}
-  
- // static void     set_recomb_template           (unsigned int size);
-  
+
   ///@name Mutation models
   ///@{
   void            mutate_SSM           ( );
@@ -120,40 +144,22 @@ public:
   ///@name Implementations
   ///@{
   virtual TTNeutralGenes& operator= (const TTrait& T);
-  virtual bool    operator== (const TTrait& T);
-  virtual bool    operator!= (const TTrait& T);
   virtual void    init                 ( );
   virtual void    init_sequence        ( );
   virtual void    reset                ( );
-  virtual void*   set_trait            (void* value)           {return NULL;}
-  inline virtual void**  get_sequence  ( )  const              {return (void**)_sequence;}
-  virtual double  get_allele_value     (int loc, int all)  const
-    {return ( !(loc<(int)_locus_num) || !(all<(int)_ploidy) ? 0 : (double)_sequence[all][loc]);}
-  virtual void    set_allele_value (unsigned int locus, unsigned int allele, double value)
-    {assert(locus < _locus_num && allele < 2); _sequence[allele][locus] = (unsigned char)value;}
+  virtual void**  get_sequence         ( )  const              {return (void**)_sequence;}
+  virtual unsigned int    get_allele   (int loc, int all) const;
+  virtual double  get_allele_value     (int loc, int all)  const ;
+  virtual void    set_allele_value     (unsigned int locus, unsigned int allele, double value) ;
   virtual void    set_sequence         (void** seq);
-  inline virtual trait_t get_type      ( )  const              {return _type;}
-  virtual void    set_value            ( )                     { }
-  virtual void*   getValue             ( )	const              {return 0;}
   virtual void    inherit              (const TTrait* mother, const TTrait* father);
   virtual void    mutate               ( )                      {(this->*_mutate_func_ptr) ();}
   virtual void    show_up              ( );
-  virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes(*this);}
-  
+  virtual TTNeutralGenes*  clone       ( )                      {return new TTNeutralGenes_byte(*this);}
+
   //implements StorableComponent
-  virtual void    store_data       (BinaryStorageBuffer* saver)  
-  {
-    for(unsigned int i = 0; i < _locus_num; ++i)
-      for(unsigned int j = 0; j < _ploidy; ++j)
-        saver->store(&_sequence[j][i], 1);
-  }
-  virtual bool    retrieve_data    (BinaryStorageBuffer* reader)
-  { 
-    for(unsigned int i = 0; i < _locus_num; ++i)
-      for(unsigned int j = 0; j < _ploidy; ++j)
-        reader->read(&_sequence[j][i], 1);
-    return true;
-  }
+  virtual void    store_data       (BinaryStorageBuffer* saver);
+  virtual bool    retrieve_data    (BinaryStorageBuffer* reader);
   ///@}
 };  
 // ----------------------------------------------------------------------------------------
@@ -170,11 +176,12 @@ private:
   unsigned int _ploidy;
   double _mut_rate;
   int _mut_model;
-  unsigned short _init_model;
+  unsigned int  _2L; //genome size (ploidy*num_locus)
+  unsigned int  _init_model;
   double _recomb_rate;
-  void (TTNeutralGenes::* _mutate_func_ptr) (void);
+  void (TTNeutralGenes_byte::* _mutate_func_ptr) (void);
   void (TProtoNeutralGenes::* _inherit_func_ptr) (sex_t, unsigned char*, const unsigned char**);
-  
+
   vector< TTNeutralGenesFH* > _writers;
   TTNOhtaStats* _ohtaStats;
   TTNeutralGenesSH* _stats;
@@ -191,35 +198,52 @@ public:
   unsigned int     get_ploidy           ( )					   {return _ploidy;}
   unsigned int     get_locus_num        ( )            {return _locus_num;}
   unsigned int     get_allele_num       ( )            {return _allele_num;}
+  double           get_mut_rate         ( )            {return _mut_rate;}
+  unsigned int     get_genome_size      ( )            {return _2L;}
+  unsigned int     get_num_mutations    ( )            {return RAND::Binomial( _mut_rate, _2L );}
+  unsigned int     get_init_model       ( )            {return _init_model;}
   
   TTNeutralGenesSH* get_stater () {return _stats;}
 
   void    inherit_low                  (sex_t SEX, unsigned char* seq, const unsigned char** parent);
   void    inherit_free                 (sex_t SEX, unsigned char* seq, const unsigned char** parent);
 
-  //implementation of TraitPrototype:
+  ///@name TraitPrototype implementations
+  ///@{
   virtual void                     init  (){}
-  
+
   virtual void                     reset (){TTProtoWithMap::reset();}
-  
+
   virtual TTNeutralGenes*          hatch ();
-  
+
   virtual TProtoNeutralGenes*      clone () {return new TProtoNeutralGenes(*this);}
-  
-  virtual   trait_t                 get_type () const {return _type;}
-  //implementation of SimComponent:
+
+  virtual trait_t                  get_type () const {return _type;}
+
+  virtual int                      get_phenotype_dimension () {return 0;}
+
+  virtual int                      get_allele_number       () {return _allele_num;}
+  /**Returns the number of locus.*/
+  virtual   int                    get_locus_number        () {return _locus_num;}
+
+  ///@}
+  ///@name SimComponent implementation
+  ///@{
   virtual bool setParameters();
-  
+
   virtual void loadFileServices ( FileServices* loader );
-  
+
   virtual void loadStatServices ( StatServices* loader );
-  
+
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt); // {return false;}
 
-  //implementation of StorableComponent:
+  ///@}
+  ///@name StorableComponent implementation
+  ///@{
   virtual void store_data    ( BinaryStorageBuffer* saver ) {saver->store(&_locus_num,sizeof(int));}
-  
+
   virtual bool retrieve_data ( BinaryStorageBuffer* reader );
+  //@}
 };
 
 // ----------------------------------------------------------------------------------------
@@ -261,7 +285,6 @@ public:
   void write_FSTAT();
   void write_patch_FSTAT(Patch* patch, sex_t SEX, age_idx AGE, ofstream &FH, unsigned int digits);
   void write_Fst_i();
-//  void write_freq();
   void write_varcompWC();
   
   void setOutputOption(string opt);
@@ -279,7 +302,7 @@ class TTNOhtaStats : public TraitFileHandler<TProtoNeutralGenes> {
   TMatrix _pairwiseCombs;
 
 public:
-  TTNOhtaStats(TProtoNeutralGenes* T) : TraitFileHandler<TProtoNeutralGenes>(T,".ohta") {}
+  TTNOhtaStats(TProtoNeutralGenes* T) : TraitFileHandler<TProtoNeutralGenes>(T,".nohta") {}
 
   virtual ~TTNOhtaStats () {}
   virtual void FHwrite ();
@@ -301,6 +324,7 @@ class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGen
   DataTable< double > _heteroTable;
   TMatrix _globalAlleleFreq;
   unsigned int _table_set_gen, _table_set_age, _table_set_repl;
+  bool _is_diallelic_bitstring;
   
   double Theta_FF, Theta_MM, Theta_FM;
   double _mean_theta, _mean_alpha;
@@ -330,10 +354,10 @@ class TTNeutralGenesSH: public TraitStatHandler<TProtoNeutralGenes, TTNeutralGen
   
 public:
   
-	TTNeutralGenesSH (TProtoNeutralGenes* TP) 
+	TTNeutralGenesSH (TProtoNeutralGenes* TP)
     : TraitStatHandler<TProtoNeutralGenes, TTNeutralGenesSH>(TP), _table_set_gen(0), _table_set_age(0),
-    _table_set_repl(0), _coa_matrix(0), _fst_WC_loc(0), _fis_WC_loc(0), _fit_WC_loc(0), _fst_matrix(0),
-	_D(0)
+    _table_set_repl(0), _is_diallelic_bitstring(false), _coa_matrix(0), _fst_WC_loc(0), _fis_WC_loc(0),
+    _fit_WC_loc(0), _fst_matrix(0), _D(0)
 	{ }
   
   virtual ~TTNeutralGenesSH ( ) 
@@ -353,7 +377,7 @@ public:
   void    setFreqRecorders (age_t AGE);
   void    setFreqRecordersPerPatch (age_t AGE);
   void    setFstatRecorders (age_t AGE);
-  void    setFstat2Recorders (age_t AGE);
+//  void    setFstat2Recorders (age_t AGE);
   void    setFstatWCRecorders (age_t AGE);
   void    setCoaMatrixRecorders (age_t AGE, unsigned char dim);
   void    setFstMatrixRecorders (age_t AGE, unsigned char dim);
@@ -428,6 +452,10 @@ public:
   
   /**Computes the F-statistics following Nei & Chesser (1983).*/
   void   setFstat                 (age_t AGE);
+  /**Streaming F-stat computation for diallelic bitstring traits.
+     Processes loci in word-sized chunks (64 loci) to avoid allocating
+     per-patch x per-locus DataTables.*/
+  void   setFstat_bitstring       (age_t AGE);
   void   setOffsprgFstat          ()               {setFstat(OFFSPRG);}
   void   setAdultsFstat           ()               {setFstat(ADULTS);}
   double setHo                    (age_idx age_pos);
@@ -442,15 +470,17 @@ public:
   double getFis                   ()               {return _fis;}
   double getFit                   ()               {return _fit;}
   /**New version of Nei & Chesser.*/
-  void   setFstat2                 (age_t AGE);
-  void   setOffsprgFstat2          ()               {setFstat2(OFFSPRG);}
-  void   setAdultsFstat2           ()               {setFstat2(ADULTS);}
+//  void   setFstat2                 (age_t AGE);
+//  void   setOffsprgFstat2          ()               {setFstat2(OFFSPRG);}
+//  void   setAdultsFstat2           ()               {setFstat2(ADULTS);}
   deque<double> setHo2                    (age_idx age_pos);
   deque<double> setHs2                    (age_idx age_pos);
   deque<double> setHt2                    (age_idx age_pos);
   
   /**Computes the Weir & Cockerham (1984) Fstat values (Theta, F, and f).*/
   void   setFstatWeirCockerham    (age_t AGE);
+  /**Streaming W&C Fstat for diallelic bitstring traits.*/
+  void   setFstatWeirCockerham_bitstring (age_t AGE);
   void   setFstatWeirCockerham_MS   (age_t AGE);
   void   setOffspringFstatWeirCockerham()          {setFstatWeirCockerham(OFFSPRG);}
   void   setAdultsFstatWeirCockerham()             {setFstatWeirCockerham(ADULTS);}
@@ -473,7 +503,7 @@ public:
      @param ind2 second _sequence, treated as of type (unsigned char**)
      @param nb_locus number of loci present in each _sequence
   */
-  double Coancestry               (void** ind1, void** ind2, unsigned int nb_locus);
+  double Coancestry               (const TTrait* ind1, const TTrait* ind2, unsigned int nb_locus);
   /**Computes the within and between patches coancestry coefficients.
     @param age_pos the age class index
     @param dim the dimension of the matrix to fill:

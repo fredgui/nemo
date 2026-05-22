@@ -1,10 +1,9 @@
-/** $Id: LCEdisperse.cc,v 1.24 2018/09/28 16:09:13 fred Exp $
+/**
  *
  *  @file LCEdisperse.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -316,10 +315,10 @@ bool LCE_Disperse_base::setReducedMatricesBySex (sex_t SEX, Param& connectivity,
   rate.getVariableMatrix(&_reducedDispMatProba[SEX]);
 
   if(_reducedDispMat[SEX].size() != _npatch)
-    return error("The %s connectivity dispersal matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+    return error("The %s connectivity dispersal matrix must have as many rows (%i) as the number of patches in the population (%i)\n", sex.c_str(), _reducedDispMat[SEX].size(), _npatch);
 
   if(_reducedDispMatProba[SEX].size() != _npatch)
-    return error("The %s reduced dispersal rate matrix must have as many rows as the number of patches in the population\n", sex.c_str());
+    return error("The %s reduced dispersal rate matrix must have as many rows (%i) as the number of patches in the population (%i)\n", sex.c_str(), _reducedDispMatProba[SEX].size(), _npatch);
 
   if (_reducedDispMat[SEX].size() != _reducedDispMatProba[SEX].size())
     return error("The %s connectivity and reduced dispersal matrices don't have same number of rows\n", sex.c_str());
@@ -337,6 +336,9 @@ bool LCE_Disperse_base::setReducedMatricesBySex (sex_t SEX, Param& connectivity,
     for (unsigned int j = 0; j < _reducedDispMat[SEX][i].size(); ++j) {
 
       _reducedDispMat[SEX][i][j]--; //remove 1 to make sure that the indexes start with 0, not 1!!!!
+
+      if(_reducedDispMatProba[SEX][i][j] < 0 )
+       return error("elements of the reduced dispersal matrix for the %s cannot be negative (row %i, column %i)!\n", (SEX==FEM?"females":"males"), i,j);
 
       row_sum += _reducedDispMatProba[SEX][i][j];
     }
@@ -415,8 +417,13 @@ bool LCE_Disperse_base::checkForwardDispersalMatrix (TMatrix* mat)
 
   for(unsigned int i = 0; i < mat->getNbRows(); ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbCols(); ++j)
+    for(unsigned int j = 0; j < mat->getNbCols(); ++j) {
+
+      if(mat->get(i,j) < 0 )
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+
       cntr += mat->get(i,j);
+    }
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("the elements of row %i of the dispersal matrix do not sum to 1!\n",i+1);
       error("sum of row %i is: %f\n",i+1, cntr);
@@ -434,8 +441,14 @@ bool LCE_Disperse_base::checkBackwardDispersalMatrix (TMatrix* mat)
 
   for(unsigned int i = 0; i < mat->getNbCols(); ++i) {
     cntr = 0;
-    for(unsigned int j = 0; j < mat->getNbRows(); ++j)
+    for(unsigned int j = 0; j < mat->getNbRows(); ++j) {
+
+      if(mat->get(i,j) < 0 )
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+
       cntr += mat->get(j,i);
+    }
+
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("The elements of column %i of the dispersal matrix do not sum to 1!\n",i+1);
       error("sum of row %i is: %f\n",i+1, cntr);
@@ -1217,7 +1230,7 @@ bool LCE_Disperse_base::setReducedDispMatrix()
   return true;
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Disperse_base::Migrate
+// LCE_Disperse_base::getMigrationPatchForward
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned int LocalPatch)
 {
@@ -1232,11 +1245,12 @@ unsigned int LCE_Disperse_base::getMigrationPatchForward (sex_t SEX, unsigned in
     AimedPatch++;
     sum += _reducedDispMatProba[SEX][LocalPatch][AimedPatch];
   }
+
   //return the patch ID stored in the connectivity matrix:
   return _reducedDispMat[SEX][LocalPatch][AimedPatch];
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Disperse_base::Migrate
+// LCE_Disperse_base::getMigrationPatchBackward
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch)
 {
@@ -1253,6 +1267,74 @@ unsigned int LCE_Disperse_base::getMigrationPatchBackward (sex_t SEX, unsigned i
   }
 
   return _reducedDispMat[SEX][LocalPatch][SourcePatch];
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getMigrationIndex
+// ----------------------------------------------------------------------------------------
+unsigned int LCE_Disperse_base::getMigrationIndex  (vector<double>& rates)
+{
+  double sum = 0, random = RAND::Uniform();
+  unsigned int SourcePatch = 0;
+
+  if(random > 0.999999) random = 0.999999;//this to avoid overflows when random == 1
+
+  sum = rates[SourcePatch];
+
+  while (random > sum) {
+    SourcePatch++;
+    sum += rates[SourcePatch];
+  }
+
+  return SourcePatch;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getMigrationIndexGSLdiscrete
+// ----------------------------------------------------------------------------------------
+unsigned int LCE_Disperse_base::getMigrationIndexGSLdiscrete  (gsl_ran_discrete_t* rates)
+{
+  return RAND::Discrete(rates);
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getConnectedPatches
+// ----------------------------------------------------------------------------------------
+vector<double> LCE_Disperse_base::getConnectedPatches (sex_t SEX, unsigned int local_patch)
+{
+//  vector<double> cpatches = _reducedDispMat[SEX][local_patch];
+//
+//  cpatches.erase(cpatches.begin());
+
+  return _reducedDispMat[SEX][local_patch];
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getConnectedRates
+// ----------------------------------------------------------------------------------------
+vector<double> LCE_Disperse_base::getConnectedRates (sex_t SEX, unsigned int local_patch)
+{
+//  vector<double> cpatches = _reducedDispMatProba[SEX][local_patch];
+
+//  cpatches.erase(cpatches.begin());
+
+  return _reducedDispMatProba[SEX][local_patch];
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getReducedDispersalRate
+// ----------------------------------------------------------------------------------------
+double         LCE_Disperse_base::getReducedDispersalRate    (sex_t SEX, unsigned int row, unsigned int col)
+{
+  if(col < _reducedDispMatProba[SEX][row].size())
+    return _reducedDispMatProba[SEX][row][col];
+  else
+    return -1.0;
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Disperse_base::getReducedDispersalPatchID
+// ----------------------------------------------------------------------------------------
+unsigned int LCE_Disperse_base::getReducedDispersalPatchID    (sex_t SEX, unsigned int row, unsigned int col)
+{
+  if(col < _reducedDispMat[SEX][row].size())
+    return _reducedDispMat[SEX][row][col];
+  else
+    return -1;
 }
 // ------------------------------------------------------------------------------
 
@@ -1319,6 +1401,7 @@ void LCE_Disperse_ConstDisp::execute ()
 #ifdef _DEBUG_
   message("LCE_Disperse_ConstDisp::execute (Patch nb: %i offsprg nb: %i adlt nb: %i "
       ,_popPtr->getPatchNbr(), _popPtr->size( OFFSPRG ), _popPtr->size( ADULTS ));
+  fflush(stdout);
 #endif
   //check whether the number of patches changed during simulation:
   if(_npatch != _popPtr->getPatchNbr()) {
@@ -1380,6 +1463,7 @@ void LCE_Disperse_ConstDisp::MigratePatch (sex_t SEX, unsigned int LocalPatch)
   unsigned int AimedPatch;
   unsigned int Limit = _npatch -1;
 
+  unsigned int count =1;
   while( patch->size(SEX, OFFSx) != 0 ) {
 
     do{
@@ -1403,7 +1487,7 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
 {
   Patch* patch = _popPtr->getPatch(LocalPatch);
   unsigned int AimedPatch, at;
-  unsigned int Limit = _npatch -1;
+//  unsigned int Limit = _npatch -1;
 
   // cycle through the connected patches
   for(unsigned int i = 0; i < _reducedDispMat[SEX][LocalPatch].size(); ++i) {
@@ -1431,7 +1515,9 @@ void LCE_Disperse_ConstDisp::MigratePatchByNumber (sex_t SEX, unsigned int Local
 
   }//end for num connected patches
 
-  // there might be individuals still in the patch, we keep them there for now
+  // there might be individuals still in the patch, we flush them to avoid memory leaks
+  patch->flush(SEX, OFFSx, _popPtr);
+
 }
 // ----------------------------------------------------------------------------------------
 // MigratePatch_AbsorbingBorder

@@ -1,10 +1,9 @@
-/** $Id: basicsimulation.h,v 1.10 2018/09/28 14:30:25 fred Exp $
+/**
 *
 *  @file basicsimulation.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -152,7 +151,7 @@ protected:
   
 private:
   
-  string                           setFilename            (string& fstring, unsigned int sim, vector<string>& args, vector<unsigned int>& arg_no, bool check_arg_no);
+  string                           setFilename            (string& fstring, unsigned int sim, vector<string>& args, vector<unsigned int>& arg_no, vector<bool>& is_linked, vector<string>& names, bool check_arg_no);
   string                           stripFormatString      (string& str, unsigned int& index);
   string                           setArgString           (string& fmt, string& arg, unsigned int arg_pos);
   string                           lowercase              (string& input);

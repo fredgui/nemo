@@ -3,8 +3,7 @@
  *  @file ttquanti_epistasis.cc
  *  Nemo2
  *
- *   Copyright (C) 2023 Champak Beherovalu, Frederic Guillaume
- *   guillaume.fred@gmail.com
+ *   Copyright (C) 2023-2026 Champak Beherovalu, Frederic Guillaume
  *
  *   This file is part of Nemo
  *
@@ -29,6 +28,7 @@
 
 #include <vector>
 #include "ttquanti.h"
+#include "ttquanti_bitstring.h"
 #include "ttquanti_epistasis.h"
 #include "Uniform.h"
 #include "utils.h"
@@ -83,22 +83,22 @@ inline double TTQuanti_continuous_full_pleio_epistasis::get_epistatic_genotype (
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * genotypes[pos0] * genotypes[pos1];
+    genotype += epi_coef.get(0,i) * genotypes[pos0] * genotypes[pos1];
 
   }
 
@@ -296,22 +296,22 @@ inline double TTQuanti_diallelic_full_pleio_epistasis::get_epistatic_genotype (c
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length() ; ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
 
   }
 
@@ -357,15 +357,6 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    for(unsigned int i = 0, chrm = 0; i < _myProto->get_seq_length(); ++i) {
-//
-//      chrm = RAND::RandBool();
-//
-//      _sequence[ chrm ][ i ]  = 1; // vary the position of + and - alleles among loci
-//      _sequence[ !chrm ][ i ] = 0;
-//
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
@@ -482,22 +473,22 @@ inline double TTQuanti_continuous_no_pleio_epistasis::get_epistatic_genotype (co
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-//    genotype += epi_coef[i]
+//    genotype += epi_coef.get(0,i)
 //                   * (_sequence[0][pos0] + _sequence[1][pos0])
 //                   * (_sequence[0][pos1] + _sequence[1][pos1]);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
 
   }
 
@@ -673,18 +664,18 @@ inline double TTQuanti_diallelic_no_pleio_epistasis::get_epistatic_genotype (con
 {
   double genotype = 0;
 
-  const TMatrix&         epi_loc_idx = _myProto->get_epi_coef_index();
-  const vector<double>&  epi_coef    = _myProto->get_epi_coefs();
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
   unsigned int pos0, pos1;
 
   // now add the epistatic effects
-  for(unsigned int i = 0; i < epi_coef.size(); ++i) {
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
 
     //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
     pos0 = epi_loc_idx.get(i,0);
     pos1 = epi_loc_idx.get(i,1);
 
-    genotype += epi_coef[i] * double(genotypes[pos0]) * double(genotypes[pos1]);
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
   }
 
   return genotype;
@@ -727,16 +718,6 @@ inline void TTQuanti_diallelic_no_pleio_epistasis::init_sequence ()
 
 
   if (_myProto->get_doInitMutation() == 0){
-//
-//    bool chrm = false;
-//
-//    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
-//
-//      chrm = RAND::RandBool(); //vary the position of + and - alleles among loci
-//
-//      _sequence[ chrm  ][ i ] = 1;
-//      _sequence[ !chrm ][ i ] = 0;
-//    }
 
     memset(_sequence[0], 0, _myProto->get_seq_length());
     memset(_sequence[1], 0, _myProto->get_seq_length());
@@ -803,6 +784,350 @@ void TTQuanti_diallelic_no_pleio_epistasis::show_up  ()
 
     for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
       message("%.3f,",(double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+    }
+  }
+
+  message("\n");
+
+}
+// ----------------------------------------------------------------------------------------
+
+//                    TTQuanti_diallelic_bitstring_no_pleio_epistasis
+
+// ----------------------------------------------------------------------------------------
+// get_additive_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  vector<double> genotypes(L,0);
+
+  for(unsigned int j = 0; j < L; ++j, ++pos) {
+    genotypes[j] = _myProto->get_seq_diallele_value( pos, _sequence[0][pos] )
+        + _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
+    genotype += genotypes[j];
+  }
+
+  return genotype  + get_epistatic_genotype(genotypes);
+}
+// ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  unsigned int locID;
+  vector<double> genotypes(L,0);
+
+  for(unsigned int j = 0; j < L; ++j, ++pos) {
+    locID = _myProto->get_locus_ID(j, trait);
+    genotypes[j] = _myProto->get_genotype_with_dominance(
+        _myProto->get_seq_diallele_value( pos, _sequence[0][pos] ) ,
+        _myProto->get_seq_diallele_value( pos, _sequence[1][pos] ),
+        locID,
+        trait);
+    genotype += genotypes[j];
+  }
+
+  return genotype + get_epistatic_genotype(genotypes);
+}
+// ----------------------------------------------------------------------------------------
+// get_epistatic_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_epistatic_genotype (const vector<double>& genotypes) const
+{
+  double genotype = 0;
+
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
+  unsigned int pos0, pos1;
+
+  // now add the epistatic effects
+  for(unsigned int i = 0; i < epi_coef.length(); ++i) {
+
+    //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
+    pos0 = epi_loc_idx.get(i,0);
+    pos1 = epi_loc_idx.get(i,1);
+
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_block
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+    unsigned int to_locus, const TTQuanti *parent)
+{
+  assert(to_locus > from_locus);
+
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  _sequence[SEX].copy(orig, from_locus, to_locus);
+
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  _sequence[SEX][at] = orig[at];
+}
+// ----------------------------------------------------------------------------------------
+// init_sequence
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::init_sequence ()
+{
+  //options:
+  //0: no variation, all alleles set to 0
+  //1: max variation, randomly set alleles at each locus
+  //2: no variation and initialize with opposite effect alleles at alternating loci.
+
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
+
+  if (_myProto->get_doInitMutation() == 1) {
+
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
+
+      // randomly set the allelic values
+      _sequence[0][ i ] = RAND::RandBool();
+      _sequence[1][ i ] = RAND::RandBool();
+
+    }
+
+  } else if (_myProto->get_doInitMutation() == 2) {
+    //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
+
+    for(unsigned int i = 0; i < _myProto->get_num_locus(); i++) { // process trait-wise
+      // no need to set alleles to 0 since it was initialized that way
+
+      if(i%2) { // odd locus
+        _sequence[1][ i ].flip(); //set with the alternate/negative allele value
+        _sequence[0][ i ].flip();
+      }
+    }
+  }
+
+}
+// ----------------------------------------------------------------------------------------
+// show_up
+// ----------------------------------------------------------------------------------------
+void TTQuanti_diallelic_bitstring_no_pleio_epistasis::show_up  ()
+{
+  message("\
+          Trait's type: QUANTI (diallelic bitstring, no pleiotropy with epistasis)\n\
+          traits: %i\n\
+          loci: %i\n\
+          seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
+          ,_myProto->get_seq_length());
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
+    message("phenotype %i: %f\n",i+1,_phenotypes[i]);
+
+  message("genotype:");
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
+
+    message("\ntrait %i (%i loci):\nloci: ",i+1, _myProto->get_num_locus(i));
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+          message("%i, ", _myProto->get_locus_ID(j, i));
+    }
+
+    message("\n[0]: ");
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+      message("%.3f,", (double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+    }
+
+    message("\n[1]: ");
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+      message("%.3f,", (double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
+    }
+  }
+
+  message("\n");
+
+}
+// ----------------------------------------------------------------------------------------
+
+//                    TTQuanti_diallelic_bitstring_full_pleio_epistasis
+
+// ----------------------------------------------------------------------------------------
+// get_additive_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus();          //number of loci
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
+  vector<double> genotypes(L,0);
+
+  for(unsigned int j = 0; j < L; ++j) {
+    genotypes[j] = _myProto->get_seq_diallele_value( pos, _sequence[0][pos] ) + _myProto->get_seq_diallele_value( pos, _sequence[1][pos] );
+    pos += _myProto->get_num_traits(); // stride size on the genome (all loci affect each trait)
+    genotype += genotypes[j];
+  }
+
+  return genotype  + get_epistatic_genotype(genotypes);
+}
+// ----------------------------------------------------------------------------------------
+// get_dominant_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+{
+  double genotype = 0;
+  unsigned int L = _myProto->get_num_locus();                //number of loci
+  unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position
+  vector<double> genotypes(L,0);
+
+  for(unsigned int j = 0; j < L; ++j) {
+    genotypes[j] = _myProto->get_genotype_with_dominance(
+        _myProto->get_seq_diallele_value( pos, _sequence[0][pos] ),
+        _myProto->get_seq_diallele_value( pos, _sequence[1][pos] ),
+        j,
+        trait);
+    pos += _myProto->get_num_traits(); // stride size on the genome (all loci affect each trait)
+    genotype += genotypes[j];
+  }
+
+  return genotype + get_epistatic_genotype(genotypes);
+}
+// ----------------------------------------------------------------------------------------
+// get_epistatic_genotype
+// ----------------------------------------------------------------------------------------
+inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_epistatic_genotype (const vector<double>& genotypes) const
+{
+  double genotype = 0;
+
+  const TMatrix&  epi_loc_idx = _myProto->get_epi_coef_index();
+  const TMatrix&  epi_coef    = _myProto->get_epi_coefs();
+  unsigned int pos0, pos1;
+
+  // now add the epistatic effects
+  for(unsigned int i = 0; i < epi_coef.length() ; ++i) {
+
+    //  Note _epistatic_coefs_indices has dimensions [_nb_epi_coefs; 2]
+    pos0 = epi_loc_idx.get(i,0);
+    pos1 = epi_loc_idx.get(i,1);
+
+    genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
+
+  }
+
+  return genotype;
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_block
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+    unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
+{
+  assert(to_locus > from_locus);
+
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  size_t block_size = (to_locus - from_locus)*_myProto->get_num_traits();
+
+  size_t start_pos = _myProto->get_locus_start_pos(from_locus);
+
+  _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
+
+}
+// ----------------------------------------------------------------------------------------
+// copy_sequence_1locus
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+    unsigned int at, const TTQuanti *parent)
+{
+  const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
+
+  size_t pos = _myProto->get_locus_start_pos(at);
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
+    _sequence[SEX][pos] = orig[pos];
+    pos++;
+  }
+}
+// ----------------------------------------------------------------------------------------
+// init_sequence
+// ----------------------------------------------------------------------------------------
+inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::init_sequence ()
+{
+  //options:
+  //0: no variation, all alleles set to 0
+  //1: max variation, randomly set alleles at each locus
+  //2: no variation and initialize with opposite effect alleles at alternating loci.
+
+  // initialize with 0 bit
+  _sequence[0].reset();
+  _sequence[1].reset();
+
+  if (_myProto->get_doInitMutation() == 1) {
+
+    for(unsigned int i = 0; i < _myProto->get_seq_length(); ++i) {
+
+      // randomly set the allelic values
+      _sequence[0][ i ] = RAND::RandBool();
+      _sequence[1][ i ] = RAND::RandBool();
+
+    }
+
+  } else if (_myProto->get_doInitMutation() == 2) {
+    //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
+
+    for(unsigned int t = 0; t < _myProto->get_num_traits(); ++t) {
+      for(unsigned int i = 0; i < _myProto->get_num_locus(t); i++) { // process trait-wise
+        // no need to set to 0 since it was initialized that way
+        if(i%2) { // odd locus
+          _sequence[1][ _myProto->get_locus_seq_pos(i, t) ].flip(); // set with the alternate/negative allele value
+          _sequence[0][ _myProto->get_locus_seq_pos(i, t) ].flip();
+        }
+      }
+
+    }
+  }
+}
+// ----------------------------------------------------------------------------------------
+// show_up
+// ----------------------------------------------------------------------------------------
+void TTQuanti_diallelic_bitstring_full_pleio_epistasis::show_up  ()
+{
+  message("\
+          Trait's type: QUANTI (diallelic bitstring, full pleiotropy with epistasis)\n\
+          traits: %i\n\
+          loci: %i\n\
+          seq length: %i\n",_myProto->get_num_traits(),_myProto->get_num_locus()
+          ,_myProto->get_seq_length());
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
+    message("phenotype %i: %f\n",i+1,_phenotypes[i]);
+
+  message("_sequence:");
+
+  for(unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
+
+    message("\nt%i (%i loci):\n[0]: ",i+1, _myProto->get_num_locus(i));
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+      message("%.3f,", (double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
+    }
+
+    message("\n[1]: ");
+
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+      message("%.3f,", (double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }
 

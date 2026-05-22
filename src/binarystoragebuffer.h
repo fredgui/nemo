@@ -1,10 +1,9 @@
-/** $Id: binarystoragebuffer.h,v 1.7 2018/09/12 11:55:00 fred Exp $
+/**
 *
 *  @file binarystoragebuffer.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -126,6 +125,65 @@ public:
     _bytes_out = 0;
 
     _num_buckets = 0;
+  }
+  // ----------------------------------------------------------------------------------------
+  // set_buff
+  // ----------------------------------------------------------------------------------------
+  inline void set_buff(size_t length)
+  {
+    if(_buff != NULL) delete [] _buff;
+
+    _buff = new char [length];
+
+    memset(_buff,'\0', length);
+
+    _bytes_in = _len = length ;
+
+    _tot_bytes_in += _bytes_in;
+
+    _bytes_out = 0;
+
+    _num_buckets = 0;
+  }
+  // ----------------------------------------------------------------------------------------
+  // set_buff_from_file
+  // ----------------------------------------------------------------------------------------
+  inline off_t set_buff_from_file(int FD, size_t length)
+  {
+    if(_buff != NULL) delete [] _buff;
+
+    _buff = new char [length];
+
+    _len = length;
+
+    off_t rout = -1; // , rcount = 0;
+//    off_t rest = length;
+
+    //@TODO need to find a solution for the call to read, replace with fread ?
+
+//    while(rest != 0 && rout != 0) {
+//
+//      if( (rout = read(FD, &_buff[rcount], rest)) == -1)
+//        fatal("Binary file appears corrupted:\n >>>> error while reading data: %s (reading in %li bytes, read %li so far)\n", strerror(errno), rest, rout);
+//
+//      rcount += rout;
+//
+//      rest -= rout;
+//
+//#ifdef _DEBUG_
+//      message("BinaryStorageBuffer::set_buff_from_file:read %i bytes from file\n", rout);
+//#endif
+//    }
+
+    _bytes_in = rout;
+
+    _tot_bytes_in += _bytes_in;
+
+    _bytes_out = 0;
+
+    _num_buckets = 0;
+
+    return rout;
   }
   // ----------------------------------------------------------------------------------------
   // extend_buff

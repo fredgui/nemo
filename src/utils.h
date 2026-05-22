@@ -1,10 +1,9 @@
-/** $Id: utils.h,v 1.5 2018/09/28 16:14:00 fred Exp $
+/**
  *
  *  @file utils.h
  *  Nemo2
  *
- *   Copyright (C) 2013 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2013-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -33,7 +32,6 @@
 #include "types.h"
 #include "tmatrix.h"
 #include <string>
-#include <vector>
 
 
 

@@ -1,10 +1,9 @@
-/**  $Id: bitstring.cc,v 1.7 2018/09/12 12:37:49 fred Exp $
+/**
 *
 *  @file bitstring.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -28,6 +27,7 @@
 #include "bitstring.h"
 
 
+#ifndef __POPCNT__
 unsigned char bitstring::_bit_count[256] =
 {
   0, /*   0 */ 1, /*   1 */ 1, /*   2 */ 2, /*   3 */ 1, /*   4 */
@@ -83,3 +83,4 @@ unsigned char bitstring::_bit_count[256] =
   6, /* 250 */ 7, /* 251 */ 6, /* 252 */ 7, /* 253 */ 7, /* 254 */
   8  /* 255 */
 }; // end _bit_count
+#endif // __POPCNT__

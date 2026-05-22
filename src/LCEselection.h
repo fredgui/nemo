@@ -1,10 +1,9 @@
-/**  $Id: LCEselection.h,v 1.17 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file LCEselection.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2024 Frederic Guillaume
-*   frederic.guillaume@helsinki.fi
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -71,8 +70,20 @@ class LCE_Selection_base : public virtual LifeCycleEvent
   ///@name Linear selection parameters
   ///@{
   TMatrix                      _linear_selection_strength;
-  TMatrix                      _linear_selection_offset;
   vector<double>               _mean_trait_value;
+  unsigned int                 _linearSelTraitIndex;
+  age_idx                      _linearSelAgeClass;
+  ///@}
+
+  ///@name Shared selection offset (used by linear, disruptive, and truncation models)
+  ///@{
+  TMatrix                      _selection_offset;
+  ///@}
+
+  ///@name Truncation selection parameters
+  ///@{
+  TMatrix                      _truncation_threshold;
+  bool                         _truncation_upper;
   ///@}
 
   ///@name Fixed selection (lethal-equivalents-based) parameters
@@ -110,7 +121,10 @@ protected:
   
   /**Number of quantitative traits under selection.*/
   int _selectTraitDimension;
-  
+
+  /**Mapping from selection dimension index to quanti trait index (0-based).*/
+  vector<unsigned int> _selectTraitMapping;
+
   /**Patch-specific selection variance.*/
   vector< double > _selection_variance;
   
@@ -157,7 +171,10 @@ public:
   virtual ~LCE_Selection_base ( );
   
   bool setSelectionMatrix();
-  bool setLocalOptima ();  
+  bool setSelectTraitMapping(unsigned int num_quanti_traits);
+  bool setSelectionOffset(double default_val, double min_val);
+  bool setLocalOptima ();
+  const TMatrix& getLocalOptima () const {return _local_optima;}
   bool set_sel_model  ();
   bool set_fit_model  ();
   bool set_local_optima ();
@@ -230,6 +247,16 @@ public:
 
   /**Returns the fitness of an individual following a Linear selection model with a single trait under selection.*/
    double getFitnessUnivariateLinear (Individual* offsprg, unsigned int patch, unsigned int trait);
+
+  /**Returns the fitness of an individual following a Disruptive (inverted Gaussian) selection model with one trait under selection.*/
+  double getFitnessUnivariateDisruptive (Individual* offsprg, unsigned int patch, unsigned int trait);
+
+  /**Returns the fitness of an individual following a Disruptive (inverted Gaussian) selection model with several traits under selection.*/
+  double getFitnessMultivariateDisruptive (Individual* offsprg, unsigned int patch, unsigned int trait);
+
+  /**Returns the fitness of an individual following a Truncation selection model.
+     Fitness = 1 + offset if phenotype passes the threshold test, offset otherwise.*/
+  double getFitnessTruncation (Individual* offsprg, unsigned int patch, unsigned int trait);
 
   /**Returns the fitness of an individual following the Gaussian selection model with one trait under selection.*/
   double getFitnessMultivariateGaussian (Individual* offsprg, unsigned int patch, unsigned int trait);

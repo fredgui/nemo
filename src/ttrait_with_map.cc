@@ -1,10 +1,9 @@
- /**  $Id: ttrait_with_map.cc,v 1.22 2018/09/28 16:14:13 fred Exp $
+/**
  *
  *  @file ttrait_with_map.cc
  *  Nemo2
  *
- *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2011-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -32,6 +31,7 @@
 #include "tstring.h"
 #include <algorithm>
 #include <sstream>
+#include <numeric>
 
 GeneticMap TTProtoWithMap::_map;
 
@@ -122,16 +122,16 @@ bool TTProtoWithMap::isRecombinationFree(string prefix)
 // ----------------------------------------------------------------------------------
 // setGeneticMapParameters
 // ----------------------------------------------------------------------------------
-bool TTProtoWithMap::setGeneticMapParameters (string prefix)
+bool TTProtoWithMap::setGeneticMapParameters (string prefix, unsigned int numLoci)
 {
   TMatrix tmp_matx;
   bool map_set = false;
-  
+
   _paramPrefix = prefix;
-  
+
   string param_name;
-  
-  _numLoci = (unsigned int)get_parameter_value(prefix + "_loci");
+
+  _numLoci = numLoci ? numLoci : (unsigned int)get_parameter_value(prefix + "_loci");
   
 //map resolution:
   param_name = prefix + "_genetic_map_resolution";
@@ -227,7 +227,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
     		       prefix.c_str(), length, _numLoci, prefix.c_str());
     }
 
-    if( !setRecombinationMapNonRandom(&tmp_varmatx) ) return false;
+    if( !setRecombinationMapNonRandom(tmp_varmatx) ) return false;
     
     map_set = true;
   }
@@ -238,7 +238,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix)
   if ( get_parameter(param_name)->isSet() ) {
     
     if(map_set) {
-      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",param_name.c_str());
+      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n", prefix.c_str(), param_name.c_str());
     }
     
     get_parameter(param_name)->getMatrix(&tmp_matx);
@@ -361,7 +361,7 @@ bool TTProtoWithMap::setNumLociPerChromosome (string prefix)
 //---------------------------------------------------------------------------------------------
 // recombination map
 //---------------------------------------------------------------------------------------------
-bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >* lociPositions)
+bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >& lociPositions)
 {
   assert(_lociMapPositions == NULL);
 
@@ -373,7 +373,7 @@ bool TTProtoWithMap::setRecombinationMapNonRandom (vector< vector<double> >* loc
   for(unsigned int i = 0, stride = 0; i < _numChromosome; i++) {
 
     for(unsigned int j = 0; j < _numLociPerChrmsm[i]; j++){
-      _lociMapPositions[stride + j] = (unsigned int)(*lociPositions)[i][j];
+      _lociMapPositions[stride + j] = (unsigned int)lociPositions[i][j];
 //          cout << _lociMapPositions[stride + j]<<" ";
     }
     stride += _numLociPerChrmsm[i];
@@ -595,6 +595,31 @@ void TTProtoWithMap::recombine (unsigned long indID)
   
   _map.recombine(MAL);
   _map.recombine(FEM);
+}
+// ----------------------------------------------------------------------------------
+// reset_recombination_pointers
+// ----------------------------------------------------------------------------------
+vector< unsigned int > TTProtoWithMap::get_locus_map_positions ()
+{
+  vector< unsigned int > positions(this->get_locus_number(), 0);
+
+  if( is_mapped() ) {
+
+    unsigned int * map_pos = _map.getLocusPositionTable(this->get_type());
+
+    positions.assign(map_pos, map_pos + this->get_locus_number());
+
+  } else if ( is_mappable() ) {
+    // trait can be placed on the map but has not been placed because of free recombination
+    // generate fake positions:; get a starting position based on the trait index
+    // positions are returned in ~Mbase
+    unsigned int start = (this->get_index()+1) * 10;
+    std::iota(positions.begin(),positions.end(), start);
+    std::transform(positions.begin(), positions.end(), positions.begin(), [](unsigned int i) {return i * 100000;});
+  }
+  // if the trati is non-mappable, then positions remain undefined (all 0)
+
+  return positions;
 }
 // ----------------------------------------------------------------------------------
 // reset_recombination_pointers
@@ -1029,7 +1054,8 @@ void GeneticMap::setLookupTable(unsigned int idx)
   pre_offset = 0; post_offset = 0;
   for(unsigned int c = 0, stride = 0; c < _numChromosome; c++) {
     
-    cout<<"+++Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n";
+    cout <<"+++Chrm "<<c+1<<" num loci: "<<_numLociPerChrsmPerTrait[idx][c]
+         <<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"*cM]):\n";
     cout << "Loc positions: [ ";
     
     for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c] && i < 101; ++i){
@@ -1042,17 +1068,21 @@ void GeneticMap::setLookupTable(unsigned int idx)
     pre_offset = -_chrsmFirstLocusPosition[c];
     offset = pre_offset + post_offset;
 
-    cout << "lookup table: [ ";
+    cout << "lookup table: (from first pos:"<<_chrsmFirstLocusPosition[c]+offset<<") [ ";
     
-    for(unsigned int cnt=0, i = _chrsmFirstLocusPosition[c]+offset; i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset && cnt < 100; ++i, ++cnt){
+    for(unsigned int cnt=0, i = _chrsmFirstLocusPosition[c]+offset;
+        i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset && cnt < 100;
+        ++i, ++cnt){
       cout << _lociLookupTable[idx][i] << " " ;
     }
-    cout << "] (first 100 positions only)\n{position:locus} {";
+    cout << "] (first 100 positions only)\nlookup table: {position:locus} (first 100 + 100th) (offset = "<<offset<<", stride = "<<stride<<")\n   {";
     
-    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]-1; ++i) {
-      if( i < 100 || !(i % 100) ) cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";
+    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i) {
+      if( i < 100 || !(i % 100) )
+        cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";
       if( i == 100) cout << "|>100) ";
     }
+    // last locus
     cout<<_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset
         <<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset]<<"}\n";
     

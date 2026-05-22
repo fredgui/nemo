@@ -1,10 +1,9 @@
-/** $Id: metapop.h,v 1.17 2018/09/28 14:53:33 fred Exp $
+/**
 *
 *  @file metapop.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -286,6 +285,8 @@ public:
   
   void         setPatchNbr           (unsigned int val) {_patchNbr = val;}
   void         setPatchSizes         (TMatrix& mat) {_patchSizes.copy(mat);}
+
+  unsigned int getNumAgeClasses       ( ) {return 2;}
   ///@}
   
   ///@name Population state interface
@@ -614,7 +615,7 @@ class Patch
   
   /**Copies all elements in the 'from' age-class container to the 'to' age-class container of the same sex.
     The previous elements of the 'to' container are overwritten, it is thus worth considering using flush()
-    before swaping to avoid memory leaks! After the call to swap(), the size of the 'from' container is set to 0.
+    before moving to avoid memory leaks! After the call to move(), the size of the 'from' container is set to 0.
     @param SEX the sex class of the individual
     @param from the original age class of the individual
     @param to the destination age class of the individual
@@ -628,6 +629,7 @@ class Patch
     
     for(unsigned int i = 0; i < _sizes[SEX][from]; ++i)
       _containers[SEX][to][i] = _containers[SEX][from][i];
+//    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
     
     _sizes[SEX][to] = _sizes[SEX][from];
     clear(SEX, from);
@@ -642,20 +644,22 @@ class Patch
   void         swap_new      (sex_t SEX, age_idx from, age_idx to)
   {
     deque<Individual*> temp(_containers[SEX][to].begin(), _containers[SEX][to].end());
+    unsigned int to_size = _sizes[SEX][to];
 
     if( _sizes[SEX][from] > _capacities[SEX][to] ) {
       _containers[SEX][to].resize( _sizes[SEX][from] );
       _capacities[SEX][to] = _sizes[SEX][from];
     }
     
-    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].end());
-    _sizes[SEX][to] = _containers[SEX][to].size();
+    // copy content of 'from' into 'to', but restrict to the 'size' of 'from' to not copy over the actual number of individuals
+    _containers[SEX][to].assign(_containers[SEX][from].begin(), _containers[SEX][from].begin() + _sizes[SEX][from]);
+    _sizes[SEX][to] = _containers[SEX][to].size(); // this should be equal to _sizes[SEX][from]
 
     if( _sizes[SEX][to] > _capacities[SEX][from] ) {
       _capacities[SEX][from] = _sizes[SEX][to];
     }
 
-    _containers[SEX][from].assign(temp.begin(), temp.end());
+    _containers[SEX][from].assign(temp.begin(), temp.begin()+to_size);
     _sizes[SEX][from] = _containers[SEX][from].size();
   }
 

@@ -1,10 +1,9 @@
-/** $Id: MPImanager.cc,v 1.9 2018/09/12 12:15:48 fred Exp $
+/**
  *
  *  @file MPImanager.cc
  *  Nemo2
  *
- *  Copyright (C) 2006-2023 Jacques Rougemont, Frederic Guillaume
- *   guillaume.fred@gmail.com
+ *  Copyright (C) 2006-2026 Jacques Rougemont, Frederic Guillaume
  *
  *   This file is part of Nemo
  *
@@ -431,7 +430,7 @@ void MPIworker::iterate( SimRunner *_sim, StatServices *StatManager,
   //--- Cycle done (end of simulation)
   
   //check if extinction occurred, if so, call the FileServices to update the FileHandlers
-  if( !_sim->get_pop()->isAlive() && _sim->getCurrentGeneration() < _sim->getGenerations() ) {
+  if( !_sim->get_pop()->isAlive() && _sim->getCurrentGeneration()-1 <= _sim->getGenerations() ) {
     _sim->setCurrentGeneration(_sim->getGenerations()); //propagates to metapop
     _sim->_FileServices.notify();
   }

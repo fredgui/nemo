@@ -1,10 +1,9 @@
-/** $Id: output.cc,v 1.10 2015-07-13 08:52:58 fred Exp $
+/**
 *
 *  @file output.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -61,14 +60,16 @@ void warning (const char* str, ...)
   
   va_list(ap);
   
-  std::cout<<"\n>>>> WARNING::";
-   
+//  std::cout<<"\n>>>> WARNING::";
+
+  std::string _str = "\n>>>> WARNING::" + std::string(str);
+
   va_start(ap, str);
 
 #ifdef _R_OUTPUT_
   Rvprintf(str, ap);
 #else
-  vprintf(str,ap);
+  vprintf(_str.c_str(),ap);
 #endif
 
   va_end(ap);
@@ -78,18 +79,20 @@ int error (const char* str, ...)
 {
   va_list(ap);
   
-  std::cerr<<"***ERROR*** ";
- 
+//  std::cerr<<"***ERROR*** ";
+
+  std::string _str = "***ERROR*** " + std::string(str);
+
   va_start(ap, str);
 
 #ifdef _R_OUTPUT_
   REvprintf(str, ap);
 #else
-  vfprintf(stderr,str, ap);
+  vfprintf(stderr, _str.c_str(), ap);
 #endif
 
   va_end(ap);
-  
+
   return 0;
 }
 
@@ -97,14 +100,16 @@ void fatal (const char* str, ...)
 {
   va_list(ap);
   
-  std::cerr<<"***ERROR*** ";
+//  std::cerr<<"***ERROR*** ";
+
+  std::string _str = "***ERROR*** " + std::string(str);
 
   va_start(ap, str);
 
 #ifdef _R_OUTPUT_
   REvprintf(str, ap);
 #else
-  vfprintf(stderr,str,ap);
+  vfprintf(stderr, _str.c_str(), ap);
 #endif
 
   va_end(ap);

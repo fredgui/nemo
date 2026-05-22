@@ -1,10 +1,9 @@
-/**  $Id: individual.cc,v 1.8 2018/09/28 14:38:42 fred Exp $
+/**
 *
 *  @file individual.cc
 *  NEMO
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -138,7 +137,8 @@ void Individual::show_up ()
         father: %i\n\
 pedigree class: %i\n\
           home: %i\n\
- traits values: \n",_id,_age,_sex,_motherID,_fatherID, _pedigreeClass,_home);
+trait in table: %i\n\
+ traits values: \n",_id,_age,_sex,_motherID,_fatherID, _pedigreeClass,_home, Traits.size());
 
 for(unsigned int i = 0; i < _trait_nb; i++)
   Traits[i]->show_up();

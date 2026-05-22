@@ -1,10 +1,9 @@
-/**  $Id: LCEselection.cc,v 1.26 2018/09/12 12:05:27 fred Exp $
+/**
 *
 *  @file LCEselection.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2024 Frederic Guillaume
-*   frederic.guillaume@helsinki.fi
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -53,6 +52,9 @@ _do_change_local_opt(0),
 _rate_of_change_is_std(0),
 _set_std_rate_at_generation(0),
 _std_rate_reference_patch(0),
+_linearSelTraitIndex(0),
+_linearSelAgeClass(OFFSx),
+_truncation_upper(true),
 _letheq(0),
 _base_fitness(1),
 _mean_fitness(0),
@@ -91,16 +93,27 @@ _writer(0)
   
   // linear selection:
   add_parameter("selection_linear_strength", DBL, false, false, 0, 0, updater);
-  add_parameter("selection_linear_offset", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_offset", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_at_stage", STR, false, false, 0, 0, updater);
+
+  // truncation selection:
+  add_parameter("selection_truncation_threshold", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_truncation_direction", STR, false, false, 0, 0, updater);
 
   updater = new ParamUpdater<LCE_Selection_base>(&LCE_Selection_base::set_local_optima);
   add_parameter("selection_local_optima",DBL,false,false,0,0, updater);
   
   updater = new ParamUpdater<LCE_Selection_base>(&LCE_Selection_base::set_param_rate_of_change);
-  add_parameter("selection_rate_environmental_change", DBL, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_environmental_change", DBL, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_reference_patch", INT, false, false, 0, 0, updater);
+  //renaming parameters:
+  add_parameter("selection_local_optima_rate_change", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_change", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_reference_patch", INT, false, false, 0, 0, updater);
+
+//  add_parameter("selection_rate_environmental_change", DBL, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_environmental_change", DBL, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_reference_patch", INT, false, false, 0, 0, updater);
   
   
   add_parameter("selection_output", BOOL, false, false, 0, 0, 0);
@@ -304,8 +317,11 @@ bool LCE_Selection_base::set_fit_model()
 bool LCE_Selection_base::set_sel_model()
 {  
   
-  _selectTraitDimension = (int)get_parameter_value("selection_trait_dimension");
-  
+  // _selectTraitDimension is set per-model in gaussian/quadratic via setSelectTraitMapping()
+  _selectTraitDimension = 1;
+  _selectTraitMapping.clear();
+  _selectTraitMapping.push_back(0);
+
   // -------------------------------------------------------------------------------------
   // ENVIRONMENTAL VARIANCE
 
@@ -414,19 +430,8 @@ bool LCE_Selection_base::set_sel_model()
         return error("the selection model \"quadratic\" works only with the \"quant\" trait, your trait %i has type \"%s\"\n",
             t, _Traits[t].c_str());
 
-      if( get_parameter("selection_trait_dimension")->isSet() )
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-      else
-        _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
-        return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
- the selection trait dimensionality set with \"selection_trait_dimension\"\n");
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if((int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") > 1)
-        return error("The number of quantitative traits set with \"quanti_traits\" must be one with the \"quadratic\" selection model\n");
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
 
       //set the selection variance params
       if(!setSelectionMatrix()) return error("LCE selection::failed to set the selection matrix\n");
@@ -441,15 +446,8 @@ bool LCE_Selection_base::set_sel_model()
       if(_Traits[t] != "quant")
         return error("the selection model \"gaussian\" works only with the \"quant\" trait, your trait type is \"%s\"\n", _Traits[t].c_str());
 
-      if( get_parameter("selection_trait_dimension")->isSet() )
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-      else
-        _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
-
-      //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
-        return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
- the selection trait dimensionality set with \"selection_trait_dimension\"\n");
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
 
      // set the selection matrices for multi-stage or spatially variable cases
      if( !setSelectionMatrix() ) return error("LCE selection::failed to set the selection matrix\n");
@@ -475,67 +473,190 @@ bool LCE_Selection_base::set_sel_model()
 
     } else if(sel_model == "linear") {
 
-      return error("The Linear selection model is currently off.\n");
-//
-//      unsigned int patchNbr = _popPtr->getPatchNbr();
-//      TMatrix tmp_matx;
-//
-//
-//      _calc_mean_absolute_fitness = true;
-//
-//
-//      if( get_parameter("selection_trait_dimension")->isSet() )
-//        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-//      else
-//        _selectTraitDimension = 1; // this can be changed in setSelectionMatrix() from the matrix dimensions
-//
-//      //check if the number of quanti traits modeled match with the dimensionality:
-//      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != _selectTraitDimension)
-//        return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
-//the selection trait dimensionality set with \"selection_trait_dimension\"\n");
-//
-//
-//      _linear_selection_strength.reset(patchNbr, _selectTraitDimension, 1.0);
-//
-//      if(get_parameter("selection_linear_strength")->isSet()) {
-//
-//        get_parameter("selection_linear_strength")->getMatrix(&tmp_matx);
-//
-//        if(tmp_matx.getNbRows() > patchNbr)
-//          return error("\"selection_linear_strength\" must have at max as many rows as the number of patches, with selection strengths for each trait as elements.\n");
-//
-//        if(tmp_matx.ncols() > _selectTraitDimension)
-//          return error("\"selection_linear_strength\" must have at max as many columns as the number of quanti traits, with selection strengths for each patch as elements.\n");
-//
-//        _linear_selection_strength.copy_recycle(tmp_matx);
-//
-//      }
-//
-//
-//
-//      _linear_selection_offset.reset(patchNbr, _selectTraitDimension, 1.0);
-//
-//      if(get_parameter("selection_linear_offset")->isSet()) {
-//
-//        get_parameter("selection_linear_offset")->getMatrix(&tmp_matx);
-//
-//        if(tmp_matx.getNbRows() > patchNbr)
-//          return error("\"selection_linear_offset\" must have at max as many rows as the number of patches, with selection strengths for each trait as elements.\n");
-//
-//        if(tmp_matx.ncols() > _selectTraitDimension)
-//          return error("\"selection_linear_offset\" must have at max as many columns as the number of quanti traits, with selection strengths for each patch as elements.\n");
-//
-//        _linear_selection_offset.copy_recycle(tmp_matx);
-//      }
-//
-//      _getRawFitness.push_back(&LCE_Selection_base::getFitnessUnivariateLinear);
-//
-    } else return error("wrong selection model, must be either \"fix\", \"direct\", \"quadratic\", \"gaussian\", or \"linear\".\n");
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "quant")
+        return error("the selection model \"linear\" works only with the \"quant\" trait, your trait type is \"%s\"\n", _Traits[t].c_str());
+
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
+
+      unsigned int patchNbr = _popPtr->getPatchNbr();
+      TMatrix tmp_matx;
+
+      // store the quanti trait index for mean phenotype computation
+      _linearSelTraitIndex = _TraitIndices[t];
+
+      // selection gradient beta, default 1.0 (Carter et al. 2005)
+      _linear_selection_strength.reset(patchNbr, _selectTraitDimension, 1.0);
+
+      if(get_parameter("selection_linear_strength")->isSet()) {
+
+        if(get_parameter("selection_linear_strength")->isMatrix()) {
+          get_parameter("selection_linear_strength")->getMatrix(&tmp_matx);
+
+          if(tmp_matx.getNbRows() > patchNbr)
+            return error("\"selection_linear_strength\" must have at max as many rows as the number of patches.\n");
+
+          if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
+            return error("\"selection_linear_strength\" must have at max as many columns as the number of selected traits.\n");
+
+          _linear_selection_strength.copy_recycle(tmp_matx);
+        } else {
+          // scalar value: uniform strength across patches and traits
+          _linear_selection_strength.assign(get_parameter_value("selection_linear_strength"));
+        }
+      }
+
+      // offset defaults to 1.0, giving W = 1 + beta*(z - z_bar) (Carter et al. 2005)
+      if(!setSelectionOffset(1.0, 0.0)) return false;
+
+      _mean_trait_value.assign(_selectTraitDimension, 0.0);
+
+      // age class for computing mean phenotype: offspring (default) or adults
+      _linearSelAgeClass = OFFSx;
+      if(get_parameter("selection_at_stage")->isSet()) {
+        string age_str = get_parameter("selection_at_stage")->getArg();
+        if(age_str == "adults")
+          _linearSelAgeClass = ADLTx;
+        else if(age_str == "offspring")
+          _linearSelAgeClass = OFFSx;
+        else
+          return error("\"selection_at_stage\" must be \"offspring\" or \"adults\".\n");
+      }
+
+      // override scaling factor to compute per-patch mean phenotypes before fitness evaluation
+      _setScalingFactor = &LCE_Selection_base::setScalingFactorForLinearSelection;
+
+      _getRawFitness.push_back(&LCE_Selection_base::getFitnessUnivariateLinear);
+
+      // DISRUPTIVE ----------------------------------------------------------------
+
+    } else if(sel_model == "disruptive") {
+
+      //check if the trait type in the trait table is correct
+      if(_Traits[t] != "quant")
+        return error("the selection model \"disruptive\" works only with the \"quant\" trait, your trait type is \"%s\"\n", _Traits[t].c_str());
+
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
+
+      // reuse the selection matrix/variance infrastructure (same as Gaussian)
+      if(!setSelectionMatrix()) return error("LCE selection::failed to set the selection matrix\n");
+
+      unsigned int patchNbr = _popPtr->getPatchNbr();
+      TMatrix tmp_matx;
+
+      // offset = asymptotic fitness far from optimum, default 1.0
+      // W = offset * (1 - exp(-d^2 / (2*Vs)))
+      if(!setSelectionOffset(1.0, 0.0)) return false;
+
+      if(_selectTraitDimension > 1)
+        _getRawFitness.push_back(&LCE_Selection_base::getFitnessMultivariateDisruptive);
+      else
+        _getRawFitness.push_back(&LCE_Selection_base::getFitnessUnivariateDisruptive);
+
+      // TRUNCATION ----------------------------------------------------------------
+
+    } else if(sel_model == "truncation") {
+
+      if(_Traits[t] != "quant")
+        return error("the selection model \"truncation\" works only with the \"quant\" trait, your trait type is \"%s\"\n", _Traits[t].c_str());
+
+      if(!setSelectTraitMapping((unsigned int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits")))
+        return false;
+
+      unsigned int patchNbr = _popPtr->getPatchNbr();
+      TMatrix tmp_matx;
+
+      // threshold is mandatory
+      if(!get_parameter("selection_truncation_threshold")->isSet())
+        return error("\"selection_truncation_threshold\" must be set with selection model \"truncation\".\n");
+
+      _truncation_threshold.reset(patchNbr, _selectTraitDimension, 0.0);
+
+      if(get_parameter("selection_truncation_threshold")->isMatrix()) {
+        get_parameter("selection_truncation_threshold")->getMatrix(&tmp_matx);
+
+        if(tmp_matx.getNbRows() > patchNbr)
+          return error("\"selection_truncation_threshold\" must have at max as many rows as the number of patches.\n");
+
+        if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
+          return error("\"selection_truncation_threshold\" must have at max as many columns as the number of selected traits.\n");
+
+        _truncation_threshold.copy_recycle(tmp_matx);
+      } else {
+        _truncation_threshold.assign(get_parameter_value("selection_truncation_threshold"));
+      }
+
+      // direction: "upper" (default) selects for z >= threshold; "lower" selects for z <= threshold
+      _truncation_upper = true;
+      if(get_parameter("selection_truncation_direction")->isSet()) {
+        string dir_str = get_parameter("selection_truncation_direction")->getArg();
+        if(dir_str == "lower")
+          _truncation_upper = false;
+        else if(dir_str == "upper")
+          _truncation_upper = true;
+        else
+          return error("\"selection_truncation_direction\" must be \"upper\" or \"lower\".\n");
+      }
+
+      // offset: default 0 (hard truncation: W=0 below, W=1 above)
+      if(!setSelectionOffset(0.0, 0.0)) return false;
+
+      _getRawFitness.push_back(&LCE_Selection_base::getFitnessTruncation);
+
+    } else return error("wrong selection model, must be either \"fix\", \"direct\", \"quadratic\", \"gaussian\", \"linear\", \"disruptive\", or \"truncation\".\n");
     
   }
   
   if(sel_model != "fix" && !_paramSet->isSet("selection_trait"))
     return error("trait under selection is not set, please add parameter \"selection_trait\"\n");
+
+  return true;
+}
+// ----------------------------------------------------------------------------------------
+// setSelectTraitMapping
+// ----------------------------------------------------------------------------------------
+bool LCE_Selection_base::setSelectTraitMapping(unsigned int num_quanti_traits)
+{
+  _selectTraitMapping.clear();
+
+  if(get_parameter("selection_trait_dimension")->isSet()) {
+
+    if(get_parameter("selection_trait_dimension")->isMatrix()) {
+
+      // matrix mode: array of 1-based trait indices
+      TMatrix tmp;
+      get_parameter("selection_trait_dimension")->getMatrix(&tmp);
+
+      if(tmp.nrows() > 1)
+        return error("\"selection_trait_dimension\" must be a single row array when specifying trait indices.\n");
+
+      for(unsigned int i = 0; i < tmp.ncols(); ++i) {
+        int idx = (int)tmp.get(0, i);
+        if(idx < 1 || idx > (int)num_quanti_traits)
+          return error("\"selection_trait_dimension\" trait index %i is out of range [1, %i].\n", idx, num_quanti_traits);
+        _selectTraitMapping.push_back((unsigned int)idx - 1);  // 1-based to 0-based
+      }
+
+    } else {
+
+      // integer mode: number of traits, identity mapping
+      unsigned int N = (unsigned int)get_parameter_value("selection_trait_dimension");
+
+      if(N > num_quanti_traits)
+        return error("\"selection_trait_dimension\" (%i) exceeds the number of quantitative traits (%i).\n", N, num_quanti_traits);
+
+      for(unsigned int i = 0; i < N; ++i)
+        _selectTraitMapping.push_back(i);
+    }
+
+  } else {
+    // default: single trait
+    _selectTraitMapping.push_back(0);
+  }
+
+  _selectTraitDimension = _selectTraitMapping.size();
 
   return true;
 }
@@ -579,7 +700,7 @@ bool LCE_Selection_base::setSelectionMatrix()
     } else {
 
       //check if the number of quanti traits modeled match with the dimensionality of the selection matrix:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != tmp_mat.ncols())
+      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < tmp_mat.ncols())
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
       the dimensionality of the selection matrix set with \"selection_matrix\"\n");
       else
@@ -594,16 +715,13 @@ bool LCE_Selection_base::setSelectionMatrix()
   } else {
     // selection_matrix not set in input, only selection_variance is set
 
-    // some double checking in case selParameters wasn't call before
+    // _selectTraitDimension and _selectTraitMapping already set by setSelectTraitMapping()
     if( get_parameter("selection_trait_dimension")->isSet() ) {
 
-      if(_selectTraitDimension != (unsigned int)get_parameter_value("selection_trait_dimension"))
-        _selectTraitDimension = (unsigned int)get_parameter_value("selection_trait_dimension");
-
       //check if the number of quanti traits modeled match with the dimensionality:
-      if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") != (unsigned int)get_parameter_value("selection_trait_dimension"))
+      if((int)_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < _selectTraitDimension)
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
-the selection trait dimensionality set with \"selection_trait_dimension\"\n");
+ the selection trait dimensionality set with \"selection_trait_dimension\"\n");
 
     } // alternative case already checked at the onset
 
@@ -705,31 +823,77 @@ the selection trait dimensionality set with \"selection_trait_dimension\"\n");
   
   return true;
 }
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::setSelectionOffset
+// ----------------------------------------------------------------------------------------
+bool LCE_Selection_base::setSelectionOffset(double default_val, double min_val)
+{
+  unsigned int patchNbr = _popPtr->getPatchNbr();
+
+  _selection_offset.reset(patchNbr, _selectTraitDimension, default_val);
+
+  if(get_parameter("selection_offset")->isSet()) {
+
+    if(get_parameter("selection_offset")->isMatrix()) {
+      TMatrix tmp_matx;
+      get_parameter("selection_offset")->getMatrix(&tmp_matx);
+
+      if(tmp_matx.getNbRows() > patchNbr)
+        return error("\"selection_offset\" must have at max as many rows as the number of patches.\n");
+
+      if(tmp_matx.ncols() > (unsigned)_selectTraitDimension)
+        return error("\"selection_offset\" must have at max as many columns as the number of selected traits.\n");
+
+      _selection_offset.copy_recycle(tmp_matx);
+    } else {
+      _selection_offset.assign(get_parameter_value("selection_offset"));
+    }
+  }
+
+  for(unsigned int i = 0; i < patchNbr; ++i)
+    for(int j = 0; j < _selectTraitDimension; ++j)
+      if(_selection_offset.get(i, j) < min_val)
+        return error("\"selection_offset\" value %g at patch %i, trait %i is below the minimum allowed value (%g).\n",
+                     _selection_offset.get(i, j), i+1, j+1, min_val);
+
+  return true;
+}
 
 // ----------------------------------------------------------------------------------------
 // LCE_Selection_base::set_local_optima
 // ----------------------------------------------------------------------------------------
 bool LCE_Selection_base::set_local_optima ()
-{//set the traits' local optima, _selectTraitDimension must be set before that (= nbr of traits to select on)    
-  string model = _paramSet->getArg("selection_model");
+{
+  //set the traits' local optima, _selectTraitDimension must be set before that (= nbr of traits to select on)
+  // string model = _paramSet->getArg("selection_model");
+  string model;
   
-  if( model == "fix"  || model == "direct" || model == "linear") return true;
-  
-  if( (model == "gaussian" || model == "quadratic")
-     && !get_parameter("selection_local_optima")->isSet()) {
-    
-    return error("parameter \"selection_local_optima\" must be set to have Gaussian or quadratic selection.\n");
-    
-  } else {
-    
-    TMatrix tmp_mat;
-    
-    _local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
-    
-    _paramSet->getMatrix("selection_local_optima", &tmp_mat);
-    
-    return setSpatialMatrix("selection_local_optima", "\"selection_trait_dimension\"", &tmp_mat, &_local_optima,
-                            _selectTraitDimension, _popPtr->getPatchNbr(), _paramSet->isSet("selection_randomize"));
+  for(unsigned int t = 0; t < _SelectionModels.size(); t++) {
+
+    model = _SelectionModels[t];
+
+    if( model == "fix"  || model == "direct" || model == "linear" || model == "truncation") continue;
+
+    if(model == "gaussian" || model == "quadratic" || model == "disruptive") {
+
+      if (!get_parameter("selection_local_optima")->isSet()) {
+
+        return error("parameter \"selection_local_optima\" must be set to have Gaussian, quadratic, or disruptive selection.\n");
+
+      } else {
+
+        // this will run only once, irrespective of the number of different models selected
+        // checks on trait type and dimensions have been done before calling this function
+        TMatrix tmp_mat;
+
+        _local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
+
+        _paramSet->getMatrix("selection_local_optima", &tmp_mat);
+
+        return setSpatialMatrix("selection_local_optima", "\"selection_trait_dimension\"", &tmp_mat, &_local_optima,
+                                _selectTraitDimension, _popPtr->getPatchNbr(), _paramSet->isSet("selection_randomize"));
+      }
+    }
   }
   
   return true;
@@ -743,57 +907,58 @@ bool LCE_Selection_base::set_param_rate_of_change ()
   _do_change_local_opt = false;
   _setNewLocalOptima = 0;
   _rate_of_change_local_optima.reset();
+  // renamed parameters
   
-  if (!get_parameter("selection_rate_environmental_change")->isSet() 
-      && !get_parameter("selection_std_rate_environmental_change")->isSet() ) {
+  if (!get_parameter("selection_local_optima_rate_change")->isSet()
+      && !get_parameter("selection_local_optima_std_rate_change")->isSet() ) {
     return true;
   }
 
-  if (get_parameter("selection_rate_environmental_change")->isSet() 
-      && get_parameter("selection_std_rate_environmental_change")->isSet() ) {
-    return error("both \"selection_rate_environmental_change\" and \"selection_std_rate_environmental_change\" are set, need only one.\n");
+  if (get_parameter("selection_local_optima_rate_change")->isSet()
+      && get_parameter("selection_local_optima_std_rate_change")->isSet() ) {
+    return error("both \"selection_local_optima_rate_change\" and \"selection_local_optima_std_rate_change\" are set, need only one.\n");
   }
   
   TMatrix tmpMat;
   
-  if (get_parameter("selection_rate_environmental_change")->isSet()) {
+  if (get_parameter("selection_local_optima_rate_change")->isSet()) {
     
-    if(!get_parameter("selection_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_rate_change");
       
       tmpMat.reset(1, _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_rate_change")->getMatrix(&tmpMat);
     }
     
     _setNewLocalOptima = &LCE_Selection_base::changeLocalOptima;
   
-  } else if (get_parameter("selection_std_rate_environmental_change")->isSet()){
+  } else if (get_parameter("selection_local_optima_std_rate_change")->isSet()){
     
-    if(!get_parameter("selection_std_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_std_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_std_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_std_rate_change");
       
       tmpMat.reset(1, _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_std_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_std_rate_change")->getMatrix(&tmpMat);
     }
     
     _rate_of_change_is_std = true;
     
-    if(get_parameter("selection_std_rate_set_at_generation")->isSet())
-      _set_std_rate_at_generation = (unsigned int)get_parameter_value("selection_std_rate_set_at_generation");
+    if(get_parameter("selection_local_optima_std_rate_set_at_generation")->isSet())
+      _set_std_rate_at_generation = (unsigned int)get_parameter_value("selection_local_optima_std_rate_set_at_generation");
     else
       _set_std_rate_at_generation = 1;
     
     //check if phenotypic SD is to be computed in a single reference patch
     //is -1 if parameter not set, which corresponds to the whole population then
-    _std_rate_reference_patch = get_parameter_value("selection_std_rate_reference_patch");
+    _std_rate_reference_patch = get_parameter_value("selection_local_optima_std_rate_reference_patch");
     
     _setNewLocalOptima = &LCE_Selection_base::set_std_rate_of_change;
   }
@@ -828,8 +993,63 @@ double LCE_Selection_base::getFitnessUnivariateLinear ( Individual* ind, unsigne
 
   double w = 1.0;
 
-//  for(unsigned int t = 0; t < _selectTraitDimension; ++t)
-//    w *= _linear_selection_offset[patch] + _linear_selection_strength[patch] * (_phe[t] - _mean_absolute_fitness[patch]);
+  // W = prod_t [ offset(patch,t) + strength(patch,t) * (z_t - z_bar_t) ]
+  // With defaults: W = prod_t [ 1 + beta * (z_t - z_bar_t) ]  (Carter et al. 2005)
+  for(int t = 0; t < _selectTraitDimension; ++t)
+    w *= _selection_offset.get(patch, t)
+       + _linear_selection_strength.get(patch, t) * (_phe[_selectTraitMapping[t]] - _mean_trait_value[t]);
+
+  return (w < 0 ? 0 : w);
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::getFitnessUnivariateDisruptive
+// ----------------------------------------------------------------------------------------
+double LCE_Selection_base::getFitnessUnivariateDisruptive ( Individual* ind, unsigned int patch, unsigned int trait )
+{
+  double *_phe = (double*)ind->getTraitValue(trait);
+
+  // W = offset * (1 - exp(-d^2 / (2*Vs)))  inverted Gaussian, single trait
+  double diff = _phe[_selectTraitMapping[0]] - _local_optima.get(patch, 0);
+
+  return _selection_offset.get(patch, 0) * (1.0 - exp( -0.5 * diff * diff / _selection_variance[patch] ));
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::getFitnessMultivariateDisruptive
+// ----------------------------------------------------------------------------------------
+double LCE_Selection_base::getFitnessMultivariateDisruptive ( Individual* ind, unsigned int patch, unsigned int trait )
+{
+  double res2;
+
+  double *_phe = (double*)ind->getTraitValue(trait);
+
+  // W = offset * (1 - exp(-0.5 * dT * Sigma^-1 * d))  inverted multivariate Gaussian
+  for( int i = 0; i < _selectTraitDimension; i++)
+    gsl_vector_set(_diffs, i, _phe[_selectTraitMapping[i]] - _local_optima.get(patch, i));
+
+  // (diff)T * W * diff:
+  gsl_blas_dsymv(CblasUpper, 1.0, _gsl_selection_matrix[patch], _diffs, 0.0, _res1);
+  gsl_blas_ddot(_diffs, _res1, &res2);
+
+  return _selection_offset.get(patch, 0) * (1.0 - exp( -0.5 * res2 ));
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Selection_base::getFitnessTruncation
+// ----------------------------------------------------------------------------------------
+double LCE_Selection_base::getFitnessTruncation ( Individual* ind, unsigned int patch, unsigned int trait )
+{
+  double *_phe = (double*)ind->getTraitValue(trait);
+
+  double w = 1.0;
+
+  // W = prod_t [ (1 + offset) if z passes threshold, offset otherwise ]
+  for(int t = 0; t < _selectTraitDimension; ++t) {
+
+    bool passes = _truncation_upper
+                ? (_phe[_selectTraitMapping[t]] >= _truncation_threshold.get(patch, t))
+                : (_phe[_selectTraitMapping[t]] <= _truncation_threshold.get(patch, t));
+
+    w *= passes ? (1.0 + _selection_offset.get(patch, t)) : _selection_offset.get(patch, t);
+  }
 
   return w;
 }
@@ -844,7 +1064,7 @@ double LCE_Selection_base::getFitnessUnivariateQuadratic ( Individual* ind, unsi
   
   for(unsigned int t = 0; t < _selectTraitDimension; ++t){
 
-    diff = _phe[t] - _local_optima.get(patch, t);
+    diff = _phe[_selectTraitMapping[t]] - _local_optima.get(patch, t);
 
     res2 = 1 - diff*diff / _selection_variance[patch];
 
@@ -862,8 +1082,8 @@ double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsig
 
   double *_phe = (double*)ind->getTraitValue(trait);
 
-  diff = _phe[0] - _local_optima.get(patch, 0);
-  
+  diff = _phe[_selectTraitMapping[0]] - _local_optima.get(patch, 0);
+
   res2 = diff*diff / _selection_variance[patch];
 
   return exp( -0.5 * res2 );
@@ -874,20 +1094,18 @@ double LCE_Selection_base::getFitnessUnivariateGaussian ( Individual* ind, unsig
 double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2;
-  
-//  if(!ind) fatal("passing NULL ind ptr to LCE_Selection_base::getFitnessMultivariateGaussian!!!\n");
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   for( int i = 0; i < _selectTraitDimension; i++)
-    gsl_vector_set(_diffs, i, _phe[i] - _local_optima.get(patch, i));
-  
-  //(diff)T * W * diff:  
+    gsl_vector_set(_diffs, i, _phe[_selectTraitMapping[i]] - _local_optima.get(patch, i));
+
+  //(diff)T * W * diff:
   //right partial product:
   gsl_blas_dsymv(CblasUpper, 1.0, _gsl_selection_matrix[patch], _diffs, 0.0, _res1);
   //left product:
   gsl_blas_ddot(_diffs, _res1, &res2);
-  
+
   return exp( -0.5 * res2 );
 }
 // ----------------------------------------------------------------------------------------
@@ -896,14 +1114,14 @@ double LCE_Selection_base::getFitnessMultivariateGaussian ( Individual* ind, uns
 double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2, diff;
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   //add the environmental variance here:
-  diff = _phe[0] + RAND::Gaussian(_eVariance) - _local_optima.get(patch, 0);
-  
+  diff = _phe[_selectTraitMapping[0]] + RAND::Gaussian(_eVariance) - _local_optima.get(patch, 0);
+
   res2 = diff*diff / _selection_variance[patch];
-  
+
   return exp( -0.5 * res2 );
 }
 // ----------------------------------------------------------------------------------------
@@ -912,12 +1130,12 @@ double LCE_Selection_base::getFitnessUnivariateGaussian_VE ( Individual* ind, un
 double LCE_Selection_base::getFitnessMultivariateGaussian_VE ( Individual* ind, unsigned int patch, unsigned int trait )
 {
   double res2;
-  
+
   double *_phe = (double*)ind->getTraitValue(trait);
-  
+
   //add the environmental variance here:
   for( int i = 0; i < _selectTraitDimension; i++)
-    gsl_vector_set(_diffs, i, _phe[i]  + RAND::Gaussian(_eVariance) - _local_optima.get(patch, i));
+    gsl_vector_set(_diffs, i, _phe[_selectTraitMapping[i]]  + RAND::Gaussian(_eVariance) - _local_optima.get(patch, i));
   
   //(diff)T * W * diff:  
   //right partial product:
@@ -1049,44 +1267,43 @@ void LCE_Selection_base::setScalingFactorMaxGlobal (age_idx age, unsigned int p)
 // ----------------------------------------------------------------------------------------
 void LCE_Selection_base::setScalingFactorForLinearSelection (age_idx age, unsigned int p)
 {
-//  Patch *patch;
-//  Individual* ind;
-//  unsigned int npatch = _popPtr->getPatchNbr();
-//  double tot_ind;
-//  double* _phe;
-//
-//  // we have to compute the average phenotype of each quantitative trait, not of any other trait
-//  _mean_trait_value.assign(_selectTraitDimension, 0.0);
-//
-//  patch = _popPtr->getPatch(p);
-//
-//  unsigned int patchAdultSize = 0, sizeFEM = patch->size(FEM, ADLTx),
-//      sizeMAL = patch->size(MAL, ADLTx);
-//
-//  for(unsigned int j = 0; j < sizeFEM; j++) {
-//    tot_ind_fitness = 1;
-//    _LCELinkedTraitIndex
-//    for(unsigned int trait = 0; trait < _TraitIndices.size(); trait++) {
-//      ind = patch->get(FEM, ADLTx, j);
-//      _phe = (double*)ind->getTraitValue(_TraitIndices[trait]);
-//      tot_ind_fitness *= _phe[0];
-//    }
-//    _mean_absolute_fitness[i] += tot_ind_fitness;
-//  }
-//
-//  for(unsigned int j = 0; j < sizeMAL; j++) {
-//    tot_ind_fitness = 1;
-//    for(unsigned int trait = 0; trait < _TraitIndices.size(); trait++) {
-//      ind = patch->get(MAL, ADLTx, j);
-//      _phe = (double*)ind->getTraitValue(_TraitIndices[trait]);
-//      tot_ind_fitness *= _phe[0];
-//    }
-//    _mean_absolute_fitness[i] += tot_ind_fitness;
-//  }
-//
-//  patchAdultSize += sizeFEM + sizeMAL;
-//  _mean_absolute_fitness[i] /= patchAdultSize;
+  // use the configured age class (overrides the caller's age argument)
+  age = _linearSelAgeClass;
 
+  // compute the mean phenotypic value per selected trait dimension from the specified age class
+  _mean_trait_value.assign(_selectTraitDimension, 0.0);
+
+  Patch *patch = _popPtr->getPatch(p);
+  Individual* ind;
+  double* phe;
+
+  unsigned int sizeFEM = patch->size(FEM, age),
+               sizeMAL = patch->size(MAL, age);
+  unsigned int patchSize = sizeFEM + sizeMAL;
+
+  if(patchSize == 0) {
+    _scaling_factor = 1;
+    return;
+  }
+
+  for(unsigned int j = 0; j < sizeFEM; j++) {
+    ind = patch->get(FEM, age, j);
+    phe = (double*)ind->getTraitValue(_linearSelTraitIndex);
+    for(int i = 0; i < _selectTraitDimension; i++)
+      _mean_trait_value[i] += phe[_selectTraitMapping[i]];
+  }
+
+  for(unsigned int j = 0; j < sizeMAL; j++) {
+    ind = patch->get(MAL, age, j);
+    phe = (double*)ind->getTraitValue(_linearSelTraitIndex);
+    for(int i = 0; i < _selectTraitDimension; i++)
+      _mean_trait_value[i] += phe[_selectTraitMapping[i]];
+  }
+
+  for(int i = 0; i < _selectTraitDimension; i++)
+    _mean_trait_value[i] /= patchSize;
+
+  _scaling_factor = 1;
 }
 
 // ----------------------------------------------------------------------------------------
@@ -1232,15 +1449,15 @@ void LCE_Selection_base::set_std_rate_of_change()
     //reset rate_of_change matrix in each new replicate:
     TMatrix tmpMat;
     
-    if(!get_parameter("selection_std_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_std_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_std_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_std_rate_change");
       
       tmpMat.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_std_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_std_rate_change")->getMatrix(&tmpMat);
     }
     
     unsigned int nCol = tmpMat.ncols(), nRow = tmpMat.nrows();
@@ -1294,7 +1511,7 @@ void LCE_Selection_base::set_std_rate_of_change()
     
     }
     //log the rates in the simulation log file:
-    SIMenv::MainSim->_FileServices.log("#selection_rate_environmental_change " +
+    SIMenv::MainSim->_FileServices.log("#selection_local_optima_rate_change " +
                                        _rate_of_change_local_optima.to_string());
     
     //compute the change of local optima for current generation:
@@ -1332,7 +1549,7 @@ void LCE_Selection_base::addPhenotypicSD (unsigned int deme, double *stDev)
     _phe = (double*)ind->getTraitValue(_LCELinkedTraitIndex);
     
     for (int i = 0; i < _selectTraitDimension; ++i)
-      phenot[i][pos] = _phe[i];
+      phenot[i][pos] = _phe[_selectTraitMapping[i]];
     
     pos++;
     
@@ -1344,7 +1561,7 @@ void LCE_Selection_base::addPhenotypicSD (unsigned int deme, double *stDev)
     _phe = (double*)ind->getTraitValue(_LCELinkedTraitIndex);
     
     for (int i = 0; i < _selectTraitDimension; ++i)
-      phenot[i][pos] = _phe[i];
+      phenot[i][pos] = _phe[_selectTraitMapping[i]];
     
     pos++;
     

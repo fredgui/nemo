@@ -1,10 +1,9 @@
-/** $Id: version.h,v 1.37 2018/09/12 12:39:47 fred Exp $
-*
+/**
 *  @file version.h
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2024
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -26,13 +25,14 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
 #define REVISION 0
-#define RELEASE "a \"epistatic\" "
-#define VERSION_DATE "[16 Apr 2024]"
+#define RELEASE " \"rc1\""
+#define VERSION_DATE "[22 May 2026]"
+#define VERSION_YEAR "2026"
 
 inline void START_MESSAGE ()
 {
     message("\n  N E M O %i.%i.%i%s %s\n", MAIN_VERSION, MINOR_VERSION, REVISION, RELEASE, VERSION_DATE);
-    message("\n  Copyright (C) 2006-2024 The Authors");
+    message("\n  Copyright (C) 2006-%s The Authors", VERSION_YEAR);
     message("\n  This is free software; see the source for copying");
     message("\n  conditions. There is NO warranty; not even for ");
     message("\n  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");

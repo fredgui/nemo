@@ -1,10 +1,9 @@
-/** $Id: filehandler.h,v 1.10 2018/09/28 14:37:16 fred Exp $
+/**
 *
 *  @file filehandler.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -116,7 +115,11 @@ public:
     _ReplicateOccurrence(0), _GenerationOccurrence(0),
     _current_replicate(0), _current_generation(0), _ExecRank(0),
     _path(), _extension(ext), _current_filename(), _pop(0)
-    {}
+    {
+      // initialize the generation list to avoid having a non-allocated list
+      _generations.assign(1,0);
+      _genITER = _generations.begin();
+    }
   
   virtual ~FileHandler ( ) { }
   /**Called by notifier during simulation setup, performs file checking.*/
@@ -227,11 +230,12 @@ public:
   virtual void  FHread (string& filename) = 0;
 
   virtual void set (bool rpl_per, bool gen_per, int rpl_occ, int gen_occ, int rank, string path, TP* trait_proto);
+  virtual void set_multi (bool rpl_per, bool gen_per, int rpl_occ, TMatrix* Occ, string path, TP* trait_proto);
 };
 
 template <class TP> TraitFileHandler<TP>::TraitFileHandler(TP* trait_proto, const char* ext) :
 FileHandler(ext), _FHLinkedTrait(trait_proto), _FHLinkedTraitIndex(trait_proto->get_index())
-{ }
+{}
 
 template <class TP> void TraitFileHandler<TP>::set(bool rpl_per, bool gen_per, int rpl_occ, int gen_occ, int rank, string path, TP* trait_proto)
 {
@@ -240,6 +244,12 @@ template <class TP> void TraitFileHandler<TP>::set(bool rpl_per, bool gen_per, i
   _FHLinkedTraitIndex = trait_proto->get_index();
 }
 
+template <class TP> void TraitFileHandler<TP>::set_multi(bool rpl_per, bool gen_per, int rpl_occ, TMatrix* Occ, string path, TP* trait_proto)
+{
+  FileHandler::set_multi(rpl_per, gen_per, rpl_occ, Occ, path);
+  _FHLinkedTrait = trait_proto;
+  _FHLinkedTraitIndex = trait_proto->get_index();
+}
 // EventFileHandler
 //
 /**Template class for the LCEs StatHandler classes. Constructor links to a give LCE.

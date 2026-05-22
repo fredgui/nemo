@@ -1,10 +1,9 @@
-/**  $Id: ttrait.h,v 1.11 2018/09/28 16:14:13 fred Exp $
+/**
 *
 *  @file ttrait.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -70,7 +69,13 @@ public:
     * @param seq the existing sequence pointer
     **/
   virtual   void            set_sequence (void** seq) = 0;
-  /** Called to read one allele value at a particular locus.
+  /** Called to read the allele identity at a locus. Identity is 0-based, usually 0 is ancestral, 1+ derived allele (can have more than 2 alleles).
+   * @return allele id, integer
+   * @param loc which locus
+   * @param allele from which DNA strand, FEM=1 is maternally inherited, MAL=o is paternally inherited
+   */
+  virtual   unsigned int    get_allele (int loc, int all) const = 0;
+  /** Called to read the value of the allele at a particular locus. It is not the identity of the allele, see get_allele()
    * @return the allelic value at position 'all' at locus 'loc'
    * @param loc locus position in the sequence
    * @param all which allele we want to read the value from
@@ -144,6 +149,18 @@ public:
   virtual   void            set_index(int idx) {_index = idx;}
   /**Index getter.*/
   virtual   int             get_index() {return _index;}
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int             get_phenotype_dimension () = 0;
+  /**Returns the number of allele per locus.*/
+  virtual   int             get_allele_number () = 0;
+  /**Returns the number of locus.*/
+  virtual   int             get_locus_number () = 0;
+  /**Checks if the trait is mappable, i.e., if the loci can be placed on a genetic map.*/
+  virtual   bool            is_mappable () = 0;
+  /**Checks if the trait's loci are placed on a genetic map.*/
+  virtual   bool            is_mapped () = 0;
+  /**Returns the map positions of the loci in vector.*/
+  virtual   vector< unsigned int > get_locus_map_positions () = 0;
   
 };
 #endif //TTRAIT_H

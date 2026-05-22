@@ -1,10 +1,9 @@
-/** $Id: LCEdisperse.h,v 1.12 2018/09/28 14:50:35 fred Exp $
+/**
  *
  *  @file LCEdisperse.h
  *  Nemo2
  *
- *  Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *  Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -32,6 +31,10 @@
 #include "lifecycleevent.h"
 #include "param.h"
 
+#ifdef HAS_GSL
+ #include <gsl/gsl_rng.h>
+ #include <gsl/gsl_randist.h>
+#endif
 
 /**The base class of the dispersal LCEs, all events move offspring to the post-dispersal patch containers.
  * Stores the dispersal matrices and dispersal model parameters and interface.
@@ -95,19 +98,29 @@ public:
   bool setLatticeAbsorbingMatrix       ( );
   bool setLatticeReflectingMatrix      (int rows, int cols, TMatrix* grid);
   ///@}  
-  unsigned int getMigrationPatchForward  (sex_t SEX, unsigned int LocalPatch);
-  unsigned int getMigrationPatchBackward (sex_t SEX, unsigned int LocalPatch);
-  void setPropaguleTargets ( );
-  void swapPostDisp ( );
-  void reset_counters ( );
+
+  unsigned int   getMigrationPatchForward   (sex_t SEX, unsigned int LocalPatch);
+  unsigned int   getMigrationPatchBackward  (sex_t SEX, unsigned int LocalPatch);
+  unsigned int   getMigrationIndex          (vector<double>& rates);
+  unsigned int   getMigrationIndexGSLdiscrete  (gsl_ran_discrete_t* rates);
+  void           setPropaguleTargets        ( );
+  void           swapPostDisp               ( );
+  void           reset_counters             ( );
+
   ///@name Accessors
   ///@{
-  bool isForward                  ( ) {return _isForward;}
-  bool isByNumber                 ( ) {return _isByNumber;}
-  unsigned int getDispersalModel  ( ) {return _disp_model;}
-  double       getPropaguleProb   ( ) {return _disp_propagule_prob;}
-  unsigned int getPropaguleTarget (unsigned int home) {return _PropaguleTargets[home];}
+  bool           isForward                  ( ) {return _isForward;}
+  bool           isByNumber                 ( ) {return _isByNumber;}
+  unsigned int   getDispersalModel          ( ) {return _disp_model;}
+  double         getPropaguleProb           ( ) {return _disp_propagule_prob;}
+  unsigned int   getPropaguleTarget         (unsigned int home) {return _PropaguleTargets[home];}
+  vector<double> getConnectedPatches        (sex_t SEX, unsigned int local_patch);  // excludes local patch
+  vector<double> getConnectedRates          (sex_t SEX, unsigned int local_patch);  // excludes phylopatry
+  double         getReducedDispersalRate    (sex_t SEX, unsigned int row, unsigned int col);
+  unsigned int   getReducedDispersalPatchID (sex_t SEX, unsigned int row, unsigned int col);
+
   ///@}
+
   ///@name Implementations
   ///@{
 //  virtual void init(Metapop* popPtr);

@@ -1,10 +1,9 @@
-/** $Id: stats_coa.cc,v 1.9 2015-07-13 08:52:58 fred Exp $
+/**
  *
  *  @file stats_coa.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -40,17 +39,16 @@ using namespace std;
 // ----------------------------------------------------------------------------------------
 // coancestry
 // ----------------------------------------------------------------------------------------
-double TTNeutralGenesSH::Coancestry(void** ind1, void** ind2, unsigned int nb_locus)
+double TTNeutralGenesSH::Coancestry(const TTrait* ind1, const TTrait* ind2, unsigned int nb_locus)
 {
   unsigned int p = 0;
-  unsigned char **seq1, **seq2;
-  
-  seq1 = (unsigned char**)ind1;
-  seq2 = (unsigned char**)ind2;
-  
+
   for (unsigned int k = 0; k < nb_locus; ++k)
-    p += !(seq1[0][k]^seq2[0][k]) + !(seq1[0][k]^seq2[1][k]) + !(seq1[1][k]^seq2[0][k]) + !(seq1[1][k]^seq2[1][k]);
-  
+    p += (ind1->get_allele(k,0)==ind2->get_allele(k,0))
+       + (ind1->get_allele(k,0)==ind2->get_allele(k,1))
+       + (ind1->get_allele(k,1)==ind2->get_allele(k,0))
+       + (ind1->get_allele(k,1)==ind2->get_allele(k,1));
+
   return (double)p/(4.0*nb_locus);
 }
 // ----------------------------------------------------------------------------------------
@@ -95,20 +93,20 @@ void TTNeutralGenesSH::setCoaMatrix (age_idx age_pos, unsigned char dim)
         //fem-fem coa
           for(j = 0; j < Fsize; ++j)
             for(k = j+1; k < Fsize; ++k)
-              _coa_matrix->plus(i, i, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                                 P1->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+              _coa_matrix->plus(i, i, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                                 P1->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                  nb_locus));
         //mal-mal coa
         for(j = 0; j < Msize; ++j)
           for(k = j+1; k < Msize; ++k)
-            _coa_matrix->plus(i, i, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                               P1->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+            _coa_matrix->plus(i, i, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                               P1->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                nb_locus));
         //fem-mal coa
         for(j = 0; j < Fsize; ++j)
           for(k = 0; k < Msize; ++k)
-            _coa_matrix->plus(i, i, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                               P1->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+            _coa_matrix->plus(i, i, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                               P1->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                nb_locus));
         
         _coa_matrix->divide(i, i, tot_size*(tot_size -1)/2.0); 
@@ -150,8 +148,8 @@ void TTNeutralGenesSH::setCoaMatrix (age_idx age_pos, unsigned char dim)
           
           for(j = 0; j < size_i; ++j)
             for(k = 0; k < size_l; ++k)
-              _coa_matrix->plus(i, l, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                                 P2->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+              _coa_matrix->plus(i, l, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                                 P2->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                  nb_locus));
           //females i vs. males l
           size_l = P2->size(MAL, age_pos);
@@ -159,8 +157,8 @@ void TTNeutralGenesSH::setCoaMatrix (age_idx age_pos, unsigned char dim)
           
           for(j = 0; j < size_i; ++j)
             for(k = 0; k < size_l; ++k)
-              _coa_matrix->plus(i, l, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                                 P2->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+              _coa_matrix->plus(i, l, Coancestry(P1->get(FEM, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                                 P2->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                  nb_locus));
           //males i vs. males l
           size_i = P1->size(MAL, age_pos);
@@ -169,8 +167,8 @@ void TTNeutralGenesSH::setCoaMatrix (age_idx age_pos, unsigned char dim)
           
           for(j = 0; j < size_i; ++j)
             for(k = 0; k < size_l; ++k)
-              _coa_matrix->plus(i, l, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                                 P2->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+              _coa_matrix->plus(i, l, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                                 P2->get(MAL, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                  nb_locus));
           //males i vs. females l
           size_l = P2->size(FEM, age_pos);
@@ -178,8 +176,8 @@ void TTNeutralGenesSH::setCoaMatrix (age_idx age_pos, unsigned char dim)
           
           for(j = 0; j < size_i; ++j)
             for(k = 0; k < size_l; ++k)
-              _coa_matrix->plus(i, l, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                                                 P2->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+              _coa_matrix->plus(i, l, Coancestry(P1->get(MAL, age_pos, j)->getTrait(_SHLinkedTraitIndex),
+                                                 P2->get(FEM, age_pos, k)->getTrait(_SHLinkedTraitIndex),
                                                  nb_locus));
           _coa_matrix->divide(i, l, nb_coeff);
         }//endif
@@ -232,8 +230,8 @@ void TTNeutralGenesSH::setAdults_Theta()
         mean = 0;
         for(j = 0; j < Fsize-1;++j)
           for(k = j+1; k < Fsize;++k)
-            mean += Coancestry(P1->get(FEM, ADLTx, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                               P1->get(FEM, ADLTx, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+            mean += Coancestry(P1->get(FEM, ADLTx, j)->getTrait(_SHLinkedTraitIndex),
+                               P1->get(FEM, ADLTx, k)->getTrait(_SHLinkedTraitIndex),
                                nb_locus);
         Theta_FF += mean/FFsize;
         grand_mean += mean;
@@ -243,8 +241,8 @@ void TTNeutralGenesSH::setAdults_Theta()
         mean = 0;
         for(j = 0; j < Msize-1;++j)
           for(k = j+1; k < Msize;++k)
-            mean += Coancestry(P1->get(MAL, ADLTx, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                               P1->get(MAL, ADLTx, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+            mean += Coancestry(P1->get(MAL, ADLTx, j)->getTrait(_SHLinkedTraitIndex),
+                               P1->get(MAL, ADLTx, k)->getTrait(_SHLinkedTraitIndex),
                                nb_locus);
         Theta_MM += mean/MMsize;
         grand_mean += mean;
@@ -255,8 +253,8 @@ void TTNeutralGenesSH::setAdults_Theta()
         mean = 0;
         for(j = 0; j < Fsize;++j)
           for(k = 0; k < Msize;++k)
-            mean += Coancestry(P1->get(FEM, ADLTx, j)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                               P1->get(MAL, ADLTx, k)->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+            mean += Coancestry(P1->get(FEM, ADLTx, j)->getTrait(_SHLinkedTraitIndex),
+                               P1->get(MAL, ADLTx, k)->getTrait(_SHLinkedTraitIndex),
                                nb_locus);
         Theta_FM += mean/FMsize;
         grand_mean += mean;
@@ -353,29 +351,29 @@ void TTNeutralGenesSH::setSibCoa(Individual *I1, Individual *I2)
   //non sibs [3]
   if((I1->getMotherID() != I2->getMotherID()) && (I1->getFatherID() != I2->getFatherID())) {
     _sib_prop[3]++;
-    _sib_coa[3] += Coancestry(I1->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                              I2->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+    _sib_coa[3] += Coancestry(I1->getTrait(_SHLinkedTraitIndex),
+                              I2->getTrait(_SHLinkedTraitIndex),
                               nb_locus);
   }
   //maternal half sibs [2]
   else if((I1->getMotherID() == I2->getMotherID()) && (I1->getFatherID() != I2->getFatherID())) {
     _sib_prop[2]++;
-    _sib_coa[2] += Coancestry(I1->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                              I2->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+    _sib_coa[2] += Coancestry(I1->getTrait(_SHLinkedTraitIndex),
+                              I2->getTrait(_SHLinkedTraitIndex),
                               nb_locus);
   }
   //paternal half sibs [1]
   else if((I1->getMotherID() != I2->getMotherID()) && (I1->getFatherID() == I2->getFatherID())) {
     _sib_prop[1]++;
-    _sib_coa[1] += Coancestry(I1->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                              I2->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+    _sib_coa[1] += Coancestry(I1->getTrait(_SHLinkedTraitIndex),
+                              I2->getTrait(_SHLinkedTraitIndex),
                               nb_locus);
   }
   //full sibs [0]
   else if((I1->getMotherID() == I2->getMotherID()) && (I1->getFatherID() == I2->getFatherID())) {
     _sib_prop[0]++;
-    _sib_coa[0] += Coancestry(I1->getTrait(_SHLinkedTraitIndex)->get_sequence(),
-                              I2->getTrait(_SHLinkedTraitIndex)->get_sequence(),
+    _sib_coa[0] += Coancestry(I1->getTrait(_SHLinkedTraitIndex),
+                              I2->getTrait(_SHLinkedTraitIndex),
                               nb_locus);
   }
 }  

@@ -1,10 +1,9 @@
-/**  $Id: ttrait_with_map.h,v 1.13 2018/09/12 12:35:21 fred Exp $
+/**
  *
  *  @file ttrait_with_map.h
  *  Nemo2
  *
- *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2011-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -171,7 +170,7 @@ public:
   vector< bool >& getFirstRecPosition (sex_t SEX) 
   { return _chrsmFirstRecombPosition[SEX]; }
 
-  unsigned int* getLocusPositionTable (trait_t trait)
+  unsigned int* getLocusPositionTable  (const trait_t trait)
   {return _locPositionsPerTrait[ _traits[ trait ] ];}
 };
 
@@ -219,17 +218,31 @@ public:
   
   virtual ~TTProtoWithMap(); 
   
+  ///@name Implements TraitPrototype
+  ///@{
+  /**Checks if the trait is mappable, i.e., if the loci can be placed on a genetic map.*/
+  virtual   bool                   is_mappable () {return true;}
+  /**Checks if the trait's loci are placed on a genetic map.*/
+  virtual   bool                   is_mapped () {return _map.checkRegisteredTrait(this->get_type());}
+  /**Returns the map positions of the loci in vector.*/
+  virtual   vector< unsigned int > get_locus_map_positions ();
+  ///@}
+
   void setMapIndex (unsigned int idx) {_mapIndex = idx;}
   
   unsigned int getMapIndex () {return _mapIndex;}
+
+  static GeneticMap& getGeneticMapRef () {return _map;}
+
+  double getRecombRate () const {return _recombRate;}
   
-  bool setGeneticMapParameters (string prefix);
+  bool setGeneticMapParameters (string prefix, unsigned int numLoci = 0);
 
   void addGeneticMapParameters (string prefix);
   
   bool setRecombinationMapRandom ();
   
-  bool setRecombinationMapNonRandom (vector< vector<double> >* lociPositions);
+  bool setRecombinationMapNonRandom (vector< vector<double> >& lociPositions);
   
   bool setRecombinationMapFixed ();
   

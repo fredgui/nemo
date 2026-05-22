@@ -1,10 +1,9 @@
-/**  $Id: LCEcomposite.h,v 1.14 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file LCEcomposite.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -36,6 +35,10 @@
 #include "LCEselection.h"
 #include "lifecycleevent.h"
 
+#ifdef HAS_GSL
+ #include <gsl/gsl_rng.h>
+ #include <gsl/gsl_randist.h>
+#endif
 //CLASS LCE_Breed_Disperse
 //
 /**Performs breeding and migration in one, migration rates are backward rates.
@@ -45,21 +48,27 @@
 class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Disperse_base
 {
   void (LCE_Breed_Disperse::* _breed_disperse)();
-  
+
+
+  /**Patch-specific growth rates.*/
+  TMatrix _growthRates;
+
+  // EXPONENTIAL GROWTH PARAMETERS:
+  /**Recorder of original patch sizes used to compute future sizes depending on growth rate model.*/
+  TMatrix _N_at_T0;
+  /**Starting time of the growing phase, can be reset by a parameter update.*/
+  unsigned int _T0_exp_growth;
+
+protected: //so that the derived class can use these function pointers
+
   /**Maximum size of a patch after colonisation.*/
-  int _num_colonizers;
-  
+  TMatrix _num_colonizers;
+
   /**Which part of the population is dispersing its gametes.*/
   sex_t _dispersing_sex;
 
-  /**Patch-specific growth rates.*/
-  double *_growthRates;
-    
-  /**Recorder of original patch sizes used to compute future sizes depending on growth rate model.*/
-  TMatrix _NatT0;
-
-protected: //so that the derived class can use these function pointers
-  Individual*  (LCE_Breed_Disperse::* _make_offspring)(sex_t SEX, Patch* patch, unsigned int LocalPatch);
+  Individual*  (LCE_Breed_Disperse::* _make_offspring)(sex_t SEX, Patch* patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
   unsigned int (LCE_Breed_Disperse::* _get_numFemOffspring)(Patch* patch);
   unsigned int (LCE_Breed_Disperse::* _get_numMalOffspring)(Patch* patch);
   unsigned int (LCE_Breed_Disperse::* _get_patchFecundity )(Patch* patch, sex_t SEX);
@@ -68,29 +77,33 @@ public:
   
   LCE_Breed_Disperse();
   
-  virtual ~LCE_Breed_Disperse (){if(_growthRates) delete [] _growthRates;}
+  virtual ~LCE_Breed_Disperse (){}
   
-  void do_breed_disperse             ();
-  void do_breed_disperse_propagule   ();
+  void do_breed_disperse                ();
+  void do_breed_disperse_propagule      ();
+  void do_breed_disperse_in_patch       (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg);
+  void do_breed_disperse_in_empty_patch (sex_t SEX, Patch* patch, unsigned int ID, unsigned int num_offsprg);
   
   
   unsigned int numFemOffspring              (Patch *patch)
   {
-    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)//to avoid choosing a local female when there is none
-      return 0;
-    else
+//    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)//to avoid choosing a local female when there is none
+//      return 0;
+//    else
       return (this->*_get_patchFecundity)(patch, FEM);
   }
   
   /**The number of females produced in case a max number of colonizers was specified.*/
   unsigned int numFemOffspring_colonizers   (Patch *patch)
   {
-    if(patch->get_isExtinct()) {
-      //check if only one sex sends gametes around, capturing the case of pollen dispersal
-      if(_dispersing_sex != FEM)
-        return 0;
-      else
-        return _num_colonizers; 
+    if(patch->isEmpty()) {
+//      //check if only one sex sends gametes around, capturing the case of pollen dispersal
+//      if(_dispersing_sex != FEM)
+//        return 0;
+//      else
+
+      return _num_colonizers.get(1, patch->getID()); // Females on second row
+
     } else
       return (this->*_get_patchFecundity)(patch, FEM);
   }
@@ -105,20 +118,20 @@ public:
   { //return 0 if only males gametes migrate and there is no females in the patch
     //to avoid choosing a local female when there is none
     //(we assume it doesn't make sense to have only female gametes migrating)
-    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)
-      return 0;
-    else
+//    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)
+//      return 0;
+//    else
       return (this->*_get_patchFecundity)(patch, MAL);
   }
   
   unsigned int numMalOffspring_random_colonizers (Patch *patch)
   {
-    if(patch->get_isExtinct()) {
-      //check if only one sex sends gametes around, capturing the case of pollen dispersal
-      if(_dispersing_sex != FEM)
-        return 0;
-      else
-        return _num_colonizers; 
+    if(patch->isEmpty()) {
+//      //check if only one sex sends gametes around, capturing the case of pollen dispersal
+//      if(_dispersing_sex != FEM)
+//        return 0;
+//      else
+        return _num_colonizers.get(0, patch->getID()); // Males on first row
     } else
       return (this->*_get_patchFecundity)(patch, MAL);
   }
@@ -134,7 +147,7 @@ public:
   unsigned int logisticGrowth (Patch* patch, sex_t SEX) 
   {
     double K = (double)patch->get_K(SEX);
-    double r = _growthRates[ patch->getID() ];
+    double r = _growthRates.get(0, patch->getID());
     double N = (double)patch->size(ADLTx);
     if( K <= N )
       return K;
@@ -184,15 +197,25 @@ public:
   
   ///@name Mating Functions
   ///@{
-  Individual* mate_random         (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_random_hermaphrodite (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_selfing        (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_full_selfing   (sex_t SEX, Patch *patch, unsigned int LocalPatch);
-  Individual* mate_cloning        (sex_t SEX, Patch *patch, unsigned int LocalPatch);
+  Individual* mate_random         (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_random_hermaphrodite (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_selfing        (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_full_selfing   (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
+  Individual* mate_cloning        (sex_t SEX, Patch *patch, unsigned int LocalPatch,
+      gsl_ran_discrete_t* rate_fem, gsl_ran_discrete_t* rate_mal);
+
   Individual* makeOffspring       (Individual* ind);
-  void breed_disperse(sex_t SEX, Patch *patch, unsigned int LocalPatch, unsigned int size);
   
-  Individual* get_parent          (sex_t SEX, sex_t DispSex, Patch* LocalPatch, unsigned int patchNbr);
+  Individual* get_parent          (sex_t SEX, sex_t DispSex, Patch* LocalPatch, unsigned int patchID,
+      gsl_ran_discrete_t* rates);
   ///@}
   
   ///@name Implementations
@@ -205,7 +228,7 @@ public:
   virtual void loadStatServices ( StatServices* loader ) {}
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t addAgeClass ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
   virtual age_t requiredAgeClass () {return ADULTS;}
   ///@}
   
@@ -251,15 +274,15 @@ public:
   ///@name Implementations
   ///@{
 //  virtual void init (Metapop* popPtr);
-  virtual bool setParameters ();
-  virtual void  execute ();
+  virtual bool setParameters    ( );
+  virtual void  execute         ( );
   virtual LifeCycleEvent* clone ( ){ return new LCE_Breed_Selection(); }
   virtual void loadFileServices ( FileServices* loader ) {}
   virtual void loadStatServices ( StatServices* loader );
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
-  virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
-  virtual age_t requiredAgeClass () {return ADULTS;}
+  virtual age_t removeAgeClass  ( ) {return NONE;}
+  virtual age_t addAgeClass     ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
+  virtual age_t requiredAgeClass( ) {return ADULTS;}
   ///@}  
 };
 
@@ -298,7 +321,7 @@ public:
   virtual void loadStatServices ( StatServices* loader );
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return NONE;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t addAgeClass ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
   virtual age_t requiredAgeClass () {return ADULTS;}
   ///@}
 };

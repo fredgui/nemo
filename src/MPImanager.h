@@ -1,10 +1,9 @@
-/** $Id: MPImanager.h,v 1.7 2015-07-13 08:52:59 fred Exp $
+/**
 *
 *  @file MPImanager.h
 *  Nemo2
 *
-*  Copyright (C) 2006-2023 Jacques Rougemont, Frederic Guillaume
-*   guillaume.fred@gmail.com
+*  Copyright (C) 2006-2026 Jacques Rougemont, Frederic Guillaume
 *
 *   This file is part of Nemo
 *

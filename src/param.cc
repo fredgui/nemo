@@ -1,10 +1,9 @@
-/** $Id: param.cc,v 1.17 2018/09/28 16:10:33 fred Exp $
+/**
  *
  *  @file param.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -435,7 +434,9 @@ void Param::parse_matrix (TMatrix* mat)
       } else if(c == '}')
         //go to next row
         break;
-      
+      else if(isdigit(c) || c == '.' || c == '-' || c == '+')
+        fatal("param \"%s\": matrix values must be separated by commas, not spaces.\n", _name.c_str());
+
     }
   }
   //check for matrix coherence:
@@ -507,10 +508,17 @@ void Param::parse_variable_matrix (vector< vector< double > >* mat)
       IN>>c;
       
       if(c == '{' || c == ',' || c == ';') {
+        //peek ahead to handle empty rows, e.g. {} in {{}{1, 2}}
+        char next;
+        IN >> next;
+        if(next == '}') {
+          break; //empty row or end of row
+        }
+        IN.putback(next);
         //read a row element:
         IN>>elmnt;
         (*mat)[i].push_back(elmnt);
-        
+
       } else if(c == '}')
         //go to next row
         break;

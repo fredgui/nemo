@@ -1,10 +1,9 @@
-/** $Id: paramsparser.h,v 1.7 2016-03-09 14:36:18 fred Exp $
+/**
 *
 *  @file paramsparser.h
 *  Nemo2
 * 
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

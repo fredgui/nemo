@@ -2,8 +2,7 @@
  *  @file ttquanti_bitstring.h
  *  Nemo2
  *
- *   Copyright (C) 2023 Frederic Guillaume
- *   frederic.guillaume@helsinki.fi
+ *   Copyright (C) 2023-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -43,17 +42,15 @@ class TTQuanti_diallelic_bitstring : public TTQuanti  {
 public:
 
   TTQuanti_diallelic_bitstring () : TTQuanti(), _sequence(0)
-  {
-//    message("CONSTRUCTOR::TTQuanti_continuous::CONSTRUCTOR\n");
-  }
+  {}
 
-  TTQuanti_diallelic_bitstring (const TTQuanti& T) : TTQuanti(T), _sequence(0) {}
-//  {  message("COPY CONSTRUCTOR::TTQuanti_continuous::COPY CONSTRUCTOR\n"); }
+  TTQuanti_diallelic_bitstring (const TTQuanti& T) : TTQuanti(T), _sequence(0)
+  {}
 
   virtual ~TTQuanti_diallelic_bitstring () {reset();}
 
-  virtual bool                      get_allele_bit (unsigned int position, unsigned int allele) const;
-  virtual void                      set_allele_bit (unsigned int position, unsigned int allele, bool value);
+  virtual bool              get_allele_bit (unsigned int position, unsigned int allele) const;
+  virtual void              set_allele_bit (unsigned int position, unsigned int allele, bool value);
   void                      set_bit_sequence (const bitstring* inseq);
   const bitstring&          get_bit_sequence (bool chromosome) const
                                {return _sequence[chromosome];}
@@ -67,6 +64,7 @@ public:
     error("calling TTQuanti_diallelic_bitstring::get_sequence()\n");
     return (void**)NULL;
   }
+  virtual   unsigned int    get_allele (int loc, int all) const ;
   virtual   double          get_allele_value (int locus, int allele) const;
   virtual   void            set_allele_value (unsigned int locus, unsigned int allele, double value);
 
@@ -80,7 +78,6 @@ public:
 
   //implements TTQuanti:
   virtual double            get_full_genotype     (unsigned int trait);
-//  virtual void              set_allele   (int locus, int allele, double value) {_sequence[allele][locus] = value;}
   virtual void              mutate_add            (unsigned int position, unsigned int allele, double value)
                                {_sequence[allele].set(position, bool(value));}
   virtual void              mutate_inplace        (unsigned int position, unsigned int allele, double value)
@@ -89,6 +86,7 @@ public:
 protected:
 
   bitstring *_sequence;
+
 };
 // ------------------------------------------------------------------------------
 /**
@@ -98,16 +96,16 @@ protected:
 class TTQuanti_diallelic_bitstring_no_pleio : public TTQuanti_diallelic_bitstring {
 
 public:
-  TTQuanti_diallelic_bitstring_no_pleio() : TTQuanti_diallelic_bitstring() {
-//    message("CONSTRUCTOR::TTQuanti_diallelic_bitstring_no_pleio::CONSTRUCTOR\n");
-  }
+  TTQuanti_diallelic_bitstring_no_pleio() : TTQuanti_diallelic_bitstring()
+  {}
 
-  TTQuanti_diallelic_bitstring_no_pleio(const TTQuanti_diallelic_bitstring_no_pleio& TT) : TTQuanti_diallelic_bitstring(TT) {}
-//  {message("COPY CONSTRUCTOR::TTQuanti_diallelic_bitstring_no_pleio::COPY CONSTRUCTOR\n");}
+  TTQuanti_diallelic_bitstring_no_pleio(const TTQuanti_diallelic_bitstring_no_pleio& TT) : TTQuanti_diallelic_bitstring(TT)
+  {}
 
   virtual ~TTQuanti_diallelic_bitstring_no_pleio() {}
 
   //TTtrait implementation:
+  virtual void init  ();
   virtual void init_sequence ();
   virtual TTQuanti_diallelic_bitstring_no_pleio*      clone ()     {return new TTQuanti_diallelic_bitstring_no_pleio(*this);}
   virtual void show_up();
@@ -119,6 +117,9 @@ public:
       unsigned int to_locus, const TTQuanti *parent);
   virtual void   copy_sequence_1locus  (sex_t SEX, unsigned int chromosome, unsigned int at,
                                                    const TTQuanti *parent);
+  // Equal-effects additive genotype (used by get_dominant_genotype for equal-effects-only case)
+  double get_additive_genotype_equal_effects (const unsigned int trait) const;
+
 };
 // ------------------------------------------------------------------------------
 /**

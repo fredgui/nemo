@@ -1,10 +1,9 @@
-/**  $Id: ttdeletmutations_bitstring.h,v 1.18 2018/09/28 16:20:04 fred Exp $
+/**
 *
 *  @file ttdeletmutations_bitstring.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -63,6 +62,8 @@ private:
   //globs:
 //  static  float** _effects;
   
+  bool _is_continuous;
+
   //counters:
   unsigned int _nb_mutations;
   unsigned int _nb_hmz_mutations;
@@ -77,22 +78,25 @@ private:
   void            set_nb_mutations              ( );
   void            set_nb_htz_mutations          ( );
   void            set_nb_hmz_mutations          ( );
+  void            set_counts_and_bitstrings     ( );
   
   
 public:
   
     //'tors:
-    TTDeletMutations_bitstring () 
+    TTDeletMutations_bitstring ()
   : _myProto(0), _nb_locus(0), _genomic_mut_rate(0),
-     _viability_func_ptr(0), _inherit_func_ptr(0),_mutation_func_ptr(0), _nb_mutations(0), 
-     _nb_hmz_mutations(0),_nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
+     _viability_func_ptr(0), _inherit_func_ptr(0),_mutation_func_ptr(0), _is_continuous(false),
+     _nb_mutations(0), _nb_hmz_mutations(0),_nb_htz_mutations(0), _htz(0), _hmz(0),
+     _phenotype(0), _type(DELE)
   {sequence[0] = sequence[1] = NULL;}
   
-  TTDeletMutations_bitstring(const TTDeletMutations_bitstring& T) 
+  TTDeletMutations_bitstring(const TTDeletMutations_bitstring& T)
   : _myProto(T._myProto), _nb_locus(T._nb_locus),
   _genomic_mut_rate(T._genomic_mut_rate),
-  _viability_func_ptr(T._viability_func_ptr),_inherit_func_ptr(T._inherit_func_ptr), 
-  _mutation_func_ptr(T._mutation_func_ptr), _nb_mutations(0), _nb_hmz_mutations(0), 
+  _viability_func_ptr(T._viability_func_ptr),_inherit_func_ptr(T._inherit_func_ptr),
+  _mutation_func_ptr(T._mutation_func_ptr), _is_continuous(T._is_continuous),
+  _nb_mutations(0), _nb_hmz_mutations(0),
   _nb_htz_mutations(0), _htz(0), _hmz(0), _phenotype(0), _type(DELE)
   {sequence[0] = sequence[1] = NULL;}
   
@@ -115,6 +119,7 @@ public:
   void            set_proto     (TProtoDeletMutations_bitstring* proto) {_myProto = proto;}
   void            set_nb_locus                  (int val)               {_nb_locus = val;}
   void            set_mut_rate                  (double val, int nloc)  {_genomic_mut_rate = 2*nloc*val;}
+  void            set_is_continuous              (bool val)              {_is_continuous = val;}
   void            set_viability_func_ptr        (unsigned int f_model, bool is_cont);
   void            set_inherit_func_ptr          (void(TProtoDeletMutations_bitstring::* theFunc)(sex_t, bitstring*, bitstring**)) 
                                                                         {_inherit_func_ptr = theFunc;}
@@ -141,6 +146,7 @@ public:
   virtual void	  reset                         ( );
   virtual void*   set_trait                     (void* value)           {return NULL;}
   virtual void**  get_sequence                  ( )        const        {return (void**)&sequence[0];}
+  virtual unsigned int    get_allele (int loc, int all) const;
   virtual double  get_allele_value              (int loc, int all) const;
   /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
   virtual void    set_allele_value              (unsigned int locus, unsigned int allele, double value);
@@ -225,8 +231,14 @@ public:
   virtual   TProtoDeletMutations_bitstring*   clone ()      {return new TProtoDeletMutations_bitstring((*this));}
   
   virtual   trait_t                 get_type () const {return DELE;}
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int                     get_phenotype_dimension () {return 1;}
+  /**Returns the number of allele per locus.*/
+  virtual   int                     get_allele_number       () {return 2;}
+  /**Returns the number of locus.*/
+  virtual   int                     get_locus_number        () {return _nb_locus;}
   ///@}
-  ///@name StorageComponent implementation
+  ///@name StorableComponent implementation
   ///@{
   virtual   void                    store_data    (BinaryStorageBuffer* saver);
   

@@ -1,10 +1,9 @@
-/** $Id: binarydataloader.cc,v 1.13 2018/09/28 14:32:19 fred Exp $
+/**
 *
 *  @file binarydataloader.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2011 Frederic Guillaume
-*   frederic.guillaume@env.ethz.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -175,9 +174,8 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   _in_pop->setMPImanager( popPtr->_mpimgr );
   
   //create new sim builder from copy of existing one, will copy templates
-  if(_new_sim != 0) delete _new_sim;
-  _new_sim = new SimBuilder();
-  SIMenv::loadDefaultComponents(_new_sim);
+  if(_new_sim != NULL) delete _new_sim;
+  _new_sim = new SimBuilder(*sim);
   _current_sim = sim;
 
   //add the current metapop paramSet:
@@ -186,36 +184,43 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   message("\n>>>> Reading binary file \"%s\"\n",_filename.c_str());
 
   if((FD = open(_filename.c_str(),O_RDONLY)) == -1){
-    close(FD);
+    //error -- save errno before it gets overwritten
+    int open_errno = errno;
     //check if we have to uncompress it:
     string alt_name = _filename + ".bz2";
-    magic_name = _filename + tstring::int2str(RAND::Uniform(5477871));
     int status;
     if((FD = open(alt_name.c_str(),O_RDONLY)) == -1){
-      close(FD);
+      //error
       //check if gziped:
       alt_name = _filename + ".gz";
       if((FD = open(alt_name.c_str(),O_RDONLY)) == -1){
-        close(FD);
-        fatal("BinaryDataLoader::extractPop::open failed on %s: %s\n",_filename.c_str(),strerror(errno));
+        //error
+
+        fatal("BinaryDataLoader::extractPop::open failed on %s: %s\n",_filename.c_str(),strerror(open_errno));
       } else {
+        //success
         //try to ungzip it:
         cmd = "gzip -cd " + alt_name + " > " + magic_name;
 
       }
     }
+    //success on alt_name -> file is b-zipped
     close(FD);
-    //try to bunzip2:
+    //now try to bunzip2 into a new file:
+    magic_name = _filename + tstring::int2str(RAND::Uniform(5477871));
     cmd = "bunzip2 -ck " + alt_name + " > " + magic_name;
 
     status = system(cmd.c_str());
     if(status != 0)
       fatal("BinaryDataLoader::extractPop::bunzip2 failed (status %i) on %s\n",status, alt_name.c_str());
     
+    //file is bunzip2-ed, open it to read
     if((FD = open(magic_name.c_str(),O_RDONLY)) == -1) {//this should work now...
+      //error
       close(FD);
       fatal("BinaryDataLoader::extractPop::open failed on %s: %s\n", _filename.c_str(), strerror(errno));
     }
+    //success
     old_name = _filename;
     _filename = magic_name;
     _pExtractor.setName(magic_name.c_str());
@@ -245,39 +250,17 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   //set the Individual and traits prototypes, will set the parameters (set_parameters called)
   _in_pop->makePrototype(_new_sim->build_currentTraits());
   
-  //3. check prototypes coherence with existing pop?
-  /* check prototypes coherence with existing pop, might have to add or remove traits? */
+  //3. load the pop
   
-  //4. load the pop
-  //compute the number of bytes to read:
-//  std::map<unsigned int, unsigned int>::iterator OT = _offset_table.end();
+  gen_offset = _offsetDataStart;
+  _gen = _generation_in_file;
 
-  //position within file, right after the parameters:
-  //check:
-//  cout<<"  currently at "<<lseek(FD,0,SEEK_CUR)<<"B in data file\n";
-  //starting point:
-//  if(generation == 0) {
-//    OT--;
 
-    gen_offset = _offsetDataStart; //load last generation recorded
-    _gen = _generation_in_file;
-
-//  } else {
-//    if( generation != _generation_in_file )
-//      fatal("Binary file appears corrupted:\n >>>> BinaryDataLoader::extractPop::generation %i not found in file \"%s\"\n",generation,_filename.c_str());
-//    else
-//       gen_offset = _offset_table;
-//  }
 #ifdef _DEBUG_
   message("\nBinaryDataLoader::extractPop::generation offset is: %li\n  last offset is: %li ",gen_offset,last_offset);
 #endif
 
-  //length
-//  if(_offset_table.size() == 1 || (++OT) == _offset_table.end())
-  byte_length = last_offset - gen_offset;  //always only one generation recorded
-
-//  else
-//    gen_length = OT->second - gen_offset;
+  byte_length = last_offset - gen_offset;
   
   assert(byte_length > 0);
 
@@ -295,7 +278,9 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   
   off_t rout = -1, rcount = 0;
   off_t rest = byte_length;
-  char *data = new char [byte_length];
+  _buff.set_buff(byte_length);
+
+  char *data = _buff.getBuffer(); // new char [byte_length];
   
   while(rest != 0 && rout != 0) {
     if( (rout = read(FD,&data[rcount],rest)) == -1)
@@ -307,12 +292,14 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
 #endif
   }
   
+  // close the file, we are done with it
   close(FD);
   
-  _buff.set_buff(data, byte_length);
+  //_buff.set_buff(data, byte_length);
   
-  delete [] data;
+  //delete [] data;
   
+  // read some data from the storage to check for data integrity
   unsigned char separator[2];
   
   _buff.BSBread(&separator, 2 * sizeof(unsigned char));
@@ -332,14 +319,22 @@ Metapop* BinaryDataLoader::extractPop (string& file, unsigned int generation, Si
   if(dummy != _gen)
     fatal("Binary file appears corrupted:\n >>>> BinaryDataLoader::extractPop:: wrong generation in file\n");
   
+  // RETRIEVE THE DATA FROM BUFFER INTO POPULATION --------------------------------
   bool status = _in_pop->retrieve_data(&_buff);
   
   
+  // clean up; remove temporary uncompressed file
   if(do_compress){
     cmd = "rm -f " + magic_name;
     if( system(cmd.c_str()) == 1)
       warning("BinaryDataLoader::extractPop:: deleting duplicated source file failed on %s\n", _filename.c_str());
   }
+
+  // clean the load, and empty the storage, return the pop
+//  delete _new_sim;  //don't do this here!! it will free the trait prototypes and forbid downstream param checks!
+//  _new_sim = NULL;
+  
+  _buff.clear();
   
   if( !status ) return NULL;
 

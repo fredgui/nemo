@@ -1,10 +1,9 @@
-/** $Id: fileparser.h,v 1.6 2015-07-13 08:52:56 fred Exp $
+/**
 *
 *  @file fileparser.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

@@ -1,10 +1,9 @@
-/**  $Id: ttwolbachia.h,v 1.16 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file ttwolbachia.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -83,6 +82,7 @@ public:
   virtual void*   getValue			  () const {return (void*)&_is_infected;}
   virtual trait_t get_type			  () const {return WOLB;}
   virtual void**  get_sequence    () const {return NULL;}  
+  virtual unsigned int    get_allele (int loc, int all) const {return _is_infected;}
   virtual double  get_allele_value(int loc, int all) const {return _is_infected;}
   virtual void    set_allele_value(unsigned int locus, unsigned int allele, double value)  {_is_infected=(bool)value;}  
   virtual void    show_up			    ()       {}
@@ -133,6 +133,19 @@ public:
   virtual TProtoWolbachia* clone() {return new TProtoWolbachia(*this);}
   
   virtual trait_t get_type ( ) const {return WOLB;}
+  /**Returns the dimension of the phenotype of the trait (size of the array accessed with TTrait::getValue()*/
+  virtual   int             get_phenotype_dimension () {return 1;}
+  /**Returns the number of allele per locus.*/
+  virtual   int             get_allele_number () {return 2;}
+  /**Returns the number of locus.*/
+  virtual   int             get_locus_number        () {return 1;}
+  /**Checks if the trait is mappable, i.e., if the loci can be placed on a genetic map.*/
+  virtual   bool            is_mappable () {return false;}
+  /**Checks if the trait's loci are placed on a genetic map.*/
+  virtual   bool            is_mapped () {return false;}
+  /**Returns the map positions of the loci in vector.*/
+  virtual   vector< unsigned int > get_locus_map_positions () {return vector<unsigned int>(1,0);}
+
   
   virtual void store_data (BinaryStorageBuffer* saver)     {/*we have nothing to save...*/}
   virtual bool retrieve_data (BinaryStorageBuffer* reader) {return true;}

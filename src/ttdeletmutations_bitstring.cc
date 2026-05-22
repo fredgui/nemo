@@ -1,10 +1,9 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.29 2018/09/28 16:20:04 fred Exp $
+/**
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -164,6 +163,7 @@ the forward mutation rate!\n");
   if( (_fitness_scaling_factor = get_parameter_value("delet_fitness_scaling_factor")) == -1.0)
     _fitness_scaling_factor = 1.0;
 
+  // we do not bypass the recombination map for rec rate = 0.5, it's too slow with bitstrings
   _inherit_func_ptr = &TProtoDeletMutations_bitstring::inherit_low;
 
   return TTProtoWithMap::setGeneticMapParameters ("delet");
@@ -360,11 +360,14 @@ void TProtoDeletMutations_bitstring::loadFileServices  (FileServices* loader)
     
     Param* param = get_parameter("delet_genot_logtime");
     
+    if(!param->isSet() )
+      fatal("delet trait::parameter \"delet_genot_logtime\" is required to set the periodicity of the output file\n");
+
     if(param->isMatrix()) {
       
       TMatrix temp;
       param->getMatrix(&temp);
-      _writer->set_multi(true, true, 1, &temp, get_parameter("delet_genot_dir")->getArg());
+      _writer->set_multi(true, true, 1, &temp, get_parameter("delet_genot_dir")->getArg(), this);
       
     } else {      
       //           rpl_per, gen_per, rpl_occ, gen_occ, rank, path, self-ref
@@ -391,6 +394,7 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
   new_trait->set_nb_locus(_nb_locus);
   new_trait->set_mut_rate(_mut_rate,_nb_locus);
   
+  new_trait->set_is_continuous(_continuous_effects);
   new_trait->set_viability_func_ptr(_fitness_model, _continuous_effects);
   new_trait->set_inherit_func_ptr(_inherit_func_ptr);
   new_trait->set_mutation_func_ptr(_mutation_model);
@@ -402,8 +406,23 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
 // ----------------------------------------------------------------------------------------
 inline void TProtoDeletMutations_bitstring::inherit_free (sex_t SEX, bitstring* seq, bitstring** parent)
 { 
-  for(unsigned int i = 0; i < _nb_locus; ) 
-    seq[i] = (bool)(*parent[RAND::RandBool()])[i];  
+//  for(unsigned int i = 0; i < _nb_locus; )
+//    seq[i] = (bool)(*parent[RAND::RandBool()])[i];
+
+  // Word-level random recombination: for each 64-bit word, generate a random mask
+  // offspring = (parent_chrom_a & mask) | (parent_chrom_b & ~mask)
+  size_t nwords = parent[0]->nb_words();
+
+  unsigned int first = RAND::RandBool();
+  const bitstring& seq0 = *parent[first];
+  const bitstring& seq1 = *parent[!first];
+
+  for (size_t w = 0; w < nwords; w++) {
+    bitstring::_ul mask = RAND::RandULong();
+    bitstring::_ul result = (*seq0.getword_atIdx(w) & mask) |
+        (*seq1.getword_atIdx(w) & ~mask);
+    *(seq->getword_atIdx(w)) = result;
+  }
 }
 // ----------------------------------------------------------------------------------------
 // inherit
@@ -432,8 +451,8 @@ inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* s
 #ifdef _REC_DEBUG_
     cout<< "   copy seq from "<<prevLoc<<" to "<<xover->first
         <<" ("<<(xover->first - prevLoc)<<" loc) ("
-        <<(xover->first - prevLoc)*_sizeofLocusType
-        <<"B) on side "<<xover->second<<std::endl;
+        <<(xover->first - prevLoc)
+        <<" bits) on side "<<xover->second<<std::endl;
 #endif
 
     seq->copy( *parent[ xover->second ], prevLoc, xover->first);
@@ -442,58 +461,7 @@ inline void TProtoDeletMutations_bitstring::inherit_low (sex_t SEX, bitstring* s
 
     xover++;
   }
-  
-//  unsigned int nbRec, prevLoc = 0, chrm_bloc;
-//  bool flipper;
-//
-//  vector< unsigned int >& recTable = _map.getRecLoci(SEX, _mapIndex);
-//  vector< bool > & firstRecPos = _map.getFirstRecPosition(SEX);
-//
-//  nbRec = recTable.size();
-//
-//  //  cout << "\nTProtoDeletMutations_bitstring::inherit_low -- "<<nbRec<<" recombination events\n";
-//
-//  for(unsigned int c = 0, stride = 0, rec = 0; c < _numChromosome; ++c) {
-//
-//    flipper = firstRecPos[c];
-//
-//    chrm_bloc = stride + _numLociPerChrmsm[c]; //number of loci considered so far
-//
-//    prevLoc = stride; //stride is the first locus of a chromosome
-//
-//    //do recombination chromosome-wise
-//    for(; recTable[rec] < chrm_bloc && rec < nbRec; rec++) {
-//
-//      //      cout << " -- copy from "<<prevLoc<<" to "<<recTable[rec]<<" (side="<<flipper<<")"<<endl;
-//
-//      seq->copy( *parent[flipper], prevLoc, recTable[rec]);
-//
-//      //      memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (recTable[rec] - prevLoc));
-//
-//      prevLoc = recTable[rec];
-//
-//      flipper = !flipper;
-//    }
-//
-//    //    cout << " -- copy from "<<prevLoc<<" to "<<chrm_bloc<<" (side="<<flipper<<")"<<endl;
-//    //copy what's left between the last x-over point and the end of the chrmsme
-//    seq->copy( *parent[flipper], prevLoc, chrm_bloc);
-//
-//    //    memcpy(&seq[prevLoc], &parent[flipper][prevLoc], (chrm_bloc - prevLoc));
-//
-//    stride += _numLociPerChrmsm[c];
-//
-//  }
-  //  cout << "parent chromosomes:\n --0:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*parent[0])[i];
-  //  cout << "\n --1:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*parent[1])[i];
-  //  cout << "\ngamete:\n --0:";
-  //  for(unsigned int i = 0; i < _nb_locus; ++i)
-  //    cout << (*seq)[i];
-  //  cout << "\n";
+
 }
 // ----------------------------------------------------------------------------------------
 // store_data
@@ -720,6 +688,13 @@ double TTDeletMutations_bitstring::get_allele_value (int loc, int all)  const
     else return _myProto->get_effect(0, loc);
   }
 }
+// ----------------------------------------------------------------------------------------
+// get_allele
+// ----------------------------------------------------------------------------------------
+unsigned int TTDeletMutations_bitstring::get_allele (int loc, int all)  const
+{
+  return (*sequence[all])[loc];
+}
 /*Be aware that the set_allele_value here changes the mutation effect for all individuals in the pop!!*/
 // ----------------------------------------------------------------------------------------
 // set_allele_value
@@ -874,9 +849,13 @@ void TTDeletMutations_bitstring::mutate_noredraw_noBackMutation ()
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::set_value ( )
 {
-  set_nb_mutations();
-  set_nb_hmz_mutations();
-  set_nb_htz_mutations();
+  if (_is_continuous) {
+    set_counts_and_bitstrings();
+  } else {
+    _nb_hmz_mutations = sequence[0]->count_and(*sequence[1]);
+    _nb_htz_mutations = sequence[0]->count_xor(*sequence[1]);
+    _nb_mutations = 2 * _nb_hmz_mutations + _nb_htz_mutations;
+  }
   _phenotype = (this->*_viability_func_ptr)();
 }
 // ----------------------------------------------------------------------------------------
@@ -903,6 +882,27 @@ void TTDeletMutations_bitstring::set_nb_hmz_mutations ()
   _nb_hmz_mutations = _hmz->count();
 }
 // ----------------------------------------------------------------------------------------
+// set_counts_and_bitstrings: single fused pass for continuous effects models
+// ----------------------------------------------------------------------------------------
+void TTDeletMutations_bitstring::set_counts_and_bitstrings ()
+{
+  unsigned int hmz_cnt = 0, htz_cnt = 0;
+  size_t nw = sequence[0]->nb_words();
+  for (size_t w = 0; w < nw; ++w) {
+    auto w0 = *sequence[0]->getword_atIdx(w);
+    auto w1 = *sequence[1]->getword_atIdx(w);
+    auto hmz_word = w0 & w1;
+    auto htz_word = w0 ^ w1;
+    *_hmz->getword_atIdx(w) = hmz_word;
+    *_htz->getword_atIdx(w) = htz_word;
+    hmz_cnt += __builtin_popcountl(hmz_word);
+    htz_cnt += __builtin_popcountl(htz_word);
+  }
+  _nb_hmz_mutations = hmz_cnt;
+  _nb_htz_mutations = htz_cnt;
+  _nb_mutations = 2 * hmz_cnt + htz_cnt;
+}
+// ----------------------------------------------------------------------------------------
 // viability_multi
 // ----------------------------------------------------------------------------------------
 double TTDeletMutations_bitstring::viability_multi()
@@ -925,14 +925,31 @@ double TTDeletMutations_bitstring::viability_epist()
 // ----------------------------------------------------------------------------------------
 double TTDeletMutations_bitstring::viability_multi_continuous()
 {
-  //w = (1-s)^hmz * (1-hs)^htz
+  //w = prod_i (1-s_i)^hmz_i * (1-hs_i)^htz_i
+  //sparse iteration: only visit set bits (mutated loci) using ctz
   double fitness = 1.0;
-  
-  for(unsigned int i = 0; i < _nb_locus; ++i)
-    //_effects[0] stores hs, _effects[1] stores s
-    fitness *=  (1.0f - (*_hmz)[i]*_myProto->get_effect(1, i))
-              * (1.0f - (*_htz)[i]*_myProto->get_effect(0, i));
-  
+  float** effects = _myProto->get_effects();
+
+  for (size_t w = 0; w < _hmz->nb_words(); ++w) {
+    auto word = *_hmz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness *= (1.0f - effects[1][locus]);
+      word &= word - 1;
+    }
+  }
+
+  for (size_t w = 0; w < _htz->nb_words(); ++w) {
+    auto word = *_htz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness *= (1.0f - effects[0][locus]);
+      word &= word - 1;
+    }
+  }
+
   return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
@@ -940,12 +957,31 @@ double TTDeletMutations_bitstring::viability_multi_continuous()
 // ----------------------------------------------------------------------------------------
 double TTDeletMutations_bitstring::viability_epist_continuous()
 {
-  //w = 1 - s(hmz + h*htz)
+  //w = 1 - sum_i(s_i*hmz_i + hs_i*htz_i)
+  //sparse iteration: only visit set bits (mutated loci) using ctz
   double fitness = 1.0;
-  
-  for(unsigned int i = 0; i < _nb_locus; ++i)
-    fitness -= (*_hmz)[i]*_myProto->get_effect(1,i) + (*_htz)[i]*_myProto->get_effect(0,i);
-  
+  float** effects = _myProto->get_effects();
+
+  for (size_t w = 0; w < _hmz->nb_words(); ++w) {
+    auto word = *_hmz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness -= effects[1][locus];
+      word &= word - 1;
+    }
+  }
+
+  for (size_t w = 0; w < _htz->nb_words(); ++w) {
+    auto word = *_htz->getword_atIdx(w);
+    while (word) {
+      unsigned int bit = __builtin_ctzl(word);
+      unsigned int locus = w * BITS_PER_WORD + bit;
+      fitness -= effects[0][locus];
+      word &= word - 1;
+    }
+  }
+
   return fitness * _myProto->get_fitness_scaling_factor();
 }
 // ----------------------------------------------------------------------------------------
@@ -983,9 +1019,6 @@ bool TTDeletMutations_bitstring::retrieve_data (BinaryStorageBuffer* reader)
 // ----------------------------------------------------------------------------------------
 void TTDeletMutations_bitstring::show_up ()
 {
-  set_nb_mutations();
-  set_nb_hmz_mutations();
-  set_nb_htz_mutations();
   set_value();
   std::cout<<"\n  Trait type: delet"
   <<"\n       value: "<<*(double*)getValue()
@@ -1171,7 +1204,8 @@ void TTDeletMutBitstrFH::FHwrite()
 #endif
   
   ofstream FILE (filename.c_str(), ios::out);
-  
+  std::ios_base::sync_with_stdio(false); // better for writing performances
+
   if(!FILE) fatal("could not open DELET output file!!\n");
   
   //FILE<<patchNbr<<" "<<nb_locus<<" "<<2<<" "<<1<<"\n";
@@ -1181,7 +1215,7 @@ void TTDeletMutBitstrFH::FHwrite()
   for(int i = 0; i < nb_locus; i++)
     FILE<<"loc"<<i+1<<" ";
   
-  FILE<<"age sex ped origin ID"<<endl;
+  FILE<<"age sex home ped isMigrant father mother ID\n";
 
   if(_FHLinkedTrait->get_iscontinuous()){
 
@@ -1194,21 +1228,21 @@ void TTDeletMutBitstrFH::FHwrite()
     for(int i = 0; i < nb_locus; i++)
       FILE<< s[i] << " " ;
 
-    FILE<<"-1 -1 -1 -1 -1"<< endl; //'age' 'sex' 'ped' 'origin' 'ID'
+    FILE<<"-1 -1 -1 -1 -1 -1 -1 -1"<< endl; //age sex home ped isMigrant father mother ID
 
     FILE<<"-1 ";
 
     for(int i = 0; i < nb_locus; i++)
       FILE<< hs[i] << " " ;
 
-    FILE<<"-1 -1 -1 -1 -1"<< endl;
+    FILE<<"-1 -1 -1 -1 -1 -1 -1 -1"<< endl;
   }    
 
   for (int i = 0; i < patchNbr; ++i) {
 
     current_patch = _pop->getPatch(i);
 
-    for(unsigned int s=0; s < 2; ++s ) {
+    for(int s = 1; s >= 0; s-- ) { // always start with females
 
       SEX = sex_t(s);
 
@@ -1222,13 +1256,15 @@ void TTDeletMutBitstrFH::FHwrite()
         for(int k = 0; k < nb_locus; ++k)
           FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
 
-        FILE << OFFSPRG << " " << SEX << " " << ind->getPedigreeClass() << " "
-            << ind->getHome()<<" "<<ind->getID()<<endl;
+        FILE << OFFSx<<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+            << (ind->getFather() && ind->getMother() ?
+                (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
+                <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
       }
     }
 
 
-    for(unsigned int s=0; s < 2; ++s ) {
+    for(int s = 1; s >= 0; s-- ) {
 
       SEX = sex_t(s);
 
@@ -1242,14 +1278,18 @@ void TTDeletMutBitstrFH::FHwrite()
         for(int k = 0; k < nb_locus; ++k)
           FILE<<(int)((*seq[0])[k])<<(int)((*seq[1])[k])<<" ";
 
-        FILE << ADULTS << " " << SEX << " " << ind->getPedigreeClass() << " "
-            << ind->getHome()<<" "<<ind->getID()<<endl;
+        FILE << ADLTx <<" "<<ind->getSex()<<" "<<ind->getHome()+1<<" "<<ind->getPedigreeClass()<<" "
+            << (ind->getFather() && ind->getMother() ?
+                (ind->getFather()->getHome()!= current_patch->getID() ) + (ind->getMother()->getHome()!= current_patch->getID() ) : 0)
+                <<" "<<ind->getFatherID()<<" "<<ind->getMotherID()<<" "<<ind->getID()<<std::endl;
       }
     }
 
   }
   
   FILE.close();
+
+  std::ios_base::sync_with_stdio(true); // reset
   
   // reset to pop ptr to main pop:
   _pop = get_service()->get_pop_ptr();
@@ -1267,24 +1307,25 @@ void TTDeletMutBitstrFH::FHread (string& filename)
   
   if(!FILE) fatal("could not open DELET input file \"%s\"\n",filename.c_str());
   
-  unsigned int genot, age, sex, ped, origin, xline = 0;
-  unsigned long ID;
+  unsigned int genot, age, sex, home, ped, isMigrant, xline = 0;
+  unsigned long fatherID, motherID, ID;
   int pop;
   age_idx agex;
   Individual *ind;
   unsigned char all0, all1;
-  bitstring *seq[2];  
+  bitstring *seq[2];
   seq[0] = new bitstring(nb_locus);
   seq[1] = new bitstring(nb_locus);
-  
+
   double* effects[2];
   int lnbr = 3;
-  
+
   effects[0] = new double [nb_locus];
   effects[1] = new double [nb_locus];
-  
-  string str;  // swallow header line, read pop + num locus + 5 info fields
-  for (unsigned int i = 0; i < nb_locus + 6; ++i) {
+
+  // swallow header: pop + nb_locus loci + age sex home ped isMigrant father mother ID
+  string str;
+  for (unsigned int i = 0; i < nb_locus + 9; ++i) {
     FILE>>str;
   }
 
@@ -1309,8 +1350,9 @@ void TTDeletMutBitstrFH::FHread (string& filename)
       for(unsigned int i = 0; i < nb_locus; ++i) {
         FILE>>effects[xline][i];
       }
-      // read last five columns, unused (set to -1 in the file)
-      for(unsigned int i = 0; i < 5; ++i)
+      // read last 8 columns, unused (set to -1 in the file)
+      // format: age sex home ped isMigrant father mother ID
+      for(unsigned int i = 0; i < 8; ++i)
         FILE>>str;
 
       if(!FILE)
@@ -1349,18 +1391,18 @@ void TTDeletMutBitstrFH::FHread (string& filename)
         }
       }
       
-      FILE >> age >> sex >> ped >> origin >> ID;
+      FILE >> age >> sex >> home >> ped >> isMigrant >> fatherID >> motherID >> ID;
 
       if(!FILE)
         fatal("reading delet genotypes from \"%s\" failed (expecting %i elements per line)\n",
-            filename.c_str(), nb_locus + 6);
+            filename.c_str(), nb_locus + 9);
 
-      agex = (age == ADULTS ? ADLTx : OFFSx);
-      
-      ind = _pop->makeNewIndividual(0, 0, sex_t(sex), origin);
+      agex = static_cast<age_idx>(age);
+
+      ind = _pop->makeNewIndividual(0, 0, sex_t(sex), home);
       ind->setPedigreeClass((unsigned char)ped);
       ind->setAge(age);
-      ind->setHome(origin);
+      ind->setHome(home);
       trait = dynamic_cast<TTDeletMutations_bitstring*> (ind->getTrait(_FHLinkedTraitIndex));
       trait->set_sequence(seq);   //copy the sequence
       trait->set_value();         //sets the hetero- and homozygosity counters

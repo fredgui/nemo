@@ -1,10 +1,9 @@
-/**  $Id: simulation.cc,v 1.22 2018/09/28 14:57:48 fred Exp $
+/**
  *
  *  @file simulation.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -130,11 +129,11 @@ bool SimRunner::init()
       return false;
 
     }
-    // else, set default run mode values:
+    // else, set default run mode values (skip):
   } else {
     _modeArg = "skip";
     _doRun = true;
-    _FileServices.setMode(0);
+    _FileServices.setMode(2);
     SILENT_RUN = false;
   }
   
@@ -322,9 +321,12 @@ void SimRunner::init_random_seed ()
 
       message( "setting random seed from input value: %i\n", _random_seed);
 
-    } else
+    } else {
       //set the random seed from the current time
       _random_seed =  2*time(0)+1;
+
+      message( "setting random seed from current time: %i\n", _random_seed);
+    }
   }
   
 #if defined(USE_MPI) && defined(HAS_SPRNG)
@@ -420,6 +422,16 @@ bool SimRunner::run ( )
       message("\n--- SIMULATION %i/%i ---- [ %s ]\n\n",sim,simnbre,_FileServices.getBaseFileName().c_str());
       message("    start: %s\n",_startTime);
       message("    mode: %s\n",_modeArg.c_str());
+      message("    population: 2 stages, %i patch%s",
+          _thePop->getPatchNbr(), (_thePop->getPatchNbr() > 1 ? "es" : ""));
+
+      // Wright-Fisher population?
+      if(get_LCE("breed")->get_parameter("mating_isWrightFisher")->isSet() ||
+          get_LCE("breed_selection")->get_parameter("mating_isWrightFisher")->isSet())
+        message(", Wright-Fisher\n");
+      else
+        message(", non Wright-Fisher\n");
+
       message("    traits: ");
       
       map<trait_t, TraitPrototype* >::iterator trait = _currentTraits.begin();
@@ -433,8 +445,10 @@ bool SimRunner::run ( )
 
       message("\n    LCEs: ");
       
-      for(LCE_ITER LCE = _LifeCycle.begin(); LCE != _LifeCycle.end(); LCE++) {
+      LCE_ITER LCE = _LifeCycle.begin();
+      while( LCE != _LifeCycle.end()) {
         message("%s(%i)",LCE->second->get_event_name().c_str(),LCE->first);
+        LCE++;
         if(LCE != _LifeCycle.end()) message(", ");
       }
 
@@ -453,14 +467,6 @@ bool SimRunner::run ( )
     if(_thePop->isSourceLoad()) {
       message("    loading population from: %s (%s)\n",_thePop->getSourceName().c_str(),
               _thePop->getSourceFileType().c_str());
-
-      if(_thePop->getIndividualProtoype()->getTraitNumber() != 0 && _myenv->isMaster())
-      {
-        warning("be aware that the locus map positions saved\n\
-              in a binary file used to source a population are\n\
-              ignored, check init files for possible mismatch\n");
-//>>>> WARNING::
-      }
     } // endif isSourceLoad
     
     if ( _myenv->isMaster() ) message("\n");
@@ -705,6 +711,9 @@ void SimRunner::step (unsigned int nb_gen)
   
   while(LCE != _LifeCycle.end()) {
     _currentRankInLifeCycle = LCE->second->get_rank();
+#ifdef _DEBUG_
+    message("LCE rank %i: %s\n", _currentRankInLifeCycle, LCE->second->get_event_name().c_str());
+#endif
      LCE->second->execute();
     _thePop->setCurrentAge(LCE->second);
     LCE++;

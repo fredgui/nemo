@@ -1,10 +1,9 @@
-/**  $Id: simenv.h,v 1.8 2018/09/28 14:56:52 fred Exp $
+/**
  *
  *  @file simenv.h
  *  Nemo2
  *
- *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *
