@@ -37,7 +37,7 @@ readme.txt
 
 # Internal tests
 tests/
-examples/test/*
+examples/test/
 
 # nemo-base specific
 CLAUDE.md
