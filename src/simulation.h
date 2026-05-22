@@ -1,10 +1,9 @@
-/**  $Id: simulation.h,v 1.13 2018/09/28 14:58:11 fred Exp $
+/**
 *
 *  @file simulation.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

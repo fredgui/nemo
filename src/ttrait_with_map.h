@@ -1,10 +1,9 @@
-/**  $Id: ttrait_with_map.h,v 1.13 2018/09/12 12:35:21 fred Exp $
+/**
  *
  *  @file ttrait_with_map.h
  *  Nemo2
  *
- *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2011-2026 The Authors
  *
  *   This file is part of Nemo
  *

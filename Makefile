@@ -291,6 +291,21 @@ src/LCEmisc.o: src/individual.h src/ttrait.h src/ttrait_with_map.h
 src/LCEmisc.o: src/MPStatHandler.h src/stathandler.h src/binarydataloader.h
 src/LCEmisc.o: src/fileparser.h src/paramsparser.h src/MPImanager.h
 src/LCEmisc.o: src/filehandler.h src/Uniform.h src/tstring.h
+src/LCEphenoexpression.o: src/simenv.h src/simulation.h src/basicsimulation.h
+src/LCEphenoexpression.o: src/ttrait.h src/types.h src/simcomponent.h
+src/LCEphenoexpression.o: src/fileservices.h src/service.h src/handler.h
+src/LCEphenoexpression.o: src/param.h src/tmatrix.h src/output.h
+src/LCEphenoexpression.o: src/statservices.h src/statrecorder.h
+src/LCEphenoexpression.o: src/updaterservices.h src/binarystoragebuffer.h
+src/LCEphenoexpression.o: src/lifecycleevent.h src/metapop.h src/indfactory.h
+src/LCEphenoexpression.o: src/individual.h src/ttrait_with_map.h
+src/LCEphenoexpression.o: src/MPStatHandler.h src/stathandler.h
+src/LCEphenoexpression.o: src/binarydataloader.h src/fileparser.h
+src/LCEphenoexpression.o: src/paramsparser.h src/MPImanager.h
+src/LCEphenoexpression.o: src/filehandler.h src/LCEselection.h
+src/LCEphenoexpression.o: src/LCEphenoexpression.h src/ttquanti.h
+src/LCEphenoexpression.o: src/bitstring.h src/datatable.h src/Uniform.h
+src/LCEphenoexpression.o: src/utils.h
 src/LCEquanti.o: src/LCEquanti.h src/LCEbreed.h src/lifecycleevent.h
 src/LCEquanti.o: src/param.h src/handler.h src/tmatrix.h src/output.h
 src/LCEquanti.o: src/types.h src/simcomponent.h src/fileservices.h
@@ -300,8 +315,8 @@ src/LCEquanti.o: src/metapop.h src/indfactory.h src/individual.h src/ttrait.h
 src/LCEquanti.o: src/ttrait_with_map.h src/MPStatHandler.h src/stathandler.h
 src/LCEquanti.o: src/binarydataloader.h src/fileparser.h src/paramsparser.h
 src/LCEquanti.o: src/MPImanager.h src/filehandler.h src/Uniform.h
-src/LCEquanti.o: src/ttquanti.h src/datatable.h src/ttneutralgenes.h
-src/LCEquanti.o: src/utils.h
+src/LCEquanti.o: src/ttquanti.h src/bitstring.h src/datatable.h
+src/LCEquanti.o: src/ttneutralgenes.h src/utils.h
 src/LCEselection.o: src/LCEselection.h src/lifecycleevent.h src/param.h
 src/LCEselection.o: src/handler.h src/tmatrix.h src/output.h src/types.h
 src/LCEselection.o: src/simcomponent.h src/fileservices.h src/service.h
@@ -388,9 +403,10 @@ src/simenv.o: src/paramsparser.h src/MPImanager.h src/filehandler.h
 src/simenv.o: src/binarydatasaver.h src/LCEmisc.h src/Uniform.h
 src/simenv.o: src/LCEbreed.h src/LCEdisperse.h src/LCEselection.h
 src/simenv.o: src/LCEcomposite.h src/LCEquanti.h src/ttquanti.h
-src/simenv.o: src/datatable.h src/servicenotifiers.h src/ttneutralgenes.h
-src/simenv.o: src/ttdeletmutations_bitstring.h src/bitstring.h
-src/simenv.o: src/ttdispersal.h src/ttwolbachia.h src/ttbdmi.h
+src/simenv.o: src/bitstring.h src/datatable.h src/LCEphenoexpression.h
+src/simenv.o: src/servicenotifiers.h src/ttneutralgenes.h
+src/simenv.o: src/ttdeletmutations_bitstring.h src/ttdispersal.h
+src/simenv.o: src/ttwolbachia.h src/ttbdmi.h
 src/simulation.o: src/simulation.h src/basicsimulation.h src/ttrait.h
 src/simulation.o: src/types.h src/simcomponent.h src/fileservices.h
 src/simulation.o: src/service.h src/handler.h src/param.h src/tmatrix.h
@@ -421,6 +437,7 @@ src/stats_coa.o: src/lifecycleevent.h src/metapop.h src/indfactory.h
 src/stats_coa.o: src/individual.h src/MPStatHandler.h src/stathandler.h
 src/stats_coa.o: src/binarydataloader.h src/fileparser.h src/paramsparser.h
 src/stats_coa.o: src/MPImanager.h src/filehandler.h src/datatable.h
+src/stats_coa.o: src/Uniform.h
 src/stats_delet_bitstring.o: src/ttdeletmutations_bitstring.h src/ttrait.h
 src/stats_delet_bitstring.o: src/types.h src/simcomponent.h
 src/stats_delet_bitstring.o: src/fileservices.h src/service.h src/handler.h
@@ -470,7 +487,8 @@ src/stats_fstat.o: src/binarystoragebuffer.h src/ttrait_with_map.h
 src/stats_fstat.o: src/MPStatHandler.h src/stathandler.h
 src/stats_fstat.o: src/binarydataloader.h src/fileparser.h src/paramsparser.h
 src/stats_fstat.o: src/MPImanager.h src/filehandler.h src/ttneutralgenes.h
-src/stats_fstat.o: src/lifecycleevent.h src/datatable.h
+src/stats_fstat.o: src/lifecycleevent.h src/datatable.h src/Uniform.h
+src/stats_fstat.o: src/ttneutralgenes_bitstring.h src/bitstring.h
 src/stats_wolbachia.o: src/ttwolbachia.h src/ttrait.h src/types.h
 src/stats_wolbachia.o: src/simcomponent.h src/fileservices.h src/service.h
 src/stats_wolbachia.o: src/handler.h src/param.h src/tmatrix.h src/output.h
@@ -490,7 +508,7 @@ src/ttbdmi.o: src/binarystoragebuffer.h src/stathandler.h src/filehandler.h
 src/ttbdmi.o: src/lifecycleevent.h src/metapop.h src/indfactory.h
 src/ttbdmi.o: src/individual.h src/ttrait_with_map.h src/MPStatHandler.h
 src/ttbdmi.o: src/binarydataloader.h src/fileparser.h src/paramsparser.h
-src/ttbdmi.o: src/MPImanager.h src/bitstring.h src/Uniform.h
+src/ttbdmi.o: src/MPImanager.h src/bitstring.h src/Uniform.h src/tstring.h
 src/ttdeletmutations_bitstring.o: src/ttdeletmutations_bitstring.h
 src/ttdeletmutations_bitstring.o: src/ttrait.h src/types.h src/simcomponent.h
 src/ttdeletmutations_bitstring.o: src/fileservices.h src/service.h
@@ -515,6 +533,21 @@ src/ttdispersal.o: src/individual.h src/ttrait_with_map.h src/MPStatHandler.h
 src/ttdispersal.o: src/binarydataloader.h src/fileparser.h src/paramsparser.h
 src/ttdispersal.o: src/MPImanager.h src/filehandler.h src/Uniform.h
 src/ttdispersal.o: src/tstring.h
+src/ttneutralgenes_bitstring.o: src/ttneutralgenes_bitstring.h
+src/ttneutralgenes_bitstring.o: src/ttneutralgenes.h src/ttrait_with_map.h
+src/ttneutralgenes_bitstring.o: src/ttrait.h src/types.h src/simcomponent.h
+src/ttneutralgenes_bitstring.o: src/fileservices.h src/service.h
+src/ttneutralgenes_bitstring.o: src/handler.h src/param.h src/tmatrix.h
+src/ttneutralgenes_bitstring.o: src/output.h src/statservices.h
+src/ttneutralgenes_bitstring.o: src/statrecorder.h src/updaterservices.h
+src/ttneutralgenes_bitstring.o: src/binarystoragebuffer.h
+src/ttneutralgenes_bitstring.o: src/lifecycleevent.h src/metapop.h
+src/ttneutralgenes_bitstring.o: src/indfactory.h src/individual.h
+src/ttneutralgenes_bitstring.o: src/MPStatHandler.h src/stathandler.h
+src/ttneutralgenes_bitstring.o: src/binarydataloader.h src/fileparser.h
+src/ttneutralgenes_bitstring.o: src/paramsparser.h src/MPImanager.h
+src/ttneutralgenes_bitstring.o: src/filehandler.h src/datatable.h
+src/ttneutralgenes_bitstring.o: src/Uniform.h src/bitstring.h
 src/ttneutralgenes.o: src/simenv.h src/simulation.h src/basicsimulation.h
 src/ttneutralgenes.o: src/ttrait.h src/types.h src/simcomponent.h
 src/ttneutralgenes.o: src/fileservices.h src/service.h src/handler.h
@@ -527,6 +560,7 @@ src/ttneutralgenes.o: src/MPStatHandler.h src/stathandler.h
 src/ttneutralgenes.o: src/binarydataloader.h src/fileparser.h
 src/ttneutralgenes.o: src/paramsparser.h src/MPImanager.h src/filehandler.h
 src/ttneutralgenes.o: src/ttneutralgenes.h src/datatable.h src/Uniform.h
+src/ttneutralgenes.o: src/ttneutralgenes_bitstring.h src/bitstring.h
 src/ttneutralgenes.o: src/tstring.h src/utils.h
 src/ttquanti_bitstring.o: src/ttquanti_bitstring.h src/ttquanti.h
 src/ttquanti_bitstring.o: src/ttrait_with_map.h src/ttrait.h src/types.h
@@ -534,12 +568,11 @@ src/ttquanti_bitstring.o: src/simcomponent.h src/fileservices.h src/service.h
 src/ttquanti_bitstring.o: src/handler.h src/param.h src/tmatrix.h
 src/ttquanti_bitstring.o: src/output.h src/statservices.h src/statrecorder.h
 src/ttquanti_bitstring.o: src/updaterservices.h src/binarystoragebuffer.h
-src/ttquanti_bitstring.o: src/filehandler.h src/stathandler.h src/metapop.h
-src/ttquanti_bitstring.o: src/indfactory.h src/individual.h
+src/ttquanti_bitstring.o: src/bitstring.h src/filehandler.h src/stathandler.h
+src/ttquanti_bitstring.o: src/metapop.h src/indfactory.h src/individual.h
 src/ttquanti_bitstring.o: src/MPStatHandler.h src/binarydataloader.h
 src/ttquanti_bitstring.o: src/fileparser.h src/paramsparser.h
-src/ttquanti_bitstring.o: src/MPImanager.h src/datatable.h src/bitstring.h
-src/ttquanti_bitstring.o: src/Uniform.h
+src/ttquanti_bitstring.o: src/MPImanager.h src/datatable.h src/Uniform.h
 src/ttquanti.o: src/simenv.h src/simulation.h src/basicsimulation.h
 src/ttquanti.o: src/ttrait.h src/types.h src/simcomponent.h
 src/ttquanti.o: src/fileservices.h src/service.h src/handler.h src/param.h
@@ -549,21 +582,22 @@ src/ttquanti.o: src/binarystoragebuffer.h src/lifecycleevent.h src/metapop.h
 src/ttquanti.o: src/indfactory.h src/individual.h src/ttrait_with_map.h
 src/ttquanti.o: src/MPStatHandler.h src/stathandler.h src/binarydataloader.h
 src/ttquanti.o: src/fileparser.h src/paramsparser.h src/MPImanager.h
-src/ttquanti.o: src/filehandler.h src/ttquanti.h src/datatable.h
-src/ttquanti.o: src/ttquanti_bitstring.h src/bitstring.h
-src/ttquanti.o: src/ttquanti_epistasis.h src/Uniform.h src/tstring.h
-src/ttquanti.o: src/utils.h
+src/ttquanti.o: src/filehandler.h src/ttquanti.h src/bitstring.h
+src/ttquanti.o: src/datatable.h src/Uniform.h src/ttquanti_bitstring.h
+src/ttquanti.o: src/ttquanti_epistasis.h src/tstring.h src/utils.h
 src/ttquanti_epistasis.o: src/ttquanti.h src/ttrait_with_map.h src/ttrait.h
 src/ttquanti_epistasis.o: src/types.h src/simcomponent.h src/fileservices.h
 src/ttquanti_epistasis.o: src/service.h src/handler.h src/param.h
 src/ttquanti_epistasis.o: src/tmatrix.h src/output.h src/statservices.h
 src/ttquanti_epistasis.o: src/statrecorder.h src/updaterservices.h
-src/ttquanti_epistasis.o: src/binarystoragebuffer.h src/filehandler.h
-src/ttquanti_epistasis.o: src/stathandler.h src/metapop.h src/indfactory.h
-src/ttquanti_epistasis.o: src/individual.h src/MPStatHandler.h
-src/ttquanti_epistasis.o: src/binarydataloader.h src/fileparser.h
-src/ttquanti_epistasis.o: src/paramsparser.h src/MPImanager.h src/datatable.h
-src/ttquanti_epistasis.o: src/ttquanti_epistasis.h src/Uniform.h src/utils.h
+src/ttquanti_epistasis.o: src/binarystoragebuffer.h src/bitstring.h
+src/ttquanti_epistasis.o: src/filehandler.h src/stathandler.h src/metapop.h
+src/ttquanti_epistasis.o: src/indfactory.h src/individual.h
+src/ttquanti_epistasis.o: src/MPStatHandler.h src/binarydataloader.h
+src/ttquanti_epistasis.o: src/fileparser.h src/paramsparser.h
+src/ttquanti_epistasis.o: src/MPImanager.h src/datatable.h src/Uniform.h
+src/ttquanti_epistasis.o: src/ttquanti_bitstring.h src/ttquanti_epistasis.h
+src/ttquanti_epistasis.o: src/utils.h
 src/ttrait_with_map.o: src/ttrait_with_map.h src/ttrait.h src/types.h
 src/ttrait_with_map.o: src/simcomponent.h src/fileservices.h src/service.h
 src/ttrait_with_map.o: src/handler.h src/param.h src/tmatrix.h src/output.h

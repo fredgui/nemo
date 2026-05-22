@@ -1,10 +1,10 @@
 # Nemo
 
-**A forward-time, individual-based, genetically explicit simulation program for evolutionary biology**
+**A forward-time, individual-based, genetically explicit simulation program for evolutionary biology and ecology**
 
 Nemo is designed to study the evolution of quantitative traits and population genetics in flexible metapopulation frameworks. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
 
-**Version 2.4.0** &mdash; [20 Mar 2026]
+**Version 2.4.0** &mdash; [22 May 2026]
 
 > Website and code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
 
@@ -16,8 +16,8 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 
 - **Neutral markers** &mdash; microsatellites, SNPs (byte or bitstring encoding)
 - **Deleterious mutations** &mdash; locus-specific fitness and dominance effects
-- **Quantitative traits** &mdash; pleiotropic QTL with additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model)
-- **Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci
+- **Quantitative traits** &mdash; pleiotropic QTL with additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
+- **Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci with explicit fitness tables
 
 ### Additional evolvable traits
 
@@ -28,26 +28,26 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 
 | Event | Description |
 |-------|-------------|
-| **Breeding** | Promiscuity, polygyny, monogamy, selfing, cloning; Wright-Fisher model |
+| **Breeding** | Promiscuity, polygyny, monogamy, selfing, cloning, hermaphroditism; Wright-Fisher model |
 | **Dispersal** | Island model, 1D & 2D lattices, propagule pool, custom matrices |
 | **Selection** | Gaussian, quadratic, linear, disruptive, truncation; multivariate; spatially & temporally variable optima |
-| **Phenotypic plasticity** | Linear reaction norms with evolving intercept and slope |
+| **Phenotypic plasticity** | Linear reaction norms with evolving intercept and slope, liability traits with evolving thresholds |
 | **Aging** | With ceiling patch regulation |
 | **Extinction / harvesting** | Patch-specific rates, partial harvesting |
 | **Population dynamics** | Patch fusion/fission, population expansion, bottlenecks |
-| **Crossing designs** | Full-sib / half-sib designs on existing pedigrees |
+| **Crossing designs** | Full-sib / half-sib cross, custom designs on existing pedigrees |
 
 ### Metapopulation framework
 
 - Patch-specific carrying capacities, dispersal rates, and selection pressures
-- Dynamic modification of populations during a simulation
+- Dynamic modification of populations during a simulation (temporal arguments)
 - Demographic and environmental stochasticity
 - Sparse connectivity matrices for large landscapes (1000+ patches)
 - Batch processing and MPI parallel computing
 
 ### Output formats
 
-- Summary statistics (CSV)
+- Summary statistics (TSV, CSV)
 - Binary population snapshots
 - PLINK format (`.ped`, `.fam`, `.map`, `.bin`)
 - FSTAT and GENEPOP formats
@@ -101,7 +101,7 @@ make install       # copies to ~/bin/ by default
 nemo2.4.0 my_simulation.ini
 ```
 
-Without arguments, Nemo looks for a file named `Nemo2.ini` in the current directory. Example configuration files are provided in the `example/` directory.
+Without arguments, Nemo looks for a file named `Nemo2.ini` in the current directory. Example configuration files are provided in the `examples/` directory.
 
 ---
 

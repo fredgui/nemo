@@ -1,10 +1,9 @@
-/**  $Id: ttneutralgenes.cc,v 1.32 2018/09/28 16:21:20 fred Exp $
+/**
  *
  *  @file ttneutralgenes.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2017 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -56,7 +55,7 @@ _mut_model(0), _2L(0), _init_model(0), _recomb_rate(0), _mutate_func_ptr(0), _in
   set_paramset("neutralgenes", false, this);
 
   add_parameter("ntrl_loci",              INT, true, false, 0, 0);
-  add_parameter("ntrl_init_model",        INT, false, true, 0, 1);
+  add_parameter("ntrl_init_model",        INT, false, true, 0, 2);
   add_parameter("ntrl_all",               INT, true, true, 2, 256);
   add_parameter("ntrl_mutation_rate",     DBL, true, true, 0, 1);
   add_parameter("ntrl_mutation_model",    INT, true, true, 0, 2);
@@ -131,8 +130,8 @@ bool TProtoNeutralGenes::setParameters ()
   }
   default:
   {
-    error("wrong parameter value for parameter \"ntrl_mutation_model\", max is 2\n");
-    break; //should return false
+    return error("wrong parameter value for parameter \"ntrl_mutation_model\", max is 2\n");
+    break;
   }
   }
   //special case:
@@ -396,8 +395,6 @@ TTNeutralGenes* TProtoNeutralGenes::hatch ()
 // ----------------------------------------------------------------------------------------
 inline void TProtoNeutralGenes::inherit_free (sex_t SEX, unsigned char* seq, const unsigned char** parent)
 {
-  //  cout << "TProtoNeutralGenes::inherit_free\n";
-
   for(unsigned int i = 0; i < _locus_num; ++i)
     seq[i] = parent[RAND::RandBool()][i];
 }
@@ -579,7 +576,7 @@ TTNeutralGenes_byte::~TTNeutralGenes_byte()
 void TTNeutralGenes_byte::init ()
 {
   if(_sequence != NULL)
-    fatal("TTNeutralGenes::init::_sequence is not NULL !\n");
+    fatal("TTNeutralGenes_byte::init::_sequence is not NULL !\n");
 
   //assume _ploidy = 2;
 
@@ -588,8 +585,8 @@ void TTNeutralGenes_byte::init ()
   _sequence[0] = new unsigned char[_myProto->get_locus_num()];
   _sequence[1] = new unsigned char[_myProto->get_locus_num()];
 
-  memset(_sequence[0], 1, _myProto->get_locus_num());
-  memset(_sequence[1], 1, _myProto->get_locus_num());
+  memset(_sequence[0], 0, _myProto->get_locus_num());
+  memset(_sequence[1], 0, _myProto->get_locus_num());
 
 }
 // ----------------------------------------------------------------------------------------
@@ -612,7 +609,7 @@ void TTNeutralGenes_byte::init_sequence ()
         else
           _sequence[i][j] = (unsigned char)RAND::Bernoulli(0.5);
       }
-  } else if (_myProto->get_init_model() == 3 ) {
+  } else if (_myProto->get_init_model() == 2 ) {
 
     memset(_sequence[0], 0, _myProto->get_locus_num());
     memset(_sequence[1], 0, _myProto->get_locus_num());
@@ -889,7 +886,7 @@ void TTNeutralGenesFH::write_PLINK ()
 {
 
   if(_FHLinkedTrait->get_allele_num() > 2)
-    fatal("PLINK file output for the neutral loci is only possible for di-allelic loci (for now)\n");
+    fatal("PLINK file output for the neutral loci is only possible for di-allelic loci\n");
 
 
   unsigned int ploidy   = _FHLinkedTrait->get_ploidy();
@@ -1067,7 +1064,7 @@ void TTNeutralGenesFH::write_FSTAT ()
 
   if(!FILE) fatal("could not open FSTAT output file!!\n");
 
-  FILE<<patchNbr<<" "<< nb_locus + 4 <<" "<<nb_all<<" "<<position<<"\n";
+  FILE<<patchNbr<<" "<< nb_locus + FSTAT_EXTRA_INFO_LOCI <<" "<<nb_all<<" "<<position<<"\n";
 
   for (unsigned int i = 0; i < nb_locus; ++i)
     FILE<<"loc"<<i+1<<"\n";
@@ -1282,6 +1279,9 @@ void TTNeutralGenesFH::FHread (string& filename)
   TTrait* trait;
   int lnbr = nloci_infile +2; //line counter
 
+  unsigned int *loc_all0 = new unsigned int[nb_locus];
+  unsigned int *loc_all1 = new unsigned int[nb_locus];
+
   while(FILE>>patch) {
 
     if(FILE.bad()) {
@@ -1293,9 +1293,6 @@ void TTNeutralGenesFH::FHread (string& filename)
 
     //check patch value
     if(patch > patchNbr) fatal("found an illegal patch identifier in FSTAT file (%i) at line %i",patch, lnbr);
-
-    unsigned int *loc_all0 = new unsigned int[nb_locus];
-    unsigned int *loc_all1 = new unsigned int[nb_locus];
 
     for(unsigned int i = 0; i < nb_locus; ++i) {
       FILE>>genot;
@@ -1380,12 +1377,12 @@ allele value 0 is not allowed!\n*** Please check the input file.\n", lnbr, i+1, 
 
     _pop->getPatch(patch-1)->add(sex_t(sex), agex, ind);
 
-    delete [] loc_all0;
-    delete [] loc_all1;
-
     lnbr++;
 
   }
+
+  delete [] loc_all0;
+  delete [] loc_all1;
 
   FILE.close();
 
@@ -2070,7 +2067,11 @@ void TTNeutralGenesSH::init()
 
   _is_diallelic_bitstring = (_SHLinkedTrait->get_allele_num() == 2);
 
-  allocateTables(_SHLinkedTrait->get_locus_num(),_SHLinkedTrait->get_allele_num());
+  // For diallelic bitstring, defer DataTable allocation.
+  // setFstat_bitstring() computes F-stats in streaming mode without DataTables.
+  // Other stat methods (fstat2, fstWC, etc.) will trigger lazy allocation if needed.
+  if (!_is_diallelic_bitstring)
+    allocateTables(_SHLinkedTrait->get_locus_num(),_SHLinkedTrait->get_allele_num());
 }
 // ----------------------------------------------------------------------------------------
 // setStatsRecorders
@@ -2080,95 +2081,96 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
 #ifdef _DEBUG_
   message("-TTNeutralGenesSH::setStatRecorders ");
 #endif
-  if(token == "coa") {
-
-    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
-    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
-
-    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
-    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
-
-  } else if(token == "adlt.coa") {
-
-    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
-    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
-
-  } else if(token == "off.coa") {
-
-    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
-    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
-
-  } else if(token == "adlt.coa.persex") {
-
-    add("Female Theta      (adult)","adlt.theta",ADULTS,0,0,
-        &TTNeutralGenesSH::getMeanTheta, 0, 0, &TTNeutralGenesSH::setAdults_Theta);
-    add("Female Theta      (adult)","adlt.thetaFF",ADULTS,0,0,&TTNeutralGenesSH::getTheta_FF,0,0,0);
-    add("Male Theta        (adult)","adlt.thetaMM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_MM,0,0,0);
-    add("Female-Male Theta (adult)","adlt.thetaFM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_FM,0,0,0);
-
-  } else if(token == "adlt.coa.within") {
-
-    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaWithin);
-
-  } else if(token == "off.coa.within") {
-
-    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
-        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaWithin);
-
-  } else if(token == "adlt.coa.between") {
-
-    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,
-        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setAdultsCoaBetween);
-
-  } else if(token == "off.coa.between") {
-
-    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,
-        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setOffsprgCoaBetween);
-
-  } else if(token == "coa.matrix") {
-
-    setCoaMatrixRecorders(OFFSPRG, 3);
-    setCoaMatrixRecorders(ADULTS, 3);
-
-  } else if(token == "off.coa.matrix") {
-
-    setCoaMatrixRecorders(OFFSPRG, 3);
-
-  } else if(token == "adlt.coa.matrix") {
-
-    setCoaMatrixRecorders(ADULTS, 3);
-
-  } else if(token == "coa.matrix.within") {
-
-    setCoaMatrixRecorders(OFFSPRG, 1);
-    setCoaMatrixRecorders(ADULTS, 1);
-
-  } else if(token == "off.coa.matrix.within") {
-
-    setCoaMatrixRecorders(OFFSPRG, 1);
-
-  } else if(token == "adlt.coa.matrix.within") {
-
-    setCoaMatrixRecorders(ADULTS, 1);
-
-  } else if(token == "sibcoa") {
-
-    add("Proportion of full-sib offspring","prop.fsib",OFFSPRG,0,0,
-        0,&TTNeutralGenesSH::getSibProportions,0,&TTNeutralGenesSH::setSibStats);
-    add("Proportion of paternal half-sib ","prop.phsib",OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibProportions,0,0);
-    add("Proportion of maternal half-sib ","prop.mhsib",OFFSPRG,2,0,0, &TTNeutralGenesSH::getSibProportions,0,0);
-    add("Proportion of non-sib offspring ","prop.nsib",OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibProportions,0,0);
-    add("Coancestry of full-sib offspring","coa.fsib",OFFSPRG,0,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
-    add("Coancestry of paternal half-sib ","coa.phsib",OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
-    add("Coancestry of maternal half-sib ","coa.mhsib",OFFSPRG,2,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
-    add("Coancestry of non-sib offspring ","coa.nsib",OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
-
-  } else if (token == "ntrl.freq") {
+//  if(token == "coa") {
+//
+//    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
+//    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+//
+//    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
+//    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+//
+//  } else if(token == "adlt.coa") {
+//
+//    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaMatrix);
+//    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+//
+//  } else if(token == "off.coa") {
+//
+//    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaMatrix);
+//    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,&TTNeutralGenesSH::getMeanAlpha,0,0,0);
+//
+//  } else if(token == "adlt.coa.persex") {
+//
+//    add("Female Theta      (adult)","adlt.theta",ADULTS,0,0,
+//        &TTNeutralGenesSH::getMeanTheta, 0, 0, &TTNeutralGenesSH::setAdults_Theta);
+//    add("Female Theta      (adult)","adlt.thetaFF",ADULTS,0,0,&TTNeutralGenesSH::getTheta_FF,0,0,0);
+//    add("Male Theta        (adult)","adlt.thetaMM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_MM,0,0,0);
+//    add("Female-Male Theta (adult)","adlt.thetaFM",ADULTS,0,0,&TTNeutralGenesSH::getTheta_FM,0,0,0);
+//
+//  } else if(token == "adlt.coa.within") {
+//
+//    add("Wtn Patch Coancestry   (adult)","adlt.theta",ADULTS,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setAdultsCoaWithin);
+//
+//  } else if(token == "off.coa.within") {
+//
+//    add("Wtn Patch Coancestry (offsprg)","off.theta",OFFSPRG,0,0,
+//        &TTNeutralGenesSH::getMeanTheta,0,0,&TTNeutralGenesSH::setOffsprgCoaWithin);
+//
+//  } else if(token == "adlt.coa.between") {
+//
+//    add("Btn Patch Coancestry   (adult)","adlt.alpha",ADULTS,0,0,
+//        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setAdultsCoaBetween);
+//
+//  } else if(token == "off.coa.between") {
+//
+//    add("Btn Patch Coancestry (offsprg)","off.alpha",OFFSPRG,0,0,
+//        &TTNeutralGenesSH::getMeanAlpha,0,0,&TTNeutralGenesSH::setOffsprgCoaBetween);
+//
+//  } else if(token == "coa.matrix") {
+//
+//    setCoaMatrixRecorders(OFFSPRG, 3);
+//    setCoaMatrixRecorders(ADULTS, 3);
+//
+//  } else if(token == "off.coa.matrix") {
+//
+//    setCoaMatrixRecorders(OFFSPRG, 3);
+//
+//  } else if(token == "adlt.coa.matrix") {
+//
+//    setCoaMatrixRecorders(ADULTS, 3);
+//
+//  } else if(token == "coa.matrix.within") {
+//
+//    setCoaMatrixRecorders(OFFSPRG, 1);
+//    setCoaMatrixRecorders(ADULTS, 1);
+//
+//  } else if(token == "off.coa.matrix.within") {
+//
+//    setCoaMatrixRecorders(OFFSPRG, 1);
+//
+//  } else if(token == "adlt.coa.matrix.within") {
+//
+//    setCoaMatrixRecorders(ADULTS, 1);
+//
+//  } else if(token == "sibcoa") {
+//
+//    add("Proportion of full-sib offspring","prop.fsib",OFFSPRG,0,0,
+//        0,&TTNeutralGenesSH::getSibProportions,0,&TTNeutralGenesSH::setSibStats);
+//    add("Proportion of paternal half-sib ","prop.phsib",OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibProportions,0,0);
+//    add("Proportion of maternal half-sib ","prop.mhsib",OFFSPRG,2,0,0, &TTNeutralGenesSH::getSibProportions,0,0);
+//    add("Proportion of non-sib offspring ","prop.nsib",OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibProportions,0,0);
+//    add("Coancestry of full-sib offspring","coa.fsib",OFFSPRG,0,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
+//    add("Coancestry of paternal half-sib ","coa.phsib",OFFSPRG,1,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
+//    add("Coancestry of maternal half-sib ","coa.mhsib",OFFSPRG,2,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
+//    add("Coancestry of non-sib offspring ","coa.nsib",OFFSPRG,3,0,0,&TTNeutralGenesSH::getSibCoaMeans,0,0);
+//
+//  } else
+  if (token == "ntrl.freq") {
 
     setFreqRecorders(OFFSPRG);
     setFreqRecorders(ADULTS);
@@ -2193,11 +2195,11 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
     //
     //    setFreqRecordersPerPatch(ADULTS);
 
-  } else if(token == "offsprgfstat" || token == "off.fstat") {
+  } else if(token == "off.fstat") {
 
     setFstatRecorders(OFFSPRG);
 
-  } else if(token == "adultfstat" || token == "adlt.fstat") {
+  } else if(token == "adlt.fstat") {
 
     setFstatRecorders(ADULTS);
 
@@ -2205,17 +2207,17 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
 
     setFstatRecorders(ALL);
 
-  } else if(token == "off.fstat2") {
-
-    setFstat2Recorders(OFFSPRG);
-
-  } else if(token == "adlt.fstat2") {
-
-    setFstat2Recorders(ADULTS);
-
-  } else if(token == "fstat2") {
-
-    setFstat2Recorders(ALL);
+//  } else if(token == "off.fstat2") {
+//
+//    setFstat2Recorders(OFFSPRG);
+//
+//  } else if(token == "adlt.fstat2") {
+//
+//    setFstat2Recorders(ADULTS);
+//
+//  } else if(token == "fstat2") {
+//
+//    setFstat2Recorders(ALL);
 
   } else if(token == "fstWC" || token == "fstatWC") {
 
@@ -2328,59 +2330,59 @@ bool TTNeutralGenesSH::setStatRecorders(std::string& token)
 // ----------------------------------------------------------------------------------------
 // setCoaMatrixRecorders
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenesSH::setCoaMatrixRecorders (age_t AGE, unsigned char dim)
-{
-  std::ostringstream name, sub_name;
-
-  void (TTNeutralGenesSH::* setter) () = (AGE == ADULTS ?
-      ( dim & 3 ? &TTNeutralGenesSH::setAdultsCoaMatrix :
-          dim & 2 ? &TTNeutralGenesSH::setAdultsCoaBetween :
-              &TTNeutralGenesSH::setAdultsCoaWithin ) :
-              ( dim & 3 ? &TTNeutralGenesSH::setOffsprgCoaMatrix :
-                  dim & 2 ? &TTNeutralGenesSH::setOffsprgCoaBetween :
-                      &TTNeutralGenesSH::setOffsprgCoaWithin) );
-
-  const char *prefix = (AGE == ADULTS ? "adlt." : "off.");
-
-  unsigned int nbpatch =  _pop->getPatchNbr();
-  unsigned int scale = (unsigned int)pow(10.0, (int)log10((float)nbpatch) + 1);
-
-  if(dim & 1) {
-    name<<"Wtn Patch Coancestry ("<<prefix<<")";
-    sub_name<< prefix << "theta";
-    add(name.str(), sub_name.str(),  AGE,0, 0, &TTNeutralGenesSH::getMeanTheta, 0, 0, setter);
-    name.str("");
-    sub_name.str("");
-  }
-  if(dim & 2){
-    name<<"Btn Patch Coancestry ("<<prefix<<")";
-    sub_name<< prefix << "alpha";
-    add(name.str(), sub_name.str(),  AGE, 0, 0, &TTNeutralGenesSH::getMeanAlpha, 0, 0, (!(dim&1) ? setter : 0) );
-    name.str("");
-    sub_name.str("");
-  }
-  if(dim & 1) {
-    for(unsigned int i = 0; i < nbpatch; ++i) {
-      name<<"coancestry "<<i+1<<"."<<i+1;
-      sub_name<< prefix << "coa" << i+1 << "." << i+1;
-      add(name.str(), sub_name.str(),  AGE, i*scale + i, 0, 0, &TTNeutralGenesSH::getCoa, 0, 0);
-      name.str("");
-      sub_name.str("");
-    }
-  }
-  if(dim & 2){
-    for(unsigned int i = 0; i < nbpatch; ++i) {
-      for(unsigned int j = i+1; j < nbpatch; ++j) {
-        name<<"coancestry "<<i+1<< "." <<j+1;
-        sub_name<< prefix << "coa" << i+1 << "." << j+1;
-        add(name.str(), sub_name.str(),  AGE, i*scale + j, 0, 0, &TTNeutralGenesSH::getCoa, 0, 0);
-        name.str("");
-        sub_name.str("");
-      }
-    }
-  }
-
-}
+//void TTNeutralGenesSH::setCoaMatrixRecorders (age_t AGE, unsigned char dim)
+//{
+//  std::ostringstream name, sub_name;
+//
+//  void (TTNeutralGenesSH::* setter) () = (AGE == ADULTS ?
+//      ( dim & 3 ? &TTNeutralGenesSH::setAdultsCoaMatrix :
+//          dim & 2 ? &TTNeutralGenesSH::setAdultsCoaBetween :
+//              &TTNeutralGenesSH::setAdultsCoaWithin ) :
+//              ( dim & 3 ? &TTNeutralGenesSH::setOffsprgCoaMatrix :
+//                  dim & 2 ? &TTNeutralGenesSH::setOffsprgCoaBetween :
+//                      &TTNeutralGenesSH::setOffsprgCoaWithin) );
+//
+//  const char *prefix = (AGE == ADULTS ? "adlt." : "off.");
+//
+//  unsigned int nbpatch =  _pop->getPatchNbr();
+//  unsigned int scale = (unsigned int)pow(10.0, (int)log10((float)nbpatch) + 1);
+//
+//  if(dim & 1) {
+//    name<<"Wtn Patch Coancestry ("<<prefix<<")";
+//    sub_name<< prefix << "theta";
+//    add(name.str(), sub_name.str(),  AGE,0, 0, &TTNeutralGenesSH::getMeanTheta, 0, 0, setter);
+//    name.str("");
+//    sub_name.str("");
+//  }
+//  if(dim & 2){
+//    name<<"Btn Patch Coancestry ("<<prefix<<")";
+//    sub_name<< prefix << "alpha";
+//    add(name.str(), sub_name.str(),  AGE, 0, 0, &TTNeutralGenesSH::getMeanAlpha, 0, 0, (!(dim&1) ? setter : 0) );
+//    name.str("");
+//    sub_name.str("");
+//  }
+//  if(dim & 1) {
+//    for(unsigned int i = 0; i < nbpatch; ++i) {
+//      name<<"coancestry "<<i+1<<"."<<i+1;
+//      sub_name<< prefix << "coa" << i+1 << "." << i+1;
+//      add(name.str(), sub_name.str(),  AGE, i*scale + i, 0, 0, &TTNeutralGenesSH::getCoa, 0, 0);
+//      name.str("");
+//      sub_name.str("");
+//    }
+//  }
+//  if(dim & 2){
+//    for(unsigned int i = 0; i < nbpatch; ++i) {
+//      for(unsigned int j = i+1; j < nbpatch; ++j) {
+//        name<<"coancestry "<<i+1<< "." <<j+1;
+//        sub_name<< prefix << "coa" << i+1 << "." << j+1;
+//        add(name.str(), sub_name.str(),  AGE, i*scale + j, 0, 0, &TTNeutralGenesSH::getCoa, 0, 0);
+//        name.str("");
+//        sub_name.str("");
+//      }
+//    }
+//  }
+//
+//}
 // ----------------------------------------------------------------------------------------
 // setFreqRecorders
 // ----------------------------------------------------------------------------------------
@@ -2450,24 +2452,24 @@ void TTNeutralGenesSH::setFstatRecorders (age_t AGE)
 // ----------------------------------------------------------------------------------------
 // setFstatRecorders
 // ----------------------------------------------------------------------------------------
-void TTNeutralGenesSH::setFstat2Recorders (age_t AGE)
-{
-  if(AGE & OFFSPRG) {
-    add("Ho     (offsprg)","off.ho2",OFFSPRG,0,0,&TTNeutralGenesSH::getHo,0,0,
-        &TTNeutralGenesSH::setOffsprgFstat2);
-    add("Hs-Nei (offsprg)","off.hsnei2",OFFSPRG,0,0,&TTNeutralGenesSH::getHsnei,0,0,0);
-    add("Ht-Nei (offsprg)","off.htnei2",OFFSPRG,0,0,&TTNeutralGenesSH::getHtnei,0,0,0);
-    add("Fst    (offsprg)","off.fst2",OFFSPRG,0,0,&TTNeutralGenesSH::getFst,0,0,0);
-  }
-
-  if(AGE & ADULTS) {
-    add("Ho       (adult)","adlt.ho2",ADULTS,0,0,&TTNeutralGenesSH::getHo,0,0,
-        &TTNeutralGenesSH::setAdultsFstat2);
-    add("Hs-Nei   (adult)","adlt.hsnei2",ADULTS,0,0,&TTNeutralGenesSH::getHsnei,0,0,0);
-    add("Ht-Nei   (adult)","adlt.htnei2",ADULTS,0,0,&TTNeutralGenesSH::getHtnei,0,0,0);
-    add("Fst      (adult)","adlt.fst2",ADULTS,0,0,&TTNeutralGenesSH::getFst,0,0,0);
-  }
-}
+//void TTNeutralGenesSH::setFstat2Recorders (age_t AGE)
+//{
+//  if(AGE & OFFSPRG) {
+//    add("Ho     (offsprg)","off.ho2",OFFSPRG,0,0,&TTNeutralGenesSH::getHo,0,0,
+//        &TTNeutralGenesSH::setOffsprgFstat2);
+//    add("Hs-Nei (offsprg)","off.hsnei2",OFFSPRG,0,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+//    add("Ht-Nei (offsprg)","off.htnei2",OFFSPRG,0,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+//    add("Fst    (offsprg)","off.fst2",OFFSPRG,0,0,&TTNeutralGenesSH::getFst,0,0,0);
+//  }
+//
+//  if(AGE & ADULTS) {
+//    add("Ho       (adult)","adlt.ho2",ADULTS,0,0,&TTNeutralGenesSH::getHo,0,0,
+//        &TTNeutralGenesSH::setAdultsFstat2);
+//    add("Hs-Nei   (adult)","adlt.hsnei2",ADULTS,0,0,&TTNeutralGenesSH::getHsnei,0,0,0);
+//    add("Ht-Nei   (adult)","adlt.htnei2",ADULTS,0,0,&TTNeutralGenesSH::getHtnei,0,0,0);
+//    add("Fst      (adult)","adlt.fst2",ADULTS,0,0,&TTNeutralGenesSH::getFst,0,0,0);
+//  }
+//}
 
 // ----------------------------------------------------------------------------------------
 // setFstatWCRecorders

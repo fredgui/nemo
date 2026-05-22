@@ -1,10 +1,9 @@
-/** $Id: MPImanager.cc,v 1.9 2018/09/12 12:15:48 fred Exp $
+/**
  *
  *  @file MPImanager.cc
  *  Nemo2
  *
- *  Copyright (C) 2006-2023 Jacques Rougemont, Frederic Guillaume
- *   guillaume.fred@gmail.com
+ *  Copyright (C) 2006-2026 Jacques Rougemont, Frederic Guillaume
  *
  *   This file is part of Nemo
  *

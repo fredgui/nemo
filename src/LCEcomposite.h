@@ -1,10 +1,9 @@
-/**  $Id: LCEcomposite.h,v 1.14 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file LCEcomposite.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -52,15 +51,18 @@ class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Dis
 
 
   /**Patch-specific growth rates.*/
-  double *_growthRates;
-    
+  TMatrix _growthRates;
+
+  // EXPONENTIAL GROWTH PARAMETERS:
   /**Recorder of original patch sizes used to compute future sizes depending on growth rate model.*/
-  TMatrix _NatT0;
+  TMatrix _N_at_T0;
+  /**Starting time of the growing phase, can be reset by a parameter update.*/
+  unsigned int _T0_exp_growth;
 
 protected: //so that the derived class can use these function pointers
 
   /**Maximum size of a patch after colonisation.*/
-  int _num_colonizers;
+  TMatrix _num_colonizers;
 
   /**Which part of the population is dispersing its gametes.*/
   sex_t _dispersing_sex;
@@ -75,7 +77,7 @@ public:
   
   LCE_Breed_Disperse();
   
-  virtual ~LCE_Breed_Disperse (){if(_growthRates) delete [] _growthRates;}
+  virtual ~LCE_Breed_Disperse (){}
   
   void do_breed_disperse                ();
   void do_breed_disperse_propagule      ();
@@ -85,21 +87,23 @@ public:
   
   unsigned int numFemOffspring              (Patch *patch)
   {
-    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)//to avoid choosing a local female when there is none
-      return 0;
-    else
+//    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)//to avoid choosing a local female when there is none
+//      return 0;
+//    else
       return (this->*_get_patchFecundity)(patch, FEM);
   }
   
   /**The number of females produced in case a max number of colonizers was specified.*/
   unsigned int numFemOffspring_colonizers   (Patch *patch)
   {
-    if(patch->get_isExtinct()) {
+    if(patch->isEmpty()) {
 //      //check if only one sex sends gametes around, capturing the case of pollen dispersal
 //      if(_dispersing_sex != FEM)
 //        return 0;
 //      else
-        return _num_colonizers; 
+
+      return _num_colonizers.get(1, patch->getID()); // Females on second row
+
     } else
       return (this->*_get_patchFecundity)(patch, FEM);
   }
@@ -114,20 +118,20 @@ public:
   { //return 0 if only males gametes migrate and there is no females in the patch
     //to avoid choosing a local female when there is none
     //(we assume it doesn't make sense to have only female gametes migrating)
-    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)
-      return 0;
-    else
+//    if (patch->size(FEM, ADLTx) == 0 && _dispersing_sex != FEM)
+//      return 0;
+//    else
       return (this->*_get_patchFecundity)(patch, MAL);
   }
   
   unsigned int numMalOffspring_random_colonizers (Patch *patch)
   {
-    if(patch->get_isExtinct()) {
+    if(patch->isEmpty()) {
 //      //check if only one sex sends gametes around, capturing the case of pollen dispersal
 //      if(_dispersing_sex != FEM)
 //        return 0;
 //      else
-        return _num_colonizers; 
+        return _num_colonizers.get(0, patch->getID()); // Males on first row
     } else
       return (this->*_get_patchFecundity)(patch, MAL);
   }
@@ -143,7 +147,7 @@ public:
   unsigned int logisticGrowth (Patch* patch, sex_t SEX) 
   {
     double K = (double)patch->get_K(SEX);
-    double r = _growthRates[ patch->getID() ];
+    double r = _growthRates.get(0, patch->getID());
     double N = (double)patch->size(ADLTx);
     if( K <= N )
       return K;

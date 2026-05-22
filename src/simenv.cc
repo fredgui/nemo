@@ -1,9 +1,9 @@
-/**  $Id: simenv.cc,v 1.15 2018/09/28 14:56:52 fred Exp $
+/**
  *
  *  @file simenv.cc
  *  Nemo2
  *
- *   Copyright (C) 2025 Frederic Guillaume
+ *   Copyright (C) 2025-2026 The Authors
  *
  *   This file is part of Nemo
  *

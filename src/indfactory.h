@@ -1,10 +1,9 @@
-/** $Id: indfactory.h,v 1.9 2016-10-31 14:41:15 fred Exp $
+/**
 *
 *  @file indfactory.h
 *  Nemo2
 *
-*  Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*  Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

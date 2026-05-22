@@ -3,8 +3,7 @@
  *  @file ttquanti_epistasis.cc
  *  Nemo2
  *
- *   Copyright (C) 2023 Champak Beherovalu, Frederic Guillaume
- *   guillaume.fred@gmail.com
+ *   Copyright (C) 2023-2026 Champak Beherovalu, Frederic Guillaume
  *
  *   This file is part of Nemo
  *

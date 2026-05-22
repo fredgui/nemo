@@ -2,8 +2,7 @@
  *  @file ttneutralgenes_bitstring.h
  *  Nemo2
  *
- *   Copyright (C) 2026 Frederic Guillaume
- *   frederic.guillaume@helsinki.fi
+ *   Copyright (C) 2026 The Authors
  *
  *   This file is part of Nemo
  *

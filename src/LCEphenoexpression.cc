@@ -2,7 +2,7 @@
  *  @file LCEphenoexpression.cc
  *  Nemo2
  *
- *   Copyright (C) 2023-2024 Max Schmid, Frederic Guillaume
+ *   Copyright (C) 2023-2026 Max Schmid, Frederic Guillaume
  *
  *   This file is part of Nemo
  *

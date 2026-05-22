@@ -2,8 +2,7 @@
  *  @file ttneutralgenes_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2026 Frederic Guillaume
- *   frederic.guillaume@helsinki.fi
+ *   Copyright (C) 2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -67,7 +66,7 @@ void TTNeutralGenes_bitstring::init_sequence ()
       _sequence[1][i] = RAND::RandBool();
     }
 
-  } else if (_myProto->get_init_model() == 3) {
+  } else if (_myProto->get_init_model() == 2) {
 
     _sequence[0].reset();
     _sequence[1].reset();

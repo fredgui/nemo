@@ -1,26 +1,35 @@
 CHANGELOG
 -=========================================================================-
-N E M O v2.4.0 [20 Mar 2026]
+N E M O v2.4.0 rc1 [18 May 2026]
 
 ADD: epistatic model for quantitative trait loci (multi-linear model)
 ADD: sparse epistatic network specification via quanti_epistatic_network
 ADD: bitstring epistasis trait classes for diallelic QTL
+ADD: liability trait for the quantitative trait(s) with plasticity and 
+     multiple thresholds, sygmoid response (evolving)
 ADD: phenotypic plasticity for the quantitative trait(s) (evolving)
 ADD: variable pleiotropy of quantitative trait loci; multiple traits can
-     be modelled with or without pleiotropy, pleiotropy can vary among loci
-ADD: plink file output for di-allelic QTL and neutral SNPs
-ADD: option to model di-allelic QTLs on bitstring
+     be modelled with or without pleiotropy, pleiotropy can vary among loci,
+     allows for modular genotype-phenotype maps
+ADD: genotyper and population sampler to save genotype file with markers
+     from multiple traits, filetered be MAF, for sampled individuals
+ADD: PLINK file output for di-allelic QTL and neutral SNPs
+ADD: option to model di-allelic QTLs on bitstring (default) or bytes
 ADD: bitstring encoding for diallelic neutral loci (TTNeutralGenes_bitstring)
 ADD: linear, disruptive, and truncation selection models with shared
      offset parameter
 ADD: trait index mapping in selection_trait_dimension for gaussian and
      quadratic selection models
 ADD: exponential growth rate to LCE breed_disperse, breed_selection_disperse
+ADD: linked-sequential parameters with values specified as [v1 v2 v3] will be
+     substituted in sync with each other; handled together in filename count
+ADD: comma-separated form for parameter substitution sets in filenames, 
+     syntax: `%'[a,bbbb,cc,ddd]'N` for Nth sequential parameter
+ADD: matrix() macro has "fill_by=" option with 'row/col' arguments
 
 MOD: Wright-Fisher populations available with selection, and optimized
-MOD: refactored selection_offset into setSelectionOffset() helper with
-     value validation; clamp negative fitness in linear selection model
-MOD: optimized bitstring operations with hardware POPCNT support
+MOD: optimized bitstring operations with hardware POPCNT support (available
+     to all bitwise trait architectures)
 MOD: optimized deleterious mutation bitstring operations (fused set_value,
      sparse iteration for viability and allele frequency stats)
 MOD: optimized neutral marker stat recorders for bitstring implementation

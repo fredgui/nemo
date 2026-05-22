@@ -1,10 +1,9 @@
-/** $Id: paramsparser.cc,v 1.15 2018/09/12 12:17:21 fred Exp $
+/**
 *
 *  @file paramsparser.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -738,9 +737,9 @@ string ParamsParser::tempseq (const string& argstr)
 // ----------------------------------------------------------------------------------------
 string ParamsParser::matrix (const string& argstr)
 {
-  string syntax = "matrix(x, nrow, ncol)";
+  string syntax = "matrix(x, nrow, ncol, fill_by=row)";
 
-  int max_arg = 3, min_arg = 3;
+  int max_arg = 4, min_arg = 3;
 
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "matrix", syntax, false);
 
@@ -758,19 +757,39 @@ string ParamsParser::matrix (const string& argstr)
   if(elmnts.size() > nrow*ncol)
     fatal("matrix(): too many elements provided, got %i, must be rows*columns = %i\n", elmnts.size(), nrow*ncol);
 
+  // check filling option -------------
+
+  // ---- looking for the argument ----
+   auto has_fill_by = [] (const string& s) {return (s.find("fill_by=") != string::npos);};
+
+   auto argPos = find_if(macro_args.begin(), macro_args.end(), has_fill_by);
+
+   // Initialize fill mode default
+   string fill_mode = "row";
+
+   if( argPos != macro_args.end() )
+     fill_mode = getMacroParamValue(*argPos, "fill_by", syntax);
+
+   if (fill_mode != "row" && fill_mode != "col")
+     fatal("matrix(): invalid value for 'fill_by'. Must be 'row' or 'col'. Received: %s\n", fill_mode.c_str());
+
   // start writing the matrix into the output string
   string out("{");
 
-  for (unsigned int r = 0, e = 0; r < nrow; ++r) {
-
+  for (unsigned int r = 0; r < nrow; ++r) {
     out += "\n{";
 
-    for (unsigned int c = 0; c < ncol - 1 && e < elmnts.size(); ++c, ++e) {
+    for (unsigned int c = 0; c < ncol - 1; ++c) {
+
+      // Index calculation: e = row * ncol + col
+      size_t e = (size_t)(fill_mode == "row"? r * ncol + c : c * nrow + r);
 
       out += elmnts[e] + ",";
     }
-
-    out += elmnts[e++] + "}";
+    // Last element of the row
+    size_t e_last = (size_t)(fill_mode == "row"? r * ncol + (ncol - 1) :
+        (ncol - 1) * nrow + r);
+    out += elmnts[e_last] + "}";
 
   }
 

@@ -1,11 +1,10 @@
-/** $Id: ttwolbachia.cc,v 1.17 2016-10-31 14:37:18 fred Exp $
+/**
 *
 *
 *  @file ttwolbachia.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

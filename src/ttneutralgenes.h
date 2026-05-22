@@ -1,10 +1,9 @@
-/**  $Id: ttneutralgenes.h,v 1.21 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file ttneutralgenes.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2012 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -378,7 +377,7 @@ public:
   void    setFreqRecorders (age_t AGE);
   void    setFreqRecordersPerPatch (age_t AGE);
   void    setFstatRecorders (age_t AGE);
-  void    setFstat2Recorders (age_t AGE);
+//  void    setFstat2Recorders (age_t AGE);
   void    setFstatWCRecorders (age_t AGE);
   void    setCoaMatrixRecorders (age_t AGE, unsigned char dim);
   void    setFstMatrixRecorders (age_t AGE, unsigned char dim);
@@ -453,6 +452,10 @@ public:
   
   /**Computes the F-statistics following Nei & Chesser (1983).*/
   void   setFstat                 (age_t AGE);
+  /**Streaming F-stat computation for diallelic bitstring traits.
+     Processes loci in word-sized chunks (64 loci) to avoid allocating
+     per-patch x per-locus DataTables.*/
+  void   setFstat_bitstring       (age_t AGE);
   void   setOffsprgFstat          ()               {setFstat(OFFSPRG);}
   void   setAdultsFstat           ()               {setFstat(ADULTS);}
   double setHo                    (age_idx age_pos);
@@ -467,15 +470,17 @@ public:
   double getFis                   ()               {return _fis;}
   double getFit                   ()               {return _fit;}
   /**New version of Nei & Chesser.*/
-  void   setFstat2                 (age_t AGE);
-  void   setOffsprgFstat2          ()               {setFstat2(OFFSPRG);}
-  void   setAdultsFstat2           ()               {setFstat2(ADULTS);}
+//  void   setFstat2                 (age_t AGE);
+//  void   setOffsprgFstat2          ()               {setFstat2(OFFSPRG);}
+//  void   setAdultsFstat2           ()               {setFstat2(ADULTS);}
   deque<double> setHo2                    (age_idx age_pos);
   deque<double> setHs2                    (age_idx age_pos);
   deque<double> setHt2                    (age_idx age_pos);
   
   /**Computes the Weir & Cockerham (1984) Fstat values (Theta, F, and f).*/
   void   setFstatWeirCockerham    (age_t AGE);
+  /**Streaming W&C Fstat for diallelic bitstring traits.*/
+  void   setFstatWeirCockerham_bitstring (age_t AGE);
   void   setFstatWeirCockerham_MS   (age_t AGE);
   void   setOffspringFstatWeirCockerham()          {setFstatWeirCockerham(OFFSPRG);}
   void   setAdultsFstatWeirCockerham()             {setFstatWeirCockerham(ADULTS);}

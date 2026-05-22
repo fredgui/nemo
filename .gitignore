@@ -22,9 +22,11 @@ Makefile-mac
 *.sh
 !getVersion.sh
 
-# Doxygen
+# Doxygen & doc
 Doxyfile
 doxygen/
+doc/html/
+*.html
 
 # Release packaging (internal)
 archives/
@@ -35,8 +37,7 @@ readme.txt
 
 # Internal tests
 tests/
+examples/test/*
 
 # nemo-base specific
 CLAUDE.md
-changelog-machine-prep.txt
-bitstring-optimization-profiling/

@@ -1,10 +1,9 @@
-/**  $Id: bitstring.cc,v 1.7 2018/09/12 12:37:49 fred Exp $
+/**
 *
 *  @file bitstring.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

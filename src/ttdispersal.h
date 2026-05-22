@@ -1,10 +1,9 @@
-/**  $Id: ttdispersal.h,v 1.13 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file ttdispersal.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2014 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

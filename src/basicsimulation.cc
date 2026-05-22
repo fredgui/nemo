@@ -1,9 +1,9 @@
-/** $Id: basicsimulation.cc,v 1.20 2018/09/28 14:30:25 fred Exp $
+/**
 *
 *  @file basicsimulation.cc
 *  Nemo2
 *
-*  Copyright (C) 2006-2025 Frederic Guillaume
+*  Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -28,8 +28,10 @@
 #include <iostream>
 #include <sstream>
 #include <cmath>
+#include <set>
 #include "basicsimulation.h"
 #include "output.h"
+#include "tstring.h"
 
 extern MPIenv *_myenv;
 
@@ -256,26 +258,79 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
   vector<unsigned int> sequence; //stores the number of args of each sequence parameters
   vector<string> currSeqArg;
   vector<unsigned int> currSeqPos;
+  vector<bool>   currSeqIsLinked;
+  vector<string> currSeqNames;
   vector<string> currCombinArg;
   vector<unsigned int> currCombinPos;
   string NAME;
   string ARG;
   bool SEQUENCE = 0;
     
-  //find sequential and combinatorial parameters:
+  //pre-pass: detect and unwrap linked-sequential parameters written as 'name [v1 v2 v3]'.
+  //All such parameters share a single sequence dimension and must declare the same number of values.
+  set<string> linked_names;
+  unsigned int linked_N = 0;
+  string linked_first_name;
+
   for(Pit = initParams.begin(); Pit != initParams.end(); ++Pit) {
 
+    if(Pit->second.size() != 1) continue;
+    if(Pit->second[0].empty() || Pit->second[0][0] != '[') continue;
+
+    string val = Pit->second[0];
+    size_t close = val.find_last_of(']');
+    if(close == string::npos) {
+      fatal("linked-sequential parameter \"%s\" has unterminated '[' (closing ']' not found)\n",
+            Pit->first.c_str());
+    }
+    string body = val.substr(1, close - 1);
+    body = tstring::replaceChar(body, '\t', ' ');
+    body = tstring::replaceChar(body, '\n', ' ');
+
+    vector<string> tokens = tstring::splitExcludeEnclosedDelimiters(body, ' ');
+    vector<string> vals;
+    for(unsigned int k = 0; k < tokens.size(); ++k)
+      if(!tokens[k].empty()) vals.push_back(tokens[k]);
+
+    if(vals.empty()) {
+      fatal("linked-sequential parameter \"%s\" has no values inside '[ ]'\n", Pit->first.c_str());
+    }
+
+    if(linked_names.empty()) {
+      linked_N = vals.size();
+      linked_first_name = Pit->first;
+    } else if(vals.size() != linked_N) {
+      fatal("linked-sequential parameter \"%s\" has %u values, but \"%s\" set the group size to %u; "
+            "all linked-sequential parameters must share the same number of values\n",
+            Pit->first.c_str(), (unsigned)vals.size(), linked_first_name.c_str(), linked_N);
+    }
+
+    if(vals.size() == 1) {
+      warning("linked-sequential parameter \"%s\" has only one value; brackets have no effect\n",
+              Pit->first.c_str());
+    }
+
+    Pit->second = vals;
+    linked_names.insert(Pit->first);
+  }
+
+  //the linked group, if any, claims sequence[0] as the outer dimension.
+  if(!linked_names.empty()) {
+    sequence.push_back(linked_N);
+    num_seq_arg++;
+    RecNb *= linked_N;
+  }
+
+  //find combinatorial sequential parameters (every multi-value param not part of the linked group):
+  for(Pit = initParams.begin(); Pit != initParams.end(); ++Pit) {
+
+    if(linked_names.count(Pit->first)) continue;  //already counted as part of the linked group
+
     if(Pit->second.size() > 1) {
-      //fetch the number of the current sequence parameter:
       sequence.push_back(Pit->second.size());
       num_seq_arg++;
-      //increase the total number of simulations records:
       RecNb *= Pit->second.size();
-
-    } else if(Pit->second[0].find_first_of('[') != string::npos) {
-      //@TODO process true sequential arg
     }
-    
   }
   
   if(RecNb > 1)
@@ -286,18 +341,43 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
     //now build the simulation records with the right params!
     //the map 'param' will get all the params used for one simulation
     //it is then added to the list of simulations' parameters map
-    
-    SeqParam = 0;//used as index of the 'sequence' vector
-    
+
+    //all linked-sequential params share this position (they advance in lockstep as the outer dim)
+    unsigned int linked_pos = 0;
+    if(!linked_names.empty()) {
+      BlockSize = RecNb / sequence[0];
+      linked_pos = (i / BlockSize) % linked_N;
+    }
+
+    //SeqParam indexes the 'sequence' vector; start past the linked slot if any
+    SeqParam = (linked_names.empty() ? 0 : 1);
+
     for(Pit = initParams.begin(); Pit != initParams.end(); ++Pit) {
-      
+
+      //linked-sequential params: pick the value at the shared position and apply name expansion
+      if(linked_names.count(Pit->first)) {
+        ARG = Pit->second[linked_pos];
+        currSeqPos.push_back(linked_pos);
+        currSeqArg.push_back(ARG);
+        currSeqIsLinked.push_back(true);
+        currSeqNames.push_back(Pit->first);
+
+        if(ARG.find_first_of('%') != string::npos) {
+          if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+          paramsToExpand[Pit->first] = ARG;
+        } else
+          params[Pit->first] = ARG;
+
+        continue;
+      }
+
       if(!(Pit->first.compare("filename")==0) &&
          !(Pit->first.compare("stat")==0) &&
          !(Pit->first.compare("postexec_args")==0)) {
-        
+
         //get the number of arguments for the current parameter:
         ArgNb = Pit->second.size();
-        
+
         if(ArgNb > 1) {
           //the current param is a sequence param
           //increase the index of the sequence parameter
@@ -312,6 +392,8 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           //we store the argument position in its sequence and the actual argument string to build the filename:
           currSeqPos.push_back( seq_pos );
           currSeqArg.push_back(Pit->second[ seq_pos ]);
+          currSeqIsLinked.push_back(false);
+          currSeqNames.push_back(Pit->first);
           
           //assign the right argument to the parameter:
           //params[Pit->first] = Pit->second[ seq_pos ];
@@ -369,20 +451,17 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           
         params["postexec_args"] = ARG;
         
-//#ifdef NEMOSUB
         if(ARG.find_first_of('%') != string::npos)
           paramsToExpand["postexec_args"] = ARG;
-//#endif
-        
       }
     }
     
     if(SEQUENCE) { //perform expansion of param arguments containing the '%' marker
       
-      params["filename"] = setFilename(NAME, i+1, currSeqArg, currSeqPos, true);
-      
+      params["filename"] = setFilename(NAME, i+1, currSeqArg, currSeqPos, currSeqIsLinked, currSeqNames, true);
+
       for(param_iter = paramsToExpand.begin(); param_iter != paramsToExpand.end(); param_iter++)
-        params[param_iter->first] = setFilename(param_iter->second, i+1, currSeqArg, currSeqPos, false); 
+        params[param_iter->first] = setFilename(param_iter->second, i+1, currSeqArg, currSeqPos, currSeqIsLinked, currSeqNames, false);
     }
     
     //add all the params previously computed to the main simulation recorder list (of maps)
@@ -390,6 +469,8 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
     
     currSeqArg.clear();
     currSeqPos.clear();
+    currSeqIsLinked.clear();
+    currSeqNames.clear();
   }
   /*
    RecNb = 1;
@@ -406,6 +487,8 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
 string ParamManager::setFilename(string& fstring, unsigned int sim,
                                  vector<string>& args,
                                  vector<unsigned int>& arg_no,
+                                 vector<bool>& is_linked,
+                                 vector<string>& names,
                                  bool check_arg_no)
 {
   string out, tail, fmt;
@@ -414,14 +497,59 @@ string ParamManager::setFilename(string& fstring, unsigned int sim,
   unsigned int index, nstr_args = (pos != string::npos ? 1 : 0);
   bool add_sim_no = false;
   static bool has_warned = false;
-  
+  static bool has_warned_linked_skip = false;
+
   while(pos != string::npos)
     nstr_args += ( (pos = fstring.find('%', pos+1)) != string::npos);
-  
+
   if(check_arg_no && nstr_args < args.size()) {
-    if(!has_warned) warning("missing sequential arguments in filename parameter, adding simulation number to filename.\n");
-    has_warned = true;
-    add_sim_no = true;
+
+    //pre-scan the filename to find which 1-based %N indices are referenced
+    set<unsigned int> referenced;
+    string::size_type scan_pos = fstring.find_first_of('%');
+    while(scan_pos != string::npos) {
+      string scan_tail = fstring.substr(scan_pos + 1, string::npos);
+      unsigned int scan_index = 0;
+      stripFormatString(scan_tail, scan_index);
+      if(scan_index >= 1 && scan_index <= args.size())
+        referenced.insert(scan_index);
+      scan_pos = fstring.find('%', scan_pos + 1);
+    }
+
+    //count linked vs combinatorial slots, and how many of each are referenced
+    unsigned int n_linked = 0, n_combin = 0;
+    unsigned int referenced_linked = 0, referenced_combin = 0;
+    for(unsigned int k = 0; k < is_linked.size(); ++k) {
+      if(is_linked[k]) {
+        n_linked++;
+        if(referenced.count(k + 1)) referenced_linked++;
+      } else {
+        n_combin++;
+        if(referenced.count(k + 1)) referenced_combin++;
+      }
+    }
+
+    bool all_combin_covered = (referenced_combin == n_combin);
+    bool any_linked_covered = (referenced_linked >= 1);
+
+    if(n_linked > 0 && all_combin_covered && any_linked_covered) {
+      //only linked-sequential params are missing from the filename; skip auto-numbering
+      string omitted;
+      for(unsigned int k = 0; k < is_linked.size(); ++k) {
+        if(is_linked[k] && referenced.count(k + 1) == 0) {
+          if(!omitted.empty()) omitted += ", ";
+          omitted += names[k];
+        }
+      }
+      if(!has_warned_linked_skip)
+        warning("linked-sequential param(s) '%s' omitted in filename; filename will not be numbered.\n",
+                omitted.c_str());
+      has_warned_linked_skip = true;
+    } else {
+      if(!has_warned) warning("missing sequential arguments in filename parameter, adding simulation number to filename.\n");
+      has_warned = true;
+      add_sim_no = true;
+    }
   }
   
   pos = fstring.find_first_of('%');
@@ -523,14 +651,47 @@ string ParamManager::setArgString(string& fmt, string& arg, unsigned int arg_pos
   size_t pos = 0;
   
   if(fmt.size() != 0) {
-    
+
+    if(fmt[0] == '[') {
+      // comma-separated form: '[s1,s2,...]' -- no width, variable-length pieces
+      size_t close = fmt.find(']');
+      if(close == string::npos) {
+        error("syntax error in format string for filename parameter:\n");
+        fatal("enclosing ']' was not found\n");
+      }
+      string content = fmt.substr(1, close - 1);
+
+      // [+] keeps its meaning (position number) but unpadded since no width is given
+      if(content.compare("+") == 0) {
+        ostringstream ostr;
+        ostr << arg_pos + 1;
+        return ostr.str();
+      }
+
+      vector<string> pieces;
+      size_t start = 0, comma;
+      while((comma = content.find(',', start)) != string::npos) {
+        pieces.push_back(content.substr(start, comma - start));
+        start = comma + 1;
+      }
+      pieces.push_back(content.substr(start));
+
+      if(arg_pos >= pieces.size()) {
+        fatal("not enough comma-separated substrings in substitution string \"[%s]\": "
+              "got %u, need at least %u for sequential parameter values\n",
+              content.c_str(), (unsigned)pieces.size(), arg_pos + 1);
+      }
+
+      return pieces[arg_pos];
+    }
+
     if(fmt[0] == '.') {
       is_dotless = true;
       fmt = fmt.substr(1, string::npos);
     }
     
     if( !isdigit(fmt[0]) ) {
-      error("syntax error in format string for filename parameter:\n");
+      error("syntax error in format string for parameter substitution:\n");
       fatal("first character within \' \' must be a number\n");
     }
     
@@ -543,12 +704,20 @@ string ParamManager::setArgString(string& fmt, string& arg, unsigned int arg_pos
     if(fmt[0] == '[') {
       
       if( (pos = fmt.find(']')) == string::npos){
-        error("syntax error in format string for filename parameter:\n");
+        error("syntax error in format string for parameter substitution:\n");
         fatal("enclosing ']' was not found\n");
       }
       
       arg_str = fmt.substr(1, pos-1);
-      
+
+      // reject mixing the two forms: width digit + comma-separated list
+      if(arg_str.find(',') != string::npos) {
+        error("syntax error in format string for parameter substitution:\n");
+        fatal("comma-separated replacement list \"[%s]\" cannot be combined with a size specifier; "
+              "drop the leading width digit and use \"[%s]\" alone for variable-length pieces.\n",
+              arg_str.c_str(), arg_str.c_str());
+      }
+
       if(arg_str[0] == '+') {
         
         ostringstream ostr;
@@ -561,10 +730,10 @@ string ParamManager::setArgString(string& fmt, string& arg, unsigned int arg_pos
       } else {
         
         if (arg_str.size() < (arg_pos+1)*width) {
-          error("syntax error in format string for filename parameter:\n");
-          fatal("the number of characters within [ ] is not sufficient.\n");
+          error("syntax error in format string for parameter substitution:\n");
+          fatal("the number of characters in \"[%s]\" is not sufficient.\n", arg_str.c_str());
         }
-        
+
         for(unsigned int i = 0, start = arg_pos*width; i < width; i++)
           out += arg_str[start + i];
       }

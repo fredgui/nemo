@@ -1,10 +1,9 @@
-/**  $Id: ttdeletmutations_bitstring.h,v 1.18 2018/09/28 16:20:04 fred Exp $
+/**
 *
 *  @file ttdeletmutations_bitstring.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

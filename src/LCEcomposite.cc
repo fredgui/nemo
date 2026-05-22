@@ -1,10 +1,9 @@
-/**  $Id: LCEcomposite.cc,v 1.21 2018/09/12 12:37:49 fred Exp $
+/**
  *
  *  @file LCEcomposite.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -42,9 +41,8 @@
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::LCE_Breed_Disperse
 // ----------------------------------------------------------------------------------------
-LCE_Breed_Disperse::LCE_Breed_Disperse() : LifeCycleEvent("breed_disperse",""),_breed_disperse(0),
-_num_colonizers(0), _growthRates(0), _dispersing_sex(FEM), _make_offspring(0), _get_numFemOffspring(0),
-_get_numMalOffspring(0),_get_patchFecundity(0)
+LCE_Breed_Disperse::LCE_Breed_Disperse() : LifeCycleEvent("breed_disperse",""),_breed_disperse(0), _T0_exp_growth(0),
+_dispersing_sex(FEM), _make_offspring(0), _get_numFemOffspring(0),_get_numMalOffspring(0),_get_patchFecundity(0)
 {
   ParamUpdater<LCE_Breed_Disperse>* updater = new ParamUpdater<LCE_Breed_Disperse>(&LCE_Breed_Disperse::setParameters);
   
@@ -66,10 +64,59 @@ bool LCE_Breed_Disperse::setParameters ()
   
   if(!LCE_Disperse_base::setBaseParameters("breed_disperse")) return false;
   
-  _num_colonizers = (int)get_parameter_value("breed_disperse_colonizers");
-  
+  if(get_parameter("breed_disperse_colonizers")->isSet()) {
+    if(get_parameter("breed_disperse_colonizers")->isMatrix()) {
+
+      TMatrix tmp;
+
+      get_parameter("breed_disperse_colonizers")->getMatrix(&tmp);
+
+      if(tmp.nrows() > 2)
+        return error("breed_disperse_colonizers::matrix should have at most two rows, one for each sex\n");
+
+      if(tmp.ncols() > _npatch)
+        return error("breed_disperse_colonizers::matrix or array can have at most as many columns (elements) as the number of patches\n");
+
+      if(LCE_Breed_base::getMatingSystem() != 4
+          && LCE_Breed_base::getMatingSystem() != 5
+          && LCE_Breed_base::getMatingSystem() != 6) {
+
+        // only for mating systems with two sexes
+
+        _num_colonizers.reset(2, _npatch);
+
+        _num_colonizers.copy_recycle(tmp);
+
+      } else {
+        // mating system has one sex only
+
+        if(tmp.nrows() == 2)
+          return error("breed_disperse_colonizers::argument is a matrix with 2 rows when an array is expected, check parameter or the mating system.\n");
+
+        _num_colonizers.reset(1, _npatch);
+
+        _num_colonizers.copy_recycle(tmp);
+      }
+
+    } else {
+
+      if(LCE_Breed_base::getMatingSystem() != 4
+          && LCE_Breed_base::getMatingSystem() != 5
+          && LCE_Breed_base::getMatingSystem() != 6) {
+        // set sex-specific values in each patch
+        _num_colonizers.reset(2, _npatch, get_parameter_value("breed_disperse_colonizers"));
+
+      } else {
+        _num_colonizers.reset(1, _npatch, get_parameter_value("breed_disperse_colonizers"));
+      }
+    }
+
+  } else {
+    _num_colonizers.reset();
+
+  }
   //some default settings, reset below depending on mating system
-  _get_numFemOffspring = (_num_colonizers == -1 ?
+  _get_numFemOffspring = (_num_colonizers.length() == 0 ?
                           &LCE_Breed_Disperse::numFemOffspring : 
                           &LCE_Breed_Disperse::numFemOffspring_colonizers);
   _get_numMalOffspring = &LCE_Breed_Disperse::numMalOffspring_notrandom;
@@ -103,7 +150,7 @@ bool LCE_Breed_Disperse::setParameters ()
     
     _make_offspring = &LCE_Breed_Disperse::mate_random;
     
-    _get_numMalOffspring = (_num_colonizers == -1 ?
+    _get_numMalOffspring = (_num_colonizers.length() == 0 ?
                             &LCE_Breed_Disperse::numMalOffspring_random : 
                             &LCE_Breed_Disperse::numMalOffspring_random_colonizers);
     
@@ -172,7 +219,10 @@ bool LCE_Breed_Disperse::setParameters ()
     if(model > 3 && model < 8) //4 - 7: conditional logistic growth, fecundity growth
       return error("parameter \"mean_fecundity\" is needed with growth models 4 to 7 in LCE breed_disperse\n");
 
-  //growth rate
+  //growth rate ---------------------------------------------------------------
+
+  _growthRates.reset();
+
   if ((model > 1 && model < 6) || model == 8) {
     
     if(!_paramSet->isSet("breed_disperse_growth_rate")) {
@@ -181,8 +231,7 @@ bool LCE_Breed_Disperse::setParameters ()
 
     }
     
-    if(_growthRates) delete [] _growthRates;
-    _growthRates = new double [ _popPtr->getPatchNbr() ];
+    _growthRates.reset(1, _popPtr->getPatchNbr() );
     
     if(_paramSet->isMatrix("breed_disperse_growth_rate")) {
       
@@ -190,27 +239,22 @@ bool LCE_Breed_Disperse::setParameters ()
       
       _paramSet->getMatrix("breed_disperse_growth_rate", &tmp);
       
-      if(tmp.getNbCols() != _popPtr->getPatchNbr()){
-        return error("matrix argument to \"breed_disperse_growth_rate\" has wrong number of elements,\
-              must equal the number of patches.\n");
+      if(tmp.ncols() > _popPtr->getPatchNbr()){
+        return error("breed_disperse_growth_rate::number of elements in array must be < or = to the number of patches.\n");
       }
       
-      for (unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
-        _growthRates[i] = tmp.get(0, i);
-      }
-      
+      _growthRates.copy_recycle(tmp);
       
     } else { //not a matrix
       
-      _growthRates[0] = get_parameter_value("breed_disperse_growth_rate");
+      _growthRates.set_row(0, get_parameter_value("breed_disperse_growth_rate"));
       
-      for (unsigned int i = 1; i < _popPtr->getPatchNbr(); i++) {
-        _growthRates[i] = _growthRates[0];
-      }
     }
     
     if(model == 8) { //exponential growth
-      _NatT0.reset(1, _popPtr->getPatchNbr());
+      // reset counters
+      _N_at_T0.reset(1, _popPtr->getPatchNbr());
+      _T0_exp_growth = _popPtr->getCurrentGeneration();
     }
   }
   
@@ -256,6 +300,8 @@ void LCE_Breed_Disperse::do_breed_disperse()
   Patch* patch;
   unsigned int nfem, nmal;
   
+//  cout << endl;
+
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
     
     patch = _popPtr->getPatch(i);
@@ -265,6 +311,7 @@ void LCE_Breed_Disperse::do_breed_disperse()
     nfem = (this->* _get_numFemOffspring)(patch);
     nmal = (this->* _get_numMalOffspring)(patch);
 
+//    cout << ">>> patch "<<i<<" (size="<<patch->size(ADULTS)<<") nfem = "<<nfem<<"; nmal = "<<nmal<<endl;
     // we want the catch the cases with empty (extinct) patches to avoid hanging time
     if(patch->size(FEM, ADLTx) == 0) {
 
@@ -431,25 +478,26 @@ void LCE_Breed_Disperse::do_breed_disperse_propagule()
 // ----------------------------------------------------------------------------------------
 unsigned int LCE_Breed_Disperse::exponentialGrowth (Patch* patch, sex_t SEX)
 {
-  static unsigned int t0 = 0;
+//  static unsigned int t0 = 0;
   unsigned int idx = patch->getID();
   unsigned int cGen = _popPtr->getCurrentGeneration();
   unsigned int nGen;
   unsigned int N;
 
-  if(t0 == 0) { //mark starting generation of growth model, when first call (in first patch)
-    t0 = cGen; //cGen can be zero
+//  if(t0 == 0) { //mark starting generation of growth model, when first call (in first patch)
+//    t0 = cGen; //cGen can be zero
+//  }
+
+  if(_T0_exp_growth == cGen) { // that means we have just (re)set t0
+    _N_at_T0.set(0, idx, patch->size(SEX, ADULTS)); //record initial patch size
   }
 
-  if(t0 == cGen) { // that means we have just set t0, in some other patch probably
-    _NatT0.set(0, idx, patch->size(SEX, ADULTS)); //record initial patch size
-  }
+  // patch grows until K; a growth rate of 0 is interpreted as exponential growth is off
+  if(patch->size(SEX, ADULTS) < patch->get_K(SEX) && _growthRates.get(0,idx) != 0) {
 
-  if(patch->size(SEX, ADULTS) < patch->get_K(SEX)) {
+    nGen = cGen - _T0_exp_growth + 1; //we're calculating the size at time = t+1
 
-    nGen = cGen - t0 + 1; //we're calculating the size at time = t+1
-
-    N = _NatT0.get(0, idx)*exp(_growthRates[idx]*nGen);
+    N = _N_at_T0.get(0, idx)*exp(_growthRates.get(0,idx)*nGen);
 
   } else {
     N = patch->get_K(SEX);

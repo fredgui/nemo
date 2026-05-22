@@ -1,10 +1,9 @@
- /**  $Id: ttrait_with_map.cc,v 1.22 2018/09/28 16:14:13 fred Exp $
+/**
  *
  *  @file ttrait_with_map.cc
  *  Nemo2
  *
- *   Copyright (C) 2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2011-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -239,7 +238,7 @@ bool TTProtoWithMap::setGeneticMapParameters (string prefix, unsigned int numLoc
   if ( get_parameter(param_name)->isSet() ) {
     
     if(map_set) {
-      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n",param_name.c_str());
+      return error("A genetic map is already specified for trait \"%s\" while parameter \"%s\" is set.\n", prefix.c_str(), param_name.c_str());
     }
     
     get_parameter(param_name)->getMatrix(&tmp_matx);
@@ -1055,7 +1054,8 @@ void GeneticMap::setLookupTable(unsigned int idx)
   pre_offset = 0; post_offset = 0;
   for(unsigned int c = 0, stride = 0; c < _numChromosome; c++) {
     
-    cout<<"+++Chrm "<<c+1<<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"cM]):\n";
+    cout <<"+++Chrm "<<c+1<<" num loci: "<<_numLociPerChrsmPerTrait[idx][c]
+         <<" ("<<_perChrsmLength[c]<<" ["<<_resolution<<"*cM]):\n";
     cout << "Loc positions: [ ";
     
     for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c] && i < 101; ++i){
@@ -1068,17 +1068,21 @@ void GeneticMap::setLookupTable(unsigned int idx)
     pre_offset = -_chrsmFirstLocusPosition[c];
     offset = pre_offset + post_offset;
 
-    cout << "lookup table: [ ";
+    cout << "lookup table: (from first pos:"<<_chrsmFirstLocusPosition[c]+offset<<") [ ";
     
-    for(unsigned int cnt=0, i = _chrsmFirstLocusPosition[c]+offset; i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset && cnt < 100; ++i, ++cnt){
+    for(unsigned int cnt=0, i = _chrsmFirstLocusPosition[c]+offset;
+        i < _chrsmFirstLocusPosition[c]+_perChrsmLength[c]+offset && cnt < 100;
+        ++i, ++cnt){
       cout << _lociLookupTable[idx][i] << " " ;
     }
-    cout << "] (first 100 positions only)\n{position:locus} {";
+    cout << "] (first 100 positions only)\nlookup table: {position:locus} (first 100 + 100th) (offset = "<<offset<<", stride = "<<stride<<")\n   {";
     
-    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]-1; ++i) {
-      if( i < 100 || !(i % 100) ) cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";
+    for(unsigned int i = 0; i < _numLociPerChrsmPerTrait[idx][c]; ++i) {
+      if( i < 100 || !(i % 100) )
+        cout<<_locPositionsPerTrait[idx][i+stride]+offset<<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][i+stride]+offset]<<", ";
       if( i == 100) cout << "|>100) ";
     }
+    // last locus
     cout<<_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset
         <<":"<<_lociLookupTable[idx][_locPositionsPerTrait[idx][stride + _numLociPerChrsmPerTrait[idx][c]-1]+offset]<<"}\n";
     

@@ -1,10 +1,9 @@
-/**  $Id: updaterservices.cc,v 1.8 2015-07-13 08:52:58 fred Exp $
+/**
  *
  *  @file updaterservices.cc
  *  Nemo2
  *
- *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *

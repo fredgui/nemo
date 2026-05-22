@@ -1,10 +1,9 @@
-/** $Id: utils.cc,v 1.7 2018/09/28 16:14:00 fred Exp $
+/**
  *
  *  @file utils.cc
  *  Nemo2
  *
- *   Copyright (C) 2013 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2013-2026 The Authors
  *
  *   This file is part of Nemo
  *

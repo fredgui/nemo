@@ -1,10 +1,9 @@
-/**  $Id: ttrait.h,v 1.11 2018/09/28 16:14:13 fred Exp $
+/**
 *
 *  @file ttrait.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

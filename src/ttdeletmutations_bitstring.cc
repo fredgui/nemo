@@ -1,10 +1,9 @@
-/**  $Id: ttdeletmutations_bitstring.cc,v 1.29 2018/09/28 16:20:04 fred Exp $
+/**
  *
  *  @file ttdeletmutations_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -407,8 +406,23 @@ TTDeletMutations_bitstring* TProtoDeletMutations_bitstring::hatch ( )
 // ----------------------------------------------------------------------------------------
 inline void TProtoDeletMutations_bitstring::inherit_free (sex_t SEX, bitstring* seq, bitstring** parent)
 { 
-  for(unsigned int i = 0; i < _nb_locus; ) 
-    seq[i] = (bool)(*parent[RAND::RandBool()])[i];  
+//  for(unsigned int i = 0; i < _nb_locus; )
+//    seq[i] = (bool)(*parent[RAND::RandBool()])[i];
+
+  // Word-level random recombination: for each 64-bit word, generate a random mask
+  // offspring = (parent_chrom_a & mask) | (parent_chrom_b & ~mask)
+  size_t nwords = parent[0]->nb_words();
+
+  unsigned int first = RAND::RandBool();
+  const bitstring& seq0 = *parent[first];
+  const bitstring& seq1 = *parent[!first];
+
+  for (size_t w = 0; w < nwords; w++) {
+    bitstring::_ul mask = RAND::RandULong();
+    bitstring::_ul result = (*seq0.getword_atIdx(w) & mask) |
+        (*seq1.getword_atIdx(w) & ~mask);
+    *(seq->getword_atIdx(w)) = result;
+  }
 }
 // ----------------------------------------------------------------------------------------
 // inherit

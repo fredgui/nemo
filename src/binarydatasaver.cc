@@ -1,10 +1,9 @@
-/** $Id: binarydatasaver.cc,v 1.13 2018/09/28 14:33:58 fred Exp $
+/**
  *
  *  @file binarydatasaver.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2011 Frederic Guillaume
- *   frederic.guillaume@env.ethz.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *

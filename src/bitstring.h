@@ -1,10 +1,9 @@
-/**  $Id: bitstring.h,v 1.13 2018/09/28 14:34:52 fred Exp $
+/**
  *
  *  @file bitstring.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -395,13 +394,17 @@ public:
 
         memcpy(&_data[k], &b._data[k], (end_w - k)*sizeof(_ul));
 
-        //copy within last word:
-        mask =  (MASK >> (BITS_PER_WORD - end_l) );
+        //copy within last word; skip when 'to' is word-aligned (end_l == 0),
+        //since end_w then sits one past the last valid word and there's
+        //nothing left to copy beyond what the memcpy above already did.
+        if (end_l != 0) {
+          mask =  (MASK >> (BITS_PER_WORD - end_l) );
 
-        _data[ end_w ]   &= ~mask;;
-        tmpl = b._data[ end_w ] & mask;
+          _data[ end_w ]   &= ~mask;
+          tmpl = b._data[ end_w ] & mask;
 
-        _data[ end_w ] |= tmpl;
+          _data[ end_w ] |= tmpl;
+        }
 
       } else {
         //bits to copy are within a word:

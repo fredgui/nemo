@@ -1,10 +1,9 @@
-/**  $Id: LCEselection.cc,v 1.26 2018/09/12 12:05:27 fred Exp $
+/**
 *
 *  @file LCEselection.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2024 Frederic Guillaume
-*   frederic.guillaume@helsinki.fi
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -105,10 +104,16 @@ _writer(0)
   add_parameter("selection_local_optima",DBL,false,false,0,0, updater);
   
   updater = new ParamUpdater<LCE_Selection_base>(&LCE_Selection_base::set_param_rate_of_change);
-  add_parameter("selection_rate_environmental_change", DBL, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_environmental_change", DBL, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
-  add_parameter("selection_std_rate_reference_patch", INT, false, false, 0, 0, updater);
+  //renaming parameters:
+  add_parameter("selection_local_optima_rate_change", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_change", DBL, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
+  add_parameter("selection_local_optima_std_rate_reference_patch", INT, false, false, 0, 0, updater);
+
+//  add_parameter("selection_rate_environmental_change", DBL, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_environmental_change", DBL, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_set_at_generation", INT, false, false, 0, 0, updater);
+//  add_parameter("selection_std_rate_reference_patch", INT, false, false, 0, 0, updater);
   
   
   add_parameter("selection_output", BOOL, false, false, 0, 0, 0);
@@ -858,26 +863,37 @@ bool LCE_Selection_base::setSelectionOffset(double default_val, double min_val)
 // LCE_Selection_base::set_local_optima
 // ----------------------------------------------------------------------------------------
 bool LCE_Selection_base::set_local_optima ()
-{//set the traits' local optima, _selectTraitDimension must be set before that (= nbr of traits to select on)    
-  string model = _paramSet->getArg("selection_model");
+{
+  //set the traits' local optima, _selectTraitDimension must be set before that (= nbr of traits to select on)
+  // string model = _paramSet->getArg("selection_model");
+  string model;
   
-  if( model == "fix"  || model == "direct" || model == "linear" || model == "truncation") return true;
+  for(unsigned int t = 0; t < _SelectionModels.size(); t++) {
 
-  if( (model == "gaussian" || model == "quadratic" || model == "disruptive")
-     && !get_parameter("selection_local_optima")->isSet()) {
+    model = _SelectionModels[t];
 
-    return error("parameter \"selection_local_optima\" must be set to have Gaussian, quadratic, or disruptive selection.\n");
-    
-  } else {
-    
-    TMatrix tmp_mat;
-    
-    _local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
-    
-    _paramSet->getMatrix("selection_local_optima", &tmp_mat);
-    
-    return setSpatialMatrix("selection_local_optima", "\"selection_trait_dimension\"", &tmp_mat, &_local_optima,
-                            _selectTraitDimension, _popPtr->getPatchNbr(), _paramSet->isSet("selection_randomize"));
+    if( model == "fix"  || model == "direct" || model == "linear" || model == "truncation") continue;
+
+    if(model == "gaussian" || model == "quadratic" || model == "disruptive") {
+
+      if (!get_parameter("selection_local_optima")->isSet()) {
+
+        return error("parameter \"selection_local_optima\" must be set to have Gaussian, quadratic, or disruptive selection.\n");
+
+      } else {
+
+        // this will run only once, irrespective of the number of different models selected
+        // checks on trait type and dimensions have been done before calling this function
+        TMatrix tmp_mat;
+
+        _local_optima.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
+
+        _paramSet->getMatrix("selection_local_optima", &tmp_mat);
+
+        return setSpatialMatrix("selection_local_optima", "\"selection_trait_dimension\"", &tmp_mat, &_local_optima,
+                                _selectTraitDimension, _popPtr->getPatchNbr(), _paramSet->isSet("selection_randomize"));
+      }
+    }
   }
   
   return true;
@@ -891,57 +907,58 @@ bool LCE_Selection_base::set_param_rate_of_change ()
   _do_change_local_opt = false;
   _setNewLocalOptima = 0;
   _rate_of_change_local_optima.reset();
+  // renamed parameters
   
-  if (!get_parameter("selection_rate_environmental_change")->isSet() 
-      && !get_parameter("selection_std_rate_environmental_change")->isSet() ) {
+  if (!get_parameter("selection_local_optima_rate_change")->isSet()
+      && !get_parameter("selection_local_optima_std_rate_change")->isSet() ) {
     return true;
   }
 
-  if (get_parameter("selection_rate_environmental_change")->isSet() 
-      && get_parameter("selection_std_rate_environmental_change")->isSet() ) {
-    return error("both \"selection_rate_environmental_change\" and \"selection_std_rate_environmental_change\" are set, need only one.\n");
+  if (get_parameter("selection_local_optima_rate_change")->isSet()
+      && get_parameter("selection_local_optima_std_rate_change")->isSet() ) {
+    return error("both \"selection_local_optima_rate_change\" and \"selection_local_optima_std_rate_change\" are set, need only one.\n");
   }
   
   TMatrix tmpMat;
   
-  if (get_parameter("selection_rate_environmental_change")->isSet()) {
+  if (get_parameter("selection_local_optima_rate_change")->isSet()) {
     
-    if(!get_parameter("selection_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_rate_change");
       
       tmpMat.reset(1, _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_rate_change")->getMatrix(&tmpMat);
     }
     
     _setNewLocalOptima = &LCE_Selection_base::changeLocalOptima;
   
-  } else if (get_parameter("selection_std_rate_environmental_change")->isSet()){
+  } else if (get_parameter("selection_local_optima_std_rate_change")->isSet()){
     
-    if(!get_parameter("selection_std_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_std_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_std_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_std_rate_change");
       
       tmpMat.reset(1, _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_std_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_std_rate_change")->getMatrix(&tmpMat);
     }
     
     _rate_of_change_is_std = true;
     
-    if(get_parameter("selection_std_rate_set_at_generation")->isSet())
-      _set_std_rate_at_generation = (unsigned int)get_parameter_value("selection_std_rate_set_at_generation");
+    if(get_parameter("selection_local_optima_std_rate_set_at_generation")->isSet())
+      _set_std_rate_at_generation = (unsigned int)get_parameter_value("selection_local_optima_std_rate_set_at_generation");
     else
       _set_std_rate_at_generation = 1;
     
     //check if phenotypic SD is to be computed in a single reference patch
     //is -1 if parameter not set, which corresponds to the whole population then
-    _std_rate_reference_patch = get_parameter_value("selection_std_rate_reference_patch");
+    _std_rate_reference_patch = get_parameter_value("selection_local_optima_std_rate_reference_patch");
     
     _setNewLocalOptima = &LCE_Selection_base::set_std_rate_of_change;
   }
@@ -1432,15 +1449,15 @@ void LCE_Selection_base::set_std_rate_of_change()
     //reset rate_of_change matrix in each new replicate:
     TMatrix tmpMat;
     
-    if(!get_parameter("selection_std_rate_environmental_change")->isMatrix()) {
+    if(!get_parameter("selection_local_optima_std_rate_change")->isMatrix()) {
       
-      double val = get_parameter_value("selection_std_rate_environmental_change");
+      double val = get_parameter_value("selection_local_optima_std_rate_change");
       
       tmpMat.reset(_popPtr->getPatchNbr(), _selectTraitDimension);
       tmpMat.assign(val);
       
     } else {
-      get_parameter("selection_std_rate_environmental_change")->getMatrix(&tmpMat);
+      get_parameter("selection_local_optima_std_rate_change")->getMatrix(&tmpMat);
     }
     
     unsigned int nCol = tmpMat.ncols(), nRow = tmpMat.nrows();
@@ -1494,7 +1511,7 @@ void LCE_Selection_base::set_std_rate_of_change()
     
     }
     //log the rates in the simulation log file:
-    SIMenv::MainSim->_FileServices.log("#selection_rate_environmental_change " +
+    SIMenv::MainSim->_FileServices.log("#selection_local_optima_rate_change " +
                                        _rate_of_change_local_optima.to_string());
     
     //compute the change of local optima for current generation:

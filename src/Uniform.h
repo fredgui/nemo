@@ -2,8 +2,7 @@
 *  @file Uniform.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2015 Frederic Guillaume
-*   frederic.guillaume@ieu.uzh.ch
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -169,20 +168,18 @@ public:
 #elif defined(HAS_GSL)
     static unsigned long int intrand =  gsl_rng_get(r);
 #else
-    static int intrand = (int)(Uniform()*(double)std::numeric_limits<int>::max());
+    static unsigned long intrand = RandULong();
 #endif
     //read up to the first 16 bits
     static unsigned int num = 0;
     //redraw an number after that limit
-    if ( ++num > 16 ) {
+    if ( ++num > 64 ) {
       num = 0;
 
 #ifdef HAS_SPRNG
       intrand = stream->isprng();
-#elif defined(HAS_GSL)
-      intrand =  gsl_rng_get(r);
 #else
-      intrand = (int)(Uniform()*(double)std::numeric_limits<int>::max());
+      intrand = RandULong();
 #endif
 
     }

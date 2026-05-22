@@ -1,10 +1,9 @@
-/**  $Id: LCEselection.h,v 1.17 2018/09/28 14:50:35 fred Exp $
+/**
 *
 *  @file LCEselection.h
 *  Nemo2
 *
-*   Copyright (C) 2006-2024 Frederic Guillaume
-*   frederic.guillaume@helsinki.fi
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

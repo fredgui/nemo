@@ -1,10 +1,9 @@
-/**  $Id: main.cc,v 1.4 2015-07-13 08:52:57 fred Exp $
+/**
 *
 *  @file main.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2024 Frederic Guillaume
-*   frederic.guillaume@helsinki.fi
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *

@@ -3,8 +3,7 @@
  *  @file tmatrix.h
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -269,6 +268,15 @@ public:
        }
      }
   }
+  /**Adds a value to all elements in a matrix.*/
+  void sweep_plus (double value)
+  {
+     for(unsigned int i = 0; i < _rows; ++i){
+       for(unsigned int j = 0; j < _cols; ++j){
+       plus(i,j,value);
+       }
+     }
+  }
   /**Substracts a value from an element of the matrix.*/
   void minus (unsigned int i, unsigned int j, double value)
   {
@@ -276,6 +284,15 @@ public:
       _val[i*_cols + j] -= value;
     else
       error("TMatrix::minus overflow!\n");
+  }
+  /**Substracts a value to all elements in a matrix.*/
+  void sweep_minus (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        minus(i,j,value);
+      }
+    }
   }
   /**Multiply an element of the matrix by a value.*/
   void multi (unsigned int i, unsigned int j, double value)
@@ -285,6 +302,15 @@ public:
     else
       error("TMatrix::multi overflow!\n");
   }
+  /**multiply each element by a value.*/
+  void sweep_multiply (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        multi(i,j,value);
+      }
+    }
+  }
   /**Divide an element of the matrix by a value.*/
   void divide (unsigned int i, unsigned int j, double value)
   {
@@ -292,6 +318,15 @@ public:
       _val[i*_cols + j] /= value;
     else
       error("TMatrix::divide overflow!\n");
+  }
+  /**Divide all elements of the matrix by a value.*/
+  void sweep_divide (double value)
+  {
+    for(unsigned int i = 0; i < _rows; ++i){
+      for(unsigned int j = 0; j < _cols; ++j){
+        divide(i,j,value);
+      }
+    }
   }
   /**Transpose the matrix, swaps columns for rows*/
   void transpose ()

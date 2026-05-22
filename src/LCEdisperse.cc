@@ -1,10 +1,9 @@
-/** $Id: LCEdisperse.cc,v 1.24 2018/09/28 16:09:13 fred Exp $
+/**
  *
  *  @file LCEdisperse.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2015 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *

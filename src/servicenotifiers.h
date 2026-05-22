@@ -1,10 +1,9 @@
-/** $Id: servicenotifiers.h,v 1.11 2018/09/28 14:55:52 fred Exp $
+/**
  *
  *  @file servicenotifiers.h
  *  Nemo2
  *
- *  Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *  Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *

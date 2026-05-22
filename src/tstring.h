@@ -1,10 +1,9 @@
-/** $Id: tstring.h,v 1.12 2016-09-28 14:59:09 fred Exp $
+/**
  *
  *  @file tstring.h
  *  Nemo2
  *
- *   Copyright (C) 2008-2011 Frederic Guillaume
- *   frederic.guillaume@ieu.uzh.ch
+ *   Copyright (C) 2008-2026 The Authors
  *
  *   This file is part of Nemo
  *

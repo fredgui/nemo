@@ -3,8 +3,7 @@
  *  @file ttquanti.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2023 Frederic Guillaume
- *   guillaume.fred@gmail.com
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
@@ -4204,13 +4203,13 @@ void TTQuanti_diallelic_no_pleio::show_up  ()
 
     message("\n[0]: ");
 
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i) && j < 50; ++j) {
       message("%.3f,",(double)_sequence[0][ _myProto->get_locus_seq_pos(j, i) ]);
     }
 
     message("\n[1]: ");
 
-    for(unsigned int j = 0; j < _myProto->get_num_locus(i); ++j) {
+    for(unsigned int j = 0; j < _myProto->get_num_locus(i) && j < 50; ++j) {
       message("%.3f,",(double)_sequence[1][ _myProto->get_locus_seq_pos(j, i) ]);
     }
   }

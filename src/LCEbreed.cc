@@ -1,10 +1,9 @@
-/**  $Id: LCEbreed.cc,v 1.13 2015-07-13 08:20:26 fred Exp $
+/**
 *
 *  @file LCEbreed.cc
 *  Nemo2
 *
-*   Copyright (C) 2006-2023 Frederic Guillaume
-*   guillaume.fred@gmail.com
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -553,7 +552,7 @@ void LCE_Breed_base::doAgingInWFpop ()
 
     patch = _popPtr->getPatch(i);
 
-    if(patch->isEmpty()) continue;
+    if(patch->isEmpty()) {patch->set_isExtinct(true); continue;}
 
     // we do the generation change here directly
     patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool

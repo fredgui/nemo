@@ -3,7 +3,7 @@
 *  Nemo2
 *  @author fred
 *  
-*   Copyright (C) 2006-2024
+*   Copyright (C) 2006-2026 The Authors
 *
 *   This file is part of Nemo
 *
@@ -25,8 +25,8 @@
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
 #define REVISION 0
-#define RELEASE " \"pre-release\""
-#define VERSION_DATE "[30 Mar 2026]"
+#define RELEASE " \"rc1\""
+#define VERSION_DATE "[22 May 2026]"
 #define VERSION_YEAR "2026"
 
 inline void START_MESSAGE ()

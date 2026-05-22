@@ -2,8 +2,7 @@
  * @file ttquanti_bitstring.cc
  *  Nemo2
  *
- *   Copyright (C) 2023 Frederic Guillaume
- *   frederic.guillaume@helsinki.fi
+ *   Copyright (C) 2023-2026 The Authors
  *
  *   This file is part of Nemo
  *

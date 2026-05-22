@@ -1,9 +1,9 @@
-/**  $Id: ttbdmi.cc,v 1.7 2018/09/12 12:26:09 fred Exp $
+/**
  *
  *  @file ttbdmi.cc
  *  Nemo2
  *
- *   Copyright (C) 2006-2025
+ *   Copyright (C) 2006-2026 The Authors
  *
  *   This file is part of Nemo
  *
