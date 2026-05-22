@@ -181,6 +181,7 @@ src/basicsimulation.o: src/individual.h src/ttrait_with_map.h
 src/basicsimulation.o: src/MPStatHandler.h src/stathandler.h
 src/basicsimulation.o: src/binarydataloader.h src/fileparser.h
 src/basicsimulation.o: src/paramsparser.h src/MPImanager.h src/filehandler.h
+src/basicsimulation.o: src/tstring.h
 src/binarydataloader.o: src/tstring.h src/output.h src/Uniform.h
 src/binarydataloader.o: src/MPImanager.h src/binarydataloader.h
 src/binarydataloader.o: src/binarystoragebuffer.h src/fileparser.h

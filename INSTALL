@@ -42,10 +42,10 @@ $ sudo apt-get install libgsl-dev
 On Windows version >= 10, you can install and use Ubuntu as a "subsystem". See
 below for instructions. You can then refer to the Linux instructions in here.
 
-On older versions of Windows, you can install and use Cygwin. The libgsl package
-needs to be installed when installing Cygwin. Once Cygwin is properly installed, 
-you can compile Nemo in Cygwin. See section "Compiling and using Nemo with CygWin
-on Windows" below (you do not need to compile the GSL).
+On Windows 10 or 11, the recommended approach is to use Windows Subsystem for
+Linux 2 (WSL2) with Ubuntu. Once WSL2 is set up (see section "Compiling and
+using Nemo on Windows with WSL2" below), you can follow the Ubuntu instructions
+above to install the GSL.
 
 These different options will install the source files that will allow you to 
 compile and link Nemo with the GSL on your system.
@@ -61,7 +61,7 @@ next section for instructions.
 Compiling the GSL from source is necessary when you cannot install the already
 compiled library for your system, and is mostly relevant for MacOSX. In 
 principle, you do not need to compile the GSL on Ubuntu when installing it with
-apt-get (or similar), or on Windows when installing it with CygWin.
+apt-get (or similar), or on Windows when using WSL2 with Ubuntu.
 
 To compile the GSL, you have to download the GSL source package from the gnu.org
 website (see above). 
@@ -240,8 +240,8 @@ Compiling Nemo:
       on your system. Note that you will most probably need to compile the GSL
       if you are on MacOSX.
       
-      If you're on Windows without Ubuntu subsystem, see section 'Compiling with
-      CygWin' below.
+      If you're on Windows, see section "Compiling and using Nemo on Windows
+      with WSL2" below.
 
     - expand the Nemo src package and `cd` to the folder `Nemo-x.y.z/`:
     
@@ -288,15 +288,22 @@ Compiling for MacOS on different architectures:
 -----------------------------------------------
     
     - MacOS-specific compiling options are provided in the `Makefile` file. These
-      options define the parameters necessary to compile Nemo for the different 
-      types of processor on Apple machines. In particular, if you have a new M 
-      chip (introduced in November 2020), define `MAC_ARM=1` on the command line. 
-      Otherwise, if you have an old Intel chip, then define `MAC_x86=1` on the
-      command line as argument to the `make` command:
-      
+      options define the parameters necessary to compile Nemo for the different
+      types of processor on Apple machines. If you have an Apple Silicon chip
+      (M1, M2, M3, M4, or later), define `MAC_ARM=1` on the command line.
+      If you have an older Intel chip, define `MAC_x86=1`:
+
         $ make MAC_ARM=1
       or
         $ make MAC_x86=1
+
+    - The Makefile sets a minimum deployment target of macOS 11 (Big Sur), which
+      ensures compatibility with macOS 11 through the current release. If you need
+      to target a specific macOS version (e.g., macOS 14), edit the `Makefile` and
+      replace `-target arm64-apple-macos11` (or `x86_64-apple-macos11`) with the
+      desired version, e.g.:
+
+        -target arm64-apple-macos14
     
     - Linking with the GSL may not work if you installed the GSL as a binary (for
       instance with `brew`) and that binary wasn't compiled for your architecture.
@@ -311,9 +318,11 @@ Compiling for MacOS on different architectures:
       
         $ ./configure CFLAGS="-arch <arch> -target <target>" LDFLAGS="-target <target>"
       
-        with <arch> equal to `arm64` for M1/2/3 or `x86_64` for Intel processors;
-        with <target> equal to `arm64-apple-macos11` or `x86_64-apple-macos11` for 
-        Mx or Intel processors, respectively. 
+        with <arch> equal to `arm64` for Apple Silicon (M1/M2/M3/M4) or `x86_64`
+        for Intel processors; with <target> equal to `arm64-apple-macos11` or
+        `x86_64-apple-macos11` for Apple Silicon or Intel, respectively.
+        Replace `macos11` with a higher version number if needed (e.g., `macos14`),
+        but make sure it matches the target set in the Nemo `Makefile`.
         
       Run `./configure --help` in your terminal for more info about parameterization.
       You may need/want to set a different installation directory, for instance in 
@@ -351,30 +360,32 @@ Compiling for MacOS on different architectures:
       beginning of this section.
       
             
-Compiling and using Nemo with CygWin on Windows:
-------------------------------------------------
+Compiling and using Nemo on Windows with WSL2:
+----------------------------------------------
 
-    - If you do not have the Ubuntu subsystem on your Windows computer, it is 
-      suggested to use Cygwin (a Linux port for old Windows), which is freely 
-      available at www.cygwin.com.
+    Windows 10 and 11 include built-in support for running Linux via the Windows
+    Subsystem for Linux 2 (WSL2). This is the recommended way to compile and run
+    Nemo on Windows.
 
-    - When installing CygWin on your system, make sure that you installed the
-      following package from the setup application required for the compilation:
+    - Open PowerShell or Windows Terminal as Administrator and run:
 
-  	  - gcc-core-8.3.0-1 (or later version)
-  	  - gcc-g++-8.3.0-1  (or later version)
-  	  - libgsl-devel-2.3-2 (or later version)
-   	  - make-4.*.*-* (but not the *-src packages)
-      	  (note that the package names may change)
+        > wsl --install
 
-    - copy Nemo-x.y.z-src.tgz to your cygwin environment, for instance in your
-      home directory in C:\cygwin64\home\your-user-name. 
-      
-    - start Cygwin; a terminal window will open. You will automatically start from
-      your home directory in Cygwin.
-      
-    - then, follow the instructions as if you were using Ubuntu, or any other 
-      Linux flavour.
+      This installs WSL2 with Ubuntu by default. Restart your computer when
+      prompted.
+
+    - Once Ubuntu is running in WSL2, open a WSL2 terminal and install the
+      required tools and the GSL:
+
+        $ sudo apt-get update
+        $ sudo apt-get install build-essential libgsl-dev
+
+    - Then follow all the Linux/Ubuntu instructions in this file to unpack,
+      compile, and run Nemo.
+
+    - Your Windows file system is accessible from WSL2 under /mnt/c/ (for drive
+      C:), so you can place your Nemo parameter files anywhere convenient on your
+      Windows file system and access them from the WSL2 terminal.
 
 Compiling options:
 ------------------
@@ -383,7 +394,7 @@ o The Makefile defines the following macros you can set to your convenience:
 
     - platform selection:
       define (uncomment) only one of the following options:
-      MAC=1 / WIN=1 / MPI=1
+      MAC_ARM=1 / MAC_x86=1 / WIN=1 / MPI=1
 
     - to link with the GSL, define the following (set by default):
     
@@ -397,8 +408,10 @@ o The Makefile defines the following macros you can set to your convenience:
       "nemox.y.zD". It will print a lot of messages to the terminal window.
 
     >> Note that you can define all these macros on the command line like this:
-    
-        $ make MAC=1 GSL=1
+
+        $ make MAC_ARM=1
+      or
+        $ make MAC_x86=1
       or
         $ make DEBUG=1
 
@@ -424,8 +437,10 @@ o The Makefile defines the following macros you can set to your convenience:
     
 o Further options available in the makefile:
 
-    - GSL_PATH = /usr/local/; the path to the GSL main directory, both for the 
-      library and the include files. Set it to match your system settings.
+    - GSL_PATH = /usr/; the path to the GSL main directory, both for the library
+      and the include files. This default works for Ubuntu (where `apt-get install
+      libgsl-dev` places the GSL under /usr/). On other systems it may be
+      /usr/local/ or a custom path; edit the Makefile to match your installation.
 
     - SPRNG_PATH = ../../sprng5.0; the path to the SPRNG main directory, both for
       the library and the include files, set it to match your system settings. 

@@ -1,10 +1,9 @@
 CHANGELOG
 -=========================================================================-
-N E M O v2.4.0 rc1 [18 May 2026]
+N E M O v2.4.0 [22 May 2026]
 
 ADD: epistatic model for quantitative trait loci (multi-linear model)
 ADD: sparse epistatic network specification via quanti_epistatic_network
-ADD: bitstring epistasis trait classes for diallelic QTL
 ADD: liability trait for the quantitative trait(s) with plasticity and 
      multiple thresholds, sygmoid response (evolving)
 ADD: phenotypic plasticity for the quantitative trait(s) (evolving)
@@ -12,14 +11,13 @@ ADD: variable pleiotropy of quantitative trait loci; multiple traits can
      be modelled with or without pleiotropy, pleiotropy can vary among loci,
      allows for modular genotype-phenotype maps
 ADD: genotyper and population sampler to save genotype file with markers
-     from multiple traits, filetered be MAF, for sampled individuals
+     from multiple traits, filetered by MAF, in sampled individuals
 ADD: PLINK file output for di-allelic QTL and neutral SNPs
 ADD: option to model di-allelic QTLs on bitstring (default) or bytes
-ADD: bitstring encoding for diallelic neutral loci (TTNeutralGenes_bitstring)
-ADD: linear, disruptive, and truncation selection models with shared
-     offset parameter
+ADD: bitstring encoding for diallelic neutral loci, performance improvemetns
+ADD: linear, disruptive, and truncation selection on quantitative traits 
 ADD: trait index mapping in selection_trait_dimension for gaussian and
-     quadratic selection models
+     quadratic selection models to select on subset of traits
 ADD: exponential growth rate to LCE breed_disperse, breed_selection_disperse
 ADD: linked-sequential parameters with values specified as [v1 v2 v3] will be
      substituted in sync with each other; handled together in filename count
