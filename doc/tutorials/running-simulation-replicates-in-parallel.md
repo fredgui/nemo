@@ -4,30 +4,23 @@ This tutorial shows how a simulation can be split into independently running sim
 
 There are three ways of doing this. The two first use the same basic setting, which is to set the `replicates` parameter as a sequential parameter. The third is to use the MPI version of nemo or nemo-age, which automatically execute each replicate on separate CPU on the computer.
 
---- 
+---
 
-** Content **
+**Contents**
 
 1. [First approach](#1-replicates as a sequential parameter) -- manually splitting a replicated simulation into independent simulations
-
-1.1 [Step 1](#1.1-step-1) -- set `replicates` as a sequential parameter
-
-1.2 [Step 2](#1.2-step-2) -- adjust the randome seed
-
-1.3 [Step 3](#1.3-step-3) -- adjust the filename
-
-1.4 [Step 4](#step-4) -- Option 1: manual parallelisation
-
-1.4 [Step 4](#step-4) -- Option 2: parallelisation with `nemosub`
-
-1.5 [Step 5](#step-5) -- concatenate the results
-
+	1.1 [Step 1](#step-1) -- set `replicates` as a sequential parameter
+	1.2 [Step 2](#step-2) -- adjust the randome seed
+	1.3 [Step 3](#step-3) -- adjust the filename
+	1.4.1 [Step 4](#step-4.1) -- Option 1: manual parallelisation
+	1.4.2 [Step 4](#step-4.2) -- Option 2: parallelisation with `nemosub`
+	1.5 [Step 5](#step-5) -- concatenate the results
 2. [Approach unsing MPI](#2-nemo-mpi) -- automatic parallelisation with MPI 
 
 
-## 1. replicates as a sequential parameter
+## 1. Replicates as a sequential parameter
 
-### 1.1 Step 1:
+### Step 1
 
 In the parameter file, instead of specifying the total number of replicates with the `replicates` parameter, we can specify n-times 1 replicate:
 
@@ -47,7 +40,7 @@ replicates 1 1 1 1 1
 
 Note that any splitting of the total number would do.
 
-### 1.2 Step 2: adjust the random seed
+### Step 2: adjust the random seed
 
 The next **very important** step is to make sure that each replicate simulation starts with a different seed of the random number generator. This is particularly important on a cluster where jobs tend to start with the exact same clock time. To automatically modify the random seed, you would do this (with arbitrary starting number):
 
@@ -57,7 +50,7 @@ replicates   1 1 1 1 1
 ```
 Here, we use the parameter replacement string `'1[+]'` to add the positional value of sequential parameter #1, `replicates` (the only sequential parameter here). This results in adding number 1, 2, 3, 4, and 5 to the existing value `1298`, thus creating random seeds `12981`, `12982`, `12983`, `12984` etc. The step between seeds can be controlled by the formatting of the replacement string. For instance, the combination `%'1[+]'1%'2[+]'1` would generate values `101`, `202`, `303` etc. added to the existing value.
 
-### 1.3 Step 3: adjust the filename
+### Step 3: adjust the filename
 
 Add the replicate number to the filename (and the nemosub `sub_jobname` parameter):
 
@@ -70,7 +63,9 @@ replicates   1 1 1 1 1
 
 Note that Nemo would do it automatically by adding the *simulation* number if you skiped this step. However, the simulation number would not match the replicate number when more than on parameter is sequential. It is thus good to do it anyway.
 
-### Step 4, Option 1: manual parallelisation
+### Step 4.1 
+
+**Option 1: manual parallelisation**
 
 The manual parallelisation requires to set one more parameter in nemo, the `run_mode`, set to `create_init`. 
 
@@ -128,7 +123,9 @@ The job parameters can be in the Bash script, one per line starting with `#SBATC
 NOTE: I would always run the `sed` command prior to submitting the jobs to change the `run_mode` from `run` to `silent` to avoid producing heaps of unnecessary output messages in the `slurm.out` files.
 
 
-### Step 4, Option 2: use nemosub
+### Step 4.2
+
+**Option 2: use nemosub**
 
 For `nemosub`, see here [https://bitbucket.org/ecoevo/nemosub]
 
@@ -169,7 +166,7 @@ The next task is to aggregate the data of each simulation for the downstream ana
 
 ---
 
-## 2. nemo-mpi
+## 2. MPI parallelisation with nemo-mpi
 
 The second approach is to use the MPI version of nemo or nemo-age. MPI automatically parallelises the simulations at the level of the replicates, running one replicate per allocated CPU (minus one CPU reserved for the "master" node). The advantage is that the master process aggregates the results from each replicates and saves them in the standard `.txt` and `_bygen.txt` files for the stats at the very end of the simulation. Each replicate also correctly saves their trait specific output files with genotypes, phenotypes, etc.
 
