@@ -4,7 +4,7 @@ This guide will walk you through extending Nemo with your own genetic traits, li
 
 If you're new to C++ compilation, [Section 1](#1-prerequisites) covers the essentials. If you're already comfortable with `make` and `g++`, skip ahead to [Section 2](#2-the-nemo-framework).
 
-Full [code documentation](https://nemo2.sourceforge.io) (auto-generated from the source) is available on the Nemo website.
+Full [code documentation](https://nemo2.sourceforge.io) (auto-generated from the source) is available on the Nemo website and in the `Downloads` section of this repository (look for `Nemo-2.4.0-htmldoc.tgz`).
 
 ---
 
