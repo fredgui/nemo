@@ -8,14 +8,14 @@ There are three ways of doing this. The two first use the same basic setting, wh
 
 **Contents**
 
-1. [**First approach**](#1-replicates as a sequential parameter) -- manually splitting a replicated simulation into independent simulations
-2. [Step 1](#step-1) -- set `replicates` as a sequential parameter
-3. [Step 2](#step-2) -- adjust the randome seed
-4. [Step 3](#step-3) -- adjust the filename
-5. [Step 4](#step-4.1) -- Option 1: manual parallelisation
-6. [Step 4](#step-4.2) -- Option 2: parallelisation with `nemosub`
-7. [Step 5](#step-5) -- concatenate the results
-8. [**Approach unsing MPI**](#2-nemo-mpi) -- automatic parallelisation with MPI 
+1. [**First approach**](#1-replicates as a sequential parameter) -- manual parallelisation
+    2. [Step 1](#step-1) -- set `replicates` as a sequential parameter
+    3. [Step 2](#step-2) -- adjust the randome seed
+    4. [Step 3](#step-3) -- adjust the filename
+    5. [Step 4](#step-4.1) -- Option 1: manual parallelisation
+    6. [Step 4](#step-4.2) -- Option 2: parallelisation with `nemosub`
+    7. [Step 5](#step-5) -- concatenate the results
+8. [**Second approach**](#2-nemo-mpi) -- automatic parallelisation with MPI 
 
 
 ## 1. Replicates as a sequential parameter
