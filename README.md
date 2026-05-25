@@ -107,9 +107,9 @@ Without arguments, Nemo looks for a file named `Nemo2.ini` in the current direct
 
 ## Documentation
 
-- **User manual**: available in the `doc` folder and at [download site](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.0/)
+- **User manual**: available in the `doc` folder and at the [download site](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.0/)
 - **Code documentation**: available in the `Downloads` section of this repo and at [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
-- **[Development guide](doc/DEVELOPMENT.md)**: how to extend Nemo with new traits, life cycle events, and handlers
+- **[Development guide](doc/tutorials/nemo-development-guide.md)**: how to extend Nemo with new traits, life cycle events, and handlers
 - **[Publications](doc/PUBLICATIONS.md)**: papers using Nemo as a research tool
 - **INSTALL**: detailed compilation and installation instructions for all platforms
 - **CHANGELOG**: version history and release notes
