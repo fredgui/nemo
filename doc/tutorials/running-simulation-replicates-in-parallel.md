@@ -8,14 +8,14 @@ There are three ways of doing this. The two first use the same basic setting, wh
 
 **Contents**
 
-1. [First approach](#1-replicates as a sequential parameter) -- manually splitting a replicated simulation into independent simulations
-	1.1 [Step 1](#step-1) -- set `replicates` as a sequential parameter
-	1.2 [Step 2](#step-2) -- adjust the randome seed
-	1.3 [Step 3](#step-3) -- adjust the filename
-	1.4.1 [Step 4](#step-4.1) -- Option 1: manual parallelisation
-	1.4.2 [Step 4](#step-4.2) -- Option 2: parallelisation with `nemosub`
-	1.5 [Step 5](#step-5) -- concatenate the results
-2. [Approach unsing MPI](#2-nemo-mpi) -- automatic parallelisation with MPI 
+1. [**First approach**](#1-replicates as a sequential parameter) -- manually splitting a replicated simulation into independent simulations
+2. [Step 1](#step-1) -- set `replicates` as a sequential parameter
+3. [Step 2](#step-2) -- adjust the randome seed
+4. [Step 3](#step-3) -- adjust the filename
+5. [Step 4](#step-4.1) -- Option 1: manual parallelisation
+6. [Step 4](#step-4.2) -- Option 2: parallelisation with `nemosub`
+7. [Step 5](#step-5) -- concatenate the results
+8. [**Approach unsing MPI**](#2-nemo-mpi) -- automatic parallelisation with MPI 
 
 
 ## 1. Replicates as a sequential parameter
@@ -52,7 +52,7 @@ Here, we use the parameter replacement string `'1[+]'` to add the positional val
 
 ### Step 3: adjust the filename
 
-Add the replicate number to the filename (and the nemosub `sub_jobname` parameter):
+Add the replicate number to the filename (and to the nemosub `sub_jobname` parameter):
 
 ```
 random_seed  1298%'1[+]'1
@@ -67,7 +67,7 @@ Note that Nemo would do it automatically by adding the *simulation* number if yo
 
 **Option 1: manual parallelisation**
 
-The manual parallelisation requires to set one more parameter in nemo, the `run_mode`, set to `create_init`. 
+The manual parallelisation requires to set one more parameter in nemo, the `run_mode`. Set it to `create_init`. 
 
 Our parameter file `parallel-sim.ini` then has these parameters:
 
@@ -78,7 +78,7 @@ filename     mySplittedSimulation-%'1[+]'1
 replicates   1 1 1 1 1
 ```
 
-Then, when running nemo with mode `create_init`, it will generate a `.ini` file for each simulation initiated by the sequential parameters in the base parameter file, without running the simulations. For our example `.ini` file, the following command will create 5 `.ini` :
+Running nemo with mode `create_init` will generate a `.ini` file for each simulation initiated by the sequential parameters in the parameter file, without running the simulations. For our example `.ini` file, the following command will create 5 `.ini` :
 
 ```bash
 nemo2.4.0 parallel-sim.ini
@@ -88,7 +88,7 @@ The files called `mySplittedSimulation-1.ini`, `mySplittedSimulation-2.ini` etc.
 
 These files can then be used to submit independent jobs on a cluster, or used locally with `xargs`, as shown below:
 
-**Example with xargs**:
+**Example with `xargs` to run simulations locally**:
 
 ```bash
 nemo2.4.0 parallel-sim.ini
@@ -98,7 +98,7 @@ ls *.ini | xargs -n 1 -P 5 nemo2.4.0
 
 It is in general recommended to change the run mode to `silent` when running simulations in parallel in a terminal or when submitting jobs on a cluster. The call to `sed` is to turn change the default mode from `run` to `silent`. This removes the runtime messages printed to the terminal by each process.
 
-**Submitting jobs on the cluster**:
+**Submitting each simulation as a separate job to an HPC cluster**:
 
 This depends on the type of job scheduler. For a SLURM cluster, `srun` or `sbatch` can be used. The example uses `sbatch` with a custom Bach script. The example shows how to use Bash to loop through the `.ini` files and submit one job per `.ini` file.
 
