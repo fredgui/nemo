@@ -137,10 +137,10 @@ public:
   void set_trimFixedLoci   (bool test, double maf) {_trim_loci = test; _trim_maf = maf;}
 
   void prepare_data_table  (map< unsigned int, vector<unsigned int> >& trait_locus, vector<string>& col_names);
-  void collate_trait_map_positions (vector< unsigned int >& positions, map< unsigned int, vector<unsigned int> >& table);
   void print_genotypes     (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
   void print_snp_genotypes (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
   void print_snp_id        (ofstream& FH, map< unsigned int, vector<unsigned int> >& table);
+  void print_PLINK         (string file, map< unsigned int, vector<unsigned int> >& table);
   void print_map_positions (ofstream& FH, vector< unsigned int >& positions, vector<string>& col_names);
 };
 

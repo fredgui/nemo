@@ -1,6 +1,48 @@
 Guidelines for Installing and Compiling Nemo
 ------------------------------------------------
 
+Quick install with Conda (Bioconda) -- no compilation required
+--------------------------------------------------------------
+
+The easiest way to install Nemo is through the Bioconda channel. It provides a
+precompiled binary and automatically installs all dependencies (including the
+GSL), so you do not need a compiler or any manual setup. Bioconda packages are
+available for Linux (x86_64 and aarch64) and macOS on Apple Silicon (arm64).
+
+If you do not already have Conda, install a Conda distribution first; Miniforge
+is recommended (https://github.com/conda-forge/miniforge).
+
+Then install Nemo into a dedicated environment (this does not alter any global
+Conda configuration):
+
+    $ conda create -n nemo -c conda-forge -c bioconda nemo
+    $ conda activate nemo
+
+Alternatively, configure the channels once and install into the current
+environment:
+
+    $ conda config --add channels bioconda
+    $ conda config --add channels conda-forge
+    $ conda config --set channel_priority strict
+    $ conda install nemo
+
+The executable is installed with a version-stamped name, `nemoX.Y.Z` (for
+example `nemo2.4.0`). Running it without arguments prints the version banner:
+
+    $ nemo2.4.0
+
+Run a simulation by passing it a parameter (.ini) file:
+
+    $ nemo2.4.0 your_simulation.ini
+
+The package page is at https://bioconda.github.io/recipes/nemo/README.html and
+the recipe lives at
+https://github.com/bioconda/bioconda-recipes/tree/master/recipes/nemo .
+
+If you would rather build Nemo yourself from the source distribution, follow the
+instructions in the rest of this file.
+
+
 Nemo software comes as a set of compressed and archived packages containing the
 source code and already compiled executable binary files for the MacOS operating
 system.

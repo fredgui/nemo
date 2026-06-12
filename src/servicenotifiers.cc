@@ -33,6 +33,7 @@
 #include "output.h"
 #include "simenv.h"
 #include "tstring.h"
+#include "ttrait_with_map.h"
 #include <numeric>
 
 // ------------------------------------------------------------------------------
@@ -264,7 +265,7 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
   if(format.find_last_of("s") == format.size()-1)
     format = format.substr(0, format.size()-1);
 
-  if( format != "genotype" && format != "snp_genotype" && format != "snp_id")
+  if( format != "genotype" && format != "snp_genotype" && format != "snp_id" && format != "plink")
     return error("Genotyper::file format \"%s\" is not a valid option. Check the manual.\n", format.c_str());
 
   // check for di-allelic loci compatible with snp-based format:
@@ -336,6 +337,8 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
     genotyper->set_extension(".snp_geno");
   else  if (format== "snp_id")
     genotyper->set_extension(".snp_id");
+  else if (format == "plink")
+    genotyper->set_extension(".ped");
 
   // add it to the container:
   _genotypers.push_back(genotyper);
@@ -402,7 +405,6 @@ void GenotyperFH::FHwrite()
   // reset the pop ptr from the file services, will be the main metapop without sub sampling
   // or a sub sampled pop otherwise:
 
-//  vector< vector<double> > data_table;
   vector< string >        file_header;
   map< unsigned int, vector<unsigned int> > table_trait_locus;
 
@@ -413,6 +415,13 @@ void GenotyperFH::FHwrite()
 
   // WRITE data to file
   string filename = this->get_filename();
+
+
+  if(_format == "plink") {
+
+    print_PLINK(filename, table_trait_locus);
+
+  } else {
 
   ofstream FILE(filename, ios::out | ios::trunc);
   std::ios_base::sync_with_stdio(false); // better for writing performances
@@ -441,61 +450,74 @@ void GenotyperFH::FHwrite()
   FILE.close();
   std::ios_base::sync_with_stdio(true); // reset
 
-  // --------------------------------------------------------------------------------------
-  // write the map position of the loci to a separate file:
-
-  // collect all loci positions in a vector, ordered as the columns of the data table (minus first 5 columns)
-  vector< unsigned int > positions;
-
-  collate_trait_map_positions(positions, table_trait_locus);
-
-  filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
-
-  FILE.open(filename, ios::out | ios::trunc);
-  std::ios_base::sync_with_stdio(false); // better for writing performances
-
-  if(!FILE) fatal("Genotyper::could not open map positions output file \"%s\"\n",filename.c_str());
-
-  assert(positions.size() == file_header.size()-5 || positions.size() == (file_header.size()-5)/2 );
-
-  bool increment = 0;
-  if(positions.size() == (file_header.size()-5)/2) increment = 1;
-  // record map positions in two column: locus_name, position
-  // because diploid, two locus names per locus are present for genotypes and sno_ids...
-  for(unsigned int i = 0, c = 5; i < positions.size(); ++i, ++c) {
-    FILE << file_header[c] << " " << positions[i] << "\n";
-    c += increment;
   }
 
-  FILE.close();
-  std::ios_base::sync_with_stdio(true); // reset
+
+  // --------------------------------------------------------------------------------------
+  // write the map position of the loci to a separate file.
+  // For the "plink" format, print_PLINK() already wrote the .map in PLINK1.9
+  // column order; skip this generic writer so we don't overwrite it.
+  if(_format != "plink") {
+
+    filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
+
+    ofstream MAP(filename, ios::out | ios::trunc);
+    std::ios_base::sync_with_stdio(false); // better for writing performances
+
+    double *map[2];
+    TraitPrototype* tproto;
+
+    // write the file header:
+
+    MAP<<"trait.locus chromosome position locus"<<endl;
+
+    for(auto trait : _traits) {
+
+      tproto = SIMenv::MainSim->get_pop()->getTraitPrototype(trait);
+
+      unsigned int num_locus = tproto->get_locus_number();
+
+      map[0] = new double [num_locus]; // chromosome ID
+      map[1] = new double [num_locus]; // position
+
+      // _map is a single static GeneticMap shared by all mappable traits and is
+      // keyed by trait type, so no instance/cast is needed to reach it.
+      bool found = TTProtoWithMap::_map.getGeneticMap(trait, map, num_locus);
+
+      vector<unsigned int> & loc_list = table_trait_locus[tproto->get_index()];
+
+      if( found ) {
+
+        // MAP FORMAT : LOC NAME; chrmsm ID; position; Loc ID;
+        for(unsigned int k = 0; k < loc_list.size(); ++k) {
+          MAP<<trait<<"."<<loc_list[k]+1<<" "<<map[0][loc_list[k]]+1<<" "
+              <<map[1][loc_list[k]]<<" "<<loc_list[k]+1<<endl;
+  }
+
+      } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
+
+        warning("genotyper::no genetic map found for trait %s, we'll assume the loci are unlinked,"
+            " separated by 50M and on a single chromosome\n", trait.c_str());
+
+        // we're gonna set all loci on a single chrmsme, but 50M apart
+        for(unsigned int k = 0; k < loc_list.size(); ++k) {
+          MAP<<trait<<"."<<loc_list[k]+1<<" "<<map[0][loc_list[k]]+1<<" "
+              <<loc_list[k]*5000.0 + 1.0<<" "<<loc_list[k]+1<<endl;
+}
+      }
+
+      delete [] map [0];
+      delete [] map [1];
+    }
+
+    MAP.close();
+    std::ios_base::sync_with_stdio(true); // reset
+
+  } // end if(_format != "plink")
 
   // reset the pop ptr to the main pop
   _pop = get_service()->get_pop_ptr();
 
-}
-// ----------------------------------------------------------------------------------------
-// GenotyperFH::FHwrite
-// ----------------------------------------------------------------------------------------
-void GenotyperFH::collate_trait_map_positions (vector< unsigned int >& positions, map< unsigned int, vector<unsigned int> >& table)
-{
-  TraitPrototype* tproto;
-  unsigned int     index;
-
-  for(auto trait : _traits) {
-
-    tproto = SIMenv::MainSim->get_pop()->getTraitPrototype(trait);
-
-    if(!tproto) fatal("Genotyper::could not access trait prototype in (sampled) pop for trait \"%s\"\n", trait.c_str() );
-
-    index = tproto->get_index();
-    vector<unsigned int> & locus = table[index];
-
-    vector< unsigned int > trait_positions = tproto->get_locus_map_positions();
-
-    for(unsigned int i = 0; i < locus.size(); ++i)
-      positions.push_back(trait_positions[ locus[i] ]);
-  }
 }
 // ----------------------------------------------------------------------------------------
 // GenotyperFH::FHwrite
@@ -517,8 +539,6 @@ void GenotyperFH::prepare_data_table(map< unsigned int, vector<unsigned int> >& 
   double               p = 0;
 
 
-//  // add first column for the patch ID
-//  ind_data.push_back(vector<double>(num_ind, 0.0));
 
   col_names.clear();
 
@@ -526,9 +546,6 @@ void GenotyperFH::prepare_data_table(map< unsigned int, vector<unsigned int> >& 
   col_names.push_back("pop");
 
 //  // add 4 columns with individual info:
-//  for(unsigned int i = 0; i < 4; ++i)
-//    ind_data.push_back(vector<double>(num_ind, 0.0));
-
   col_names.push_back("sex");
   col_names.push_back("age");
   col_names.push_back("stage");
@@ -722,6 +739,147 @@ void GenotyperFH::print_snp_id(ofstream& FH, map< unsigned int, vector<unsigned 
       } // end s loop
     } // end a loop
   } // end patch loop
+}
+
+// ----------------------------------------------------------------------------------------
+// print PED
+// ----------------------------------------------------------------------------------------
+void GenotyperFH::print_PLINK(string file, map< unsigned int, vector<unsigned int> >& table)
+{
+  char BASE[2] = {'A','G'};
+  unsigned int num_patch = _pop->getPatchNbr();
+  TTrait*          trait = 0;
+  Patch*           patch;
+  Individual*        ind;
+  age_idx age_classes[2] = {OFFSx, ADLTx};
+
+
+  ofstream FH(file, ios::out | ios::trunc);
+  std::ios_base::sync_with_stdio(false); // better for writing performances
+
+  if(!FH) fatal("Genotyper::could not open genotype output file \"%s\"\n",file.c_str());
+
+  // SPECIFICATION FOR THE .fam FILE = 6 first values in .ped files:
+//  .fam (PLINK sample information file)
+//
+//  Sample information file accompanying a .bed binary genotype table.
+//  Also generated by "--recode lgen" and "--recode rlist".
+//
+//  A text file with no header line, and one line per sample with the following six fields:
+//
+//      1. Family ID ('FID')
+//      2. Within-family ID ('IID'; cannot be '0')
+//      3. Within-family ID of father ('0' if father isn't in dataset)
+//      4. Within-family ID of mother ('0' if mother isn't in dataset)
+//      5. Sex code ('1' = male, '2' = female, '0' = unknown)
+//      6. Phenotype value ('1' = control, '2' = case, '-9'/'0'/non-numeric = missing data if case/control)
+//
+//  If there are any numeric phenotype values other than {-9, 0, 1, 2}, the phenotype is interpreted as a quantitative trait instead of case/control status. In this case, -9 normally still designates a missing phenotype; use --missing-phenotype if this is problematic.
+
+  for(unsigned int i = 0; i < num_patch; ++ i) {
+
+    patch = _pop->getPatch(i);
+
+    for(unsigned int a = 0; a < 2; ++a) {
+
+      for(unsigned int s = 0; s < 2; ++s) {
+
+        for(unsigned int j = 0; j < patch->size(sex_t(s),age_idx(age_classes[a])); ++j){
+
+          ind = patch->get(sex_t(s), age_idx(age_classes[a]), j);
+
+          FH<<"fam"<<ind->getHome()+1 <<" "<<ind->getID();
+
+          if(age_idx(a) == OFFSx)
+            FH<<" "<<ind->getFatherID()<<" "<<ind->getMotherID(); //parents may be in file for offspring, although not guaranteed
+          else
+            FH<<" 0 0"; //parents not in file for adults
+
+          // check if the quantitative trait is one of the traits called,
+          // if present, print the trait value (phenotype)
+          double phenotype = -9;
+
+          for(auto trait_index : _trait_index) {
+
+            trait = ind->getTrait(trait_index);
+
+            if(trait->get_type() == "quant")
+              phenotype = ((double*)trait->getValue())[0];
+            }
+
+          FH <<" 2 "<< phenotype;
+
+          // now add the allele values for all traits
+          for(auto trait_index : _trait_index) {
+
+            trait = ind->getTrait(trait_index);
+
+            vector<unsigned int> & loc_list = table[trait_index];
+
+            for(unsigned int l = 0; l < loc_list.size(); ++l) {
+                FH<<" "<< BASE[ trait->get_allele(loc_list[l], FEM) ]<<" "
+                       << BASE[ trait->get_allele(loc_list[l], MAL) ];  // the maternally inherited allele comes first
+            }
+
+          }
+            FH <<std::endl;
+        }
+      }
+    }
+  }
+
+  FH.close();
+
+  // the MAP file -------------------------------------------------------------------------
+  string filename = get_path() + this->get_service()->getGenerationReplicateFileName() + ".map";
+
+  ofstream MAP (filename.c_str(), ios::out);
+
+  if(!MAP) fatal("could not open plink .map output file!!\n");
+
+  double *map[2];
+  TraitPrototype* tproto;
+
+  // iterate the requested traits by name (like FHwrite); avoids relying on the
+  // 'ind' pointer left over from the individual-writing loop above.
+  for(auto trait : _traits) {
+
+     tproto = SIMenv::MainSim->get_pop()->getTraitPrototype(trait);
+
+     unsigned int num_locus = tproto->get_locus_number();
+
+     map[0] = new double [num_locus];
+     map[1] = new double [num_locus];
+
+     // _map is a single static GeneticMap shared by all mappable traits and is
+     // keyed by trait type, so no instance/cast is needed to reach it.
+     bool found = TTProtoWithMap::_map.getGeneticMap(trait, map, num_locus);
+
+     vector<unsigned int> & loc_list = table[tproto->get_index()];
+
+     if( found ) {
+
+         // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
+         for(unsigned int k = 0; k < loc_list.size(); ++k) {
+           MAP<<map[0][loc_list[k]]+1<<" "<<trait<<"."<<loc_list[k]+1
+              <<" "<<map[1][loc_list[k]]<<" "<<loc_list[k]+1<<endl;
+         }
+       } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
+
+         warning("PLINK .map file: no genetic map found for trait %s, we'll assume loci are unlinked, "
+              " separated by 50M and on a single chromosome\n", trait.c_str());
+         // we're gonna set all loci on a single chrmsme, but 50M apart
+         for(unsigned int k = 0; k < loc_list.size(); ++k) {
+           MAP<<"1 "<<trait<<"."<<loc_list[k]+1<<" "<< loc_list[k]*5000.0 + 1.0<<" "<<loc_list[k]+1<<endl;
+         }
+       }
+
+     delete [] map [0];
+     delete [] map [1];
+  }
+
+  MAP.close();
+  std::ios_base::sync_with_stdio(true); // reset
 }
 // ----------------------------------------------------------------------------------------
 

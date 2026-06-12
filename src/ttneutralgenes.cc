@@ -929,9 +929,9 @@ void TTNeutralGenesFH::write_PLINK ()
 
   if(!MAP) fatal("could not open plink .map output file!!\n");
 
-  double **map;
-  map = new double* [nb_locus];
-  for(unsigned int k = 0; k < nb_locus; ++k) map[k] = new double[2];
+  double *map[2];
+  map[0] = new double [nb_locus]; // chromosome
+  map[1] = new double [nb_locus]; // position
 
   bool found = _FHLinkedTrait->_map.getGeneticMap(_FHLinkedTrait->get_type(), map, nb_locus);
 
@@ -939,7 +939,7 @@ void TTNeutralGenesFH::write_PLINK ()
 
     // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
     for(unsigned int k = 0; k < nb_locus; ++k) {
-      MAP<<map[k][0]+1<<" "<<"loc"<<k+1<<" "<<map[k][1]<<" "<<k+1<<endl;
+      MAP<<map[0][k]+1<<" "<<"loc"<<k+1<<" "<<map[1][k]<<" "<<k+1<<endl;
     }
   } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
 
@@ -955,8 +955,8 @@ void TTNeutralGenesFH::write_PLINK ()
 
   std::ios_base::sync_with_stdio(true); // reset
 
-  for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
-  delete [] map;
+  delete [] map[0];
+  delete [] map[1];
 }
 
 // ----------------------------------------------------------------------------------------

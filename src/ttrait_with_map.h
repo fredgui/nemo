@@ -130,6 +130,26 @@ public:
    */
   void   recombine  (sex_t SEX);
 
+  /** Deterministic counterpart of recombine(sex_t): instead of drawing the x-over map
+   positions and per-chromosome start sides at random, they are supplied by the caller.
+   The SAME dedup + per-trait lookup-table mapping + sentinel logic is then applied, so
+   the resulting GeneticMap::_recPositions are identical to what recombine() would have
+   produced for those same draws. Used by tests/tools to reproduce an exact gamete.
+   @param SEX        the origin of the gamete
+   @param junctions  crossover positions in contiguous map coordinates, in [0,_totalLength]
+                     (need not be sorted/unique; out-of-range positions are clamped+warned)
+   @param firstRecPos which parental chromosome copy each chromosome starts with
+                      (size must be _numChromosome) */
+  void   placeRecombinationEvents (sex_t SEX, vector<unsigned int> junctions,
+                                   const vector<bool>& firstRecPos);
+
+  /** Shared no-allocation core of recombine()/placeRecombinationEvents(): maps the x-over
+   positions already stored in the member _junctions to per-trait locus indices (dedup +
+   lookup-table mapping + trailing-gap/boundary skip + sentinel), filling _recPositions[SEX].
+   It does NOT set _chrsmFirstRecombPosition: each caller sets the per-chromosome start copies
+   itself (recombine() draws them, the deterministic overload copies them from firstRecPos). */
+  void   placeRecombinationEvents (sex_t SEX);
+
   /** Remove multiple x-over at the same locus when traits differ in number of loci.*/
   vector< pair<unsigned int, unsigned int> >   reduceJunctions (sex_t SEX, unsigned int trait_idx);
 

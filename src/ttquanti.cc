@@ -2620,9 +2620,7 @@ inline void TProtoQuanti::inherit_low (sex_t SEX, TTQuanti* ind, const TTQuanti*
 
 #ifdef _REC_DEBUG_
       cout<< "   copy seq from "<<prevLoc<<" to "<<xover->first
-          <<" ("<<(xover->first - prevLoc)<<" loc) ("
-          <<(xover->first - prevLoc)*_sizeofLocusType
-          <<"B) on side "<<xover->second<<std::endl;
+          <<" ("<<(xover->first - prevLoc)<<" loc) on side "<<xover->second<<std::endl;
 #endif
 
     ind->copy_sequence_block(SEX, xover->second, prevLoc, xover->first, parent);
@@ -5969,10 +5967,9 @@ void TTQuantiFH::write_PLINK ()
 
     unsigned int nb_locus = _FHLinkedTrait->get_num_locus();
 
-    double **map;
-    map = new double* [nb_locus];
-    for(unsigned int k = 0; k < nb_locus; ++k)
-      map[k] = new double[2]; // [0]: chr; [1]: map pos in cM
+    double *map[2];
+    map[0] = new double [nb_locus]; // chromosome ID
+    map[1] = new double [nb_locus]; // position
 
     _FHLinkedTrait->_map.getGeneticMap(trait_t(_FHLinkedTrait->get_type()), map, nb_locus);
 
@@ -5982,16 +5979,16 @@ void TTQuantiFH::write_PLINK ()
         LOCUS = _FHLinkedTrait->get_locus_ID(l, k);
 
         // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
-        MAP <<map[ LOCUS ][FEM]+1
+        MAP <<map[0][ LOCUS ]+1
             <<" T"<< k + 1 <<"loc"<< LOCUS + 1 <<" "
-            <<map[LOCUS][MAL]<<" "<< LOCUS + 1 <<endl;
+            <<map[1][ LOCUS ]<<" "<< LOCUS + 1 <<endl;
 
       }
     }
 
 
-    for(unsigned int k = 0; k < nb_locus; ++k) delete [] map[k];
-    delete [] map;
+    delete [] map[0];
+    delete [] map[1];
 
   } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
 

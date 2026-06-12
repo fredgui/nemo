@@ -4,7 +4,9 @@
 
 Nemo is designed to study the evolution of quantitative traits and population genetics in flexible metapopulation frameworks. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
 
-**Version 2.4.0** &mdash; [22 May 2026]
+**Version 2.4.0** rc3 &mdash; [12 Jun 2026]
+
+[![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/nemo/README.html)
 
 > Website and code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
 
@@ -16,8 +18,9 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 
 - **Neutral markers** &mdash; microsatellites, SNPs (byte or bitstring encoding)
 - **Deleterious mutations** &mdash; locus-specific fitness and dominance effects
-- **Quantitative traits** &mdash; pleiotropic QTL with additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
-- **Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci with explicit fitness tables
+- **Quantitative traits** &mdash; pleiotropic QTL with locus-specific additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
+- **Bateson-Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci with explicit fitness tables
+- **genetic map** with multiple chromosomes, variable recombination rate and locus density
 
 ### Additional evolvable traits
 
@@ -29,9 +32,9 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 | Event | Description |
 |-------|-------------|
 | **Breeding** | Promiscuity, polygyny, monogamy, selfing, cloning, hermaphroditism; Wright-Fisher model |
-| **Dispersal** | Island model, 1D & 2D lattices, propagule pool, custom matrices |
-| **Selection** | Gaussian, quadratic, linear, disruptive, truncation; multivariate; spatially & temporally variable optima |
-| **Phenotypic plasticity** | Linear reaction norms with evolving intercept and slope, liability traits with evolving thresholds |
+| **Dispersal** | Island model, 1D & 2D lattices, propagule pool, custom matrices for spatial-explicit models; forward & backward migration (zygotic & gametic) |
+| **Selection** | Gaussian, quadratic, linear, disruptive, truncation; multivariate; multi-trait (dmi's, deleterious mutations, QTL); spatially & temporally variable optima |
+| **Phenotypic expression** | Plastic phenotypes modelled after linear reaction norms with evolving intercept and slope, liability traits with evolving thresholds |
 | **Aging** | With ceiling patch regulation |
 | **Extinction / harvesting** | Patch-specific rates, partial harvesting |
 | **Population dynamics** | Patch fusion/fission, population expansion, bottlenecks |
@@ -142,9 +145,9 @@ Please cite Nemo as:
 
 ## Authors
 
-**Main developer:** Frederic Guillaume
+**Main authors:** Frederic Guillaume (maintainer), Jacques Rougemont (MPI), Olivier Cotto, Jobran Chebib (variable pleiotropy), Max Schmid (phenotypic plasticity), Champak Beeravolu Reddy (epistasis)
 
-**Contributors:** Jacques Rougemont (MPI), Olivier Cotto, Jobran Chebib (variable pleiotropy), Max Schmid (phenotypic plasticity), Champak Beeravolu Reddy (epistasis), Samuel Neuenschwander, Alistair Blachford, Sam Yeaman, Kimberly Gilbert, Cindy Gidoin
+**Contributors:** Samuel Neuenschwander, Alistair Blachford, Sam Yeaman, Kimberly Gilbert, Cindy Gidoin
 
 ---
 

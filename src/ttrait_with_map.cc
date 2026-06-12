@@ -729,7 +729,7 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     
   }
   
-#ifdef _DEBUG_
+#if defined(_DEBUG_)
   cout << "GeneticMap::addTrait: \n";
   cout << "   _numChromosome = "<<nChrm<<endl;
   cout << "   _totalNumLoci  = "<<_totalNumLoci<<endl;
@@ -881,9 +881,9 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     _recombinationRate = 0.01 * _resolution;
 
 
-#ifdef _DEBUG_
+#if defined(_DEBUG_) or defined(_REC_DEBUG_)
      cout << "GeneticMap::addTrait: "<<endl;
-     cout << "    map stats for trait \""<<trait<<"\"\n";
+     cout << "    map stats for trait \""<<trait<<"\" at "<<traitIdx<<"\n";
      cout << "   _totalLength         = "<<_totalLength<<endl;
      cout << "   _totRecombEventsMean = "<<_totRecombEventsMean<<endl;
 #endif
@@ -905,6 +905,16 @@ unsigned int GeneticMap::addTrait (trait_t trait, unsigned int nChrm,
     //     we reset all tables each time a trait is added because _totalLength changes
     for (unsigned int t = 0; t < _nTrait; ++t) setLookupTable(t);
   }
+
+#if defined(_DEBUG_) or defined(_REC_DEBUG_)
+     cout << "GeneticMap::addTrait: "<<endl;
+     cout << "  traits in table:\n";
+     map<trait_t, unsigned int>::const_iterator tt_it = _traits.begin();
+     while(tt_it != _traits.end()) {
+       cout << "   ["<<tt_it->second<<"] "<<tt_it->first<<endl;
+       tt_it++;
+     }
+#endif
   
   return traitIdx;
 }
@@ -931,8 +941,8 @@ bool GeneticMap::getGeneticMap (trait_t trait, double** table, unsigned int tabl
         loc_cnt += _numLociPerChrsmPerTrait[idx][chr];
       }
 
-      table[i][0] = chr;
-      table[i][1] = _locPositionsPerTrait[idx][i];
+      table[0][i] = chr;
+      table[1][i] = _locPositionsPerTrait[idx][i];
 
   }
 
@@ -1107,18 +1117,12 @@ void GeneticMap::recombine (sex_t SEX)
   unsigned int nbRec = 0;
 
 
-  //empty the array of x-over positions
-  for (unsigned int t = 0; t < _nTrait; t++) {
-    _recPositions[SEX][t].clear();
-  }
   
   //create a gamete:
   
   //draw the number of x-over depending on the total map size
   nbRec = (unsigned int)RAND::Poisson( _totRecombEventsMean );
 
-//  nbRec = (unsigned int)RAND::Binomial( _recombinationRate , _totalLength );
-//  call to Poisson() is faster
 
 #ifdef _REC_DEBUG_
   cout << "\n@@@ GeneticMap::recombine( SEX = "<<SEX<<" nbRec = "<<nbRec<<")"<<endl;
@@ -1127,23 +1131,89 @@ void GeneticMap::recombine (sex_t SEX)
   //adjust
   if(nbRec > _totalNumLoci - 1) nbRec =  _totalNumLoci - 1; 
 
+  if(nbRec > 0) {
+
+    //draw where the x-over will take place (contiguous map positions) into the reusable
+    //_junctions buffer; resize() keeps the previously allocated capacity, so no per-gamete
+    //heap allocation happens after warm-up. The draw is in range [0,_totalLength] by
+    //construction (Uniform() < 1, _recombLength == _totalLength + 1), so no clamp is needed.
+    _junctions.resize(nbRec);
+    for (unsigned int& n : _junctions)
+      n = (unsigned int)(RAND::Uniform() * _recombLength);
+
+    //map the drawn positions to per-trait loci (clears _recPositions, dedup + lookup, sentinel)
+    placeRecombinationEvents(SEX);
+
+  } else {
+
+    //common case (no crossover, the majority of gametes on a short map): just clear and
+    //append the end sentinel for each trait, skipping the buffer/dedup/lookup machinery and
+    //the extra function call entirely.
+    for (unsigned int t = 0; t < _nTrait; t++) {
+      _recPositions[SEX][t].clear();
+      _recPositions[SEX][t].push_back(_numLociPerTrait[t]);
+    }
+  }
+
+  //draw the starting copy for each chromosome straight into the destination (no temp vector)
+  _chrsmFirstRecombPosition[SEX].assign(_numChromosome, 0);
+  for(unsigned int c = 0; c < _numChromosome; ++c)
+    _chrsmFirstRecombPosition[SEX][c] = RAND::RandBool();
+}
+// ----------------------------------------------------------------------------------
+// placeRecombinationEvents (deterministic entry point)
+// ----------------------------------------------------------------------------------
+void GeneticMap::placeRecombinationEvents (sex_t SEX, vector<unsigned int> junctions,
+                                           const vector<bool>& firstRecPos)
+{
+  //adopt the caller-supplied positions into the reusable member.
+  _junctions.swap(junctions);
+
+  //sanitise untrusted input: clamp out-of-range positions (the lookup table has
+  //_totalLength+1 elements, so the largest valid index is _totalLength). The random
+  //hot path skips this because its draws are in range by construction.
+  for (unsigned int& n : _junctions) {
+    if (n > _totalLength) {
+      warning("GeneticMap::placeRecombinationEvents: junction position %i out of range "
+              "(map length %i), clamping.\n", n, _totalLength);
+      n = _totalLength;
+    }
+  }
+
+  //run the shared core (same dedup + lookup + sentinel mapping as the random hot path).
+  placeRecombinationEvents(SEX);
+
+  //set the starting copy for each chromosome from the supplied values
+  _chrsmFirstRecombPosition[SEX].assign(_numChromosome, 0); //re-initialise the array
+  for(unsigned int c = 0; c < _numChromosome && c < firstRecPos.size(); ++c) {
+    _chrsmFirstRecombPosition[SEX][c] = firstRecPos[c];
+  }
+}
+// ----------------------------------------------------------------------------------
+// placeRecombinationEvents (shared core; operates on the _junctions member)
+// ----------------------------------------------------------------------------------
+void GeneticMap::placeRecombinationEvents (sex_t SEX)
+{
+  //empty the array of x-over positions
+  for (unsigned int t = 0; t < _nTrait; t++) {
+    _recPositions[SEX][t].clear();
+  }
+
+  //_junctions are assumed in range [0,_totalLength]: the random path (recombine) draws them
+  //that way by construction and only calls this when nbRec>0; the deterministic entry point
+  //clamps untrusted input before calling. So no per-gamete bounds scan happens here.
+
+  unsigned int nbRec = _junctions.size();
+
   //now determine where the x-over will take place
   if(nbRec > 0) {
 
-    //reset the list of recombination events.
-    _junctions.resize(nbRec);
-
-    auto drawRecPosition = [this](unsigned int& n){n = (unsigned int)(RAND::Uniform()*_recombLength);};
-
-    //draw the positions
-    for_each(_junctions.begin(), _junctions.end(), drawRecPosition);
-
-    //sort them
+    //sort the positions
     sort(_junctions.begin(), _junctions.end());
 
 #ifdef _REC_DEBUG_
     cout<< " --- sorted junctions ("<< _junctions.size()<<"): ";
-    auto print = [this](unsigned int& n){cout<<" "<<n;};
+    auto print = [](unsigned int& n){cout<<" "<<n;};
     for_each(_junctions.begin(), _junctions.end(), print);
     cout<<endl;
 #endif
@@ -1166,7 +1236,35 @@ void GeneticMap::recombine (sex_t SEX)
 
       size_t pos;
 
+      // chromosome of a contiguous map position. A boundary coordinate B_c is shared by
+      // chromosome c-1's max-position locus and chromosome c's min-position locus;
+      // setLookupTable fills B_c during chromosome c-1's loop (its bound is inclusive:
+      // pos <= _perChrsmLength[c-1]), so B_c belongs to the LOWER chromosome. We must use
+      // the SAME convention here ("<=", not "<"): otherwise a crossover landing exactly on
+      // B_c is classified as chromosome c here but mapped to chromosome c-1's last locus by
+      // the lookup, and traits disagree on which chromosome it belongs to -> desync at the
+      // sparse trait's first locus of the next chromosome.
+      auto chromOfPos = [this](size_t p) -> unsigned int {
+        unsigned int end = 0;
+        for (unsigned int c = 0; c < _numChromosome; ++c) {
+          end += _perChrsmLength[c];
+          if (p <= end) return c;
+        }
+        return (_numChromosome ? _numChromosome - 1 : 0);
+      };
+
       for (unsigned int t = 0; t < _nTrait; t++) {
+
+        // chromosome of a locus index for trait t; the sentinel region (loc past the
+        // last locus of the last chromosome) returns _numChromosome.
+        auto chromOfLocus = [this, t](unsigned int loc) -> unsigned int {
+          unsigned int end = 0;
+          for (unsigned int c = 0; c < _numChromosome; ++c) {
+            end += _numLociPerChrsmPerTrait[t][c];
+            if (loc < end) return c;
+          }
+          return _numChromosome;
+        };
 
 #ifdef _REC_DEBUG_
         cout<<"   trait "<< t << endl;
@@ -1178,6 +1276,19 @@ void GeneticMap::recombine (sex_t SEX)
 
           hit = _lociLookupTable[t][pos];
 
+          // A crossover that falls on chromosome c but past this trait's LAST locus on c
+          // (its "trailing gap") maps to cStart(c+1), i.e. a locus on a LATER chromosome
+          // than the crossover itself. Such a crossover is a no-op for this trait and must
+          // NOT be recorded: otherwise reduceJunctions' zip-forward would mis-account it as
+          // a flip of chromosome c+1 and decouple this trait from the others across that
+          // whole chromosome. (Mirror of the leading-gap case handled in reduceJunctions.)
+          if ( chromOfLocus(hit) > chromOfPos(pos) ) {
+#ifdef _REC_DEBUG_
+            cout<< "  ["<<i<<"] @"<<pos<<" -> loc "<< hit <<" SKIPPED (trailing gap on chrm "
+                << chromOfPos(pos) <<")\n";
+#endif
+            continue;
+          }
           _recPositions[SEX][t].push_back( hit );
 
 
@@ -1194,19 +1305,13 @@ void GeneticMap::recombine (sex_t SEX)
     _recPositions[SEX][t].push_back(_numLociPerTrait[t]);
   }
   
-  //set the starting point for each chromosome randomly (which chromosome copy to use first)
-  
-  _chrsmFirstRecombPosition[SEX].assign(_numChromosome, 0); //re-initialise the array
-  
-  for(unsigned int c = 0; c < _numChromosome; ++c) {
-    _chrsmFirstRecombPosition[SEX][c] = RAND::RandBool();
-  }
 
 }
 // ----------------------------------------------------------------------------------
 // reduceJunctions
 // ----------------------------------------------------------------------------------
-vector< pair<unsigned int, unsigned int> > GeneticMap::reduceJunctions (sex_t SEX, unsigned int trait_idx)
+vector< pair<unsigned int, unsigned int> > GeneticMap::reduceJunctions (sex_t SEX,
+                                                               unsigned int trait_idx)
 {
   unsigned int prevLoc = 0, cEnd = 0;
   bool flipper;
@@ -1246,7 +1351,7 @@ vector< pair<unsigned int, unsigned int> > GeneticMap::reduceJunctions (sex_t SE
 
     // zip forward if x-over on previous chrm were past the last locus on previous chrm
     // we need to catch up with position in the current chrm without changing the flipper
-    while(recTable[rec] == cStart) rec++;
+    while(recTable[rec] == cStart) {rec++; flipper = !flipper;}
 
     // copy blocs of loci between x-over points on current chromosome
     // skip x-over if locus is not on this chromosome but a latter one (junction pos > cEnd)
