@@ -72,6 +72,11 @@ ParamsParser::ParamsParser(const char* name)
   _macroMap["matrix"]   = &ParamsParser::matrix;
   _macroMap["diag"]     = &ParamsParser::diag_matrix;
   _macroMap["smatrix"]  = &ParamsParser::sym_matrix;
+  _macroMap["sample"]   = &ParamsParser::sample;
+  _macroMap["sort"]     = &ParamsParser::sort;
+  _macroMap["round"]    = &ParamsParser::round;
+  _macroMap["ceiling"]  = &ParamsParser::ceiling;
+  _macroMap["floor"]    = &ParamsParser::floor;
 }
 //----------------------------------------------------------------------------------------
 // getParameters
@@ -138,11 +143,18 @@ void ParamsParser::parse()
   while(param != _inputParams.end()) {
 
     // first, check and replace macros:
+    _hasPreservedMacro = false;
     param->second = replaceMacro(param->second);
     
     argvect.clear();
 
-    if((param->first == "stats") || (param->first == "stat") )
+    if( _hasPreservedMacro ) {
+      // a P() preserve-macro left un-expanded content in this value; it will be expanded
+      // after the random seed has been set (see SimRunner::expandPreservedMacros). Tag the
+      // value and keep it whole: getArguments would split the exposed macro on spaces/commas.
+      argvect.push_back( string(1, MACRO_PRESERVE_TAG) + param->second );
+    }
+    else if((param->first == "stats") || (param->first == "stat") )
 
       argvect.push_back(param->second);  //this one cannot be a sequential parameter
 
@@ -225,6 +237,36 @@ void ParamsParser::getBlockArgument (istream& IN, char& start_c, string& arg)
 //    cout<<"added arg to vector: "<<out<<" next char='"<<IN.peek()<<"'\n";
 }
 //----------------------------------------------------------------------------------------
+// ParamsParser::matchClosingParen
+// ----------------------------------------------------------------------------------------
+size_t ParamsParser::matchClosingParen (const string& s)
+{
+  // 's' starts just after an opening '(' (already consumed), so depth starts at 1.
+  int depth = 1;
+  for(size_t i = 0; i < s.size(); ++i) {
+    if(s[i] == '(') depth++;
+    else if(s[i] == ')') {
+      if(--depth == 0) return i;
+    }
+  }
+  return string::npos;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::containsPreserveMacro
+// ----------------------------------------------------------------------------------------
+bool ParamsParser::containsPreserveMacro (const string& s)
+{
+  // a P() macro call is "P(" where 'P' starts a macro name: at the beginning of the string
+  // or right after a macro-name delimiter (same delimiters as parseMacroFunctionBlock).
+  const string delim = "(){}[], =\t";
+  size_t pos = 0;
+  while((pos = s.find("P(", pos)) != string::npos) {
+    if(pos == 0 || delim.find(s[pos-1]) != string::npos) return true;
+    pos += 2;
+  }
+  return false;
+}
+//----------------------------------------------------------------------------------------
 // ParamsParser::replaceMacro
 // ----------------------------------------------------------------------------------------
 string ParamsParser::replaceMacro(const string& arg)
@@ -302,6 +344,39 @@ string ParamsParser::parseMacroFunctionBlock(const string& in_arg)
 
   out_arg += front;
 
+  // P(): preserve the enclosed expression un-expanded. Stochastic macros (rexp, rnorm, ...)
+  // draw from the RNG; expanding them here, at parse time, uses the temporary time-based seed
+  // because the input random_seed is not applied until init_components. P() defers expansion
+  // until after the seed is set (see Param::set and SimRunner::expandPreservedMacros). We strip
+  // the "P( )" wrapper, leave the inner content raw, and keep parsing the tail so that sibling
+  // macros and further P() (e.g. inside temporal "(@g0 P(...), @g10 P(...))" blocks) are handled.
+  if(name == "P")
+  {
+    _hasPreservedMacro = true;
+
+    size_t pclose = matchClosingParen(rest); // index in 'rest' of P's matching ')'
+
+    if(pclose == string::npos)
+      fatal("Error while parsing argument string for macros: P() closing bracket not found in \"%s\"\n", rest.c_str());
+
+    string inner = rest.substr(0, pclose);    // raw, un-expanded content of P()
+
+    // P() cannot be nested: an inner P() would be stripped without expanding its own macros,
+    // silently leaving an un-expanded macro string as the parameter value. Reject it clearly.
+    if( containsPreserveMacro(inner) )
+      fatal("the P() preserve-macro cannot be nested (found a P() inside \"P(%s)\"); "
+            "wrap the whole expression in a single P() instead.\n", inner.c_str());
+
+    string ptail = rest.substr(pclose + 1);   // remainder after P's ')'
+
+    // still expand any macros located outside (after) the P() block
+    if(ptail.find_first_of('(', 1) != string::npos)
+      ptail = parseMacroFunctionBlock(ptail);
+
+    out_arg += inner + ptail;
+
+    return out_arg;
+  }
   // before reading the arguments of the macro function call, check for nested macros, recursively
   if(rest.find_first_of('(', 1) != string::npos)
   {
@@ -477,6 +552,45 @@ string ParamsParser::getMacroParamValue (const string& str_in, const string& par
     fatal("expected \"%s\" as input param to macro \"%s\", received \"%s\"\n", par_name.c_str(), macro_name.c_str(), str_in.c_str());
 
   return param_args[1];
+}
+//----------------------------------------------------------------------------------------
+// helpers for the list macros (sample, sort, round, ceiling, floor)
+// ----------------------------------------------------------------------------------------
+namespace {
+
+  /**Formats a double with up to `prec` decimals, trimming trailing zeros and a bare '.'.
+     Avoids the significant-digit truncation of tstring::dble2str() for large values.*/
+  string fmt_number (double val, int prec)
+  {
+    if(prec < 0) prec = 0;
+
+    ostringstream os;
+    os << std::fixed << std::setprecision(prec) << val;
+    string s = os.str();
+
+    if(s.find('.') != string::npos) {
+      s.erase(s.find_last_not_of('0') + 1);
+      if(!s.empty() && s.back() == '.') s.pop_back();
+    }
+    return s;
+  }
+
+  /**Parses a boolean macro argument; aborts on an unrecognized value.*/
+  bool macro_str2bool (const string& s, const string& macro_name, const string& syntax)
+  {
+    if(s == "true"  || s == "TRUE"  || s == "T" || s == "t" || s == "1") return true;
+    if(s == "false" || s == "FALSE" || s == "F" || s == "f" || s == "0") return false;
+
+    fatal("%s(): expected a boolean (true/false) value, received \"%s\": %s\n",
+          macro_name.c_str(), s.c_str(), syntax.c_str());
+    return false;
+  }
+
+  /**Strips the enclosing quotes from list argument `x` and splits it by comma into tokens.*/
+  vector<string> macro_list (const string& x)
+  {
+    return tstring::split(tstring::removeEnclosingChar(x, '"', '"', false), ',');
+  }
 }
 //----------------------------------------------------------------------------------------
 // ParamsParser::c
@@ -694,7 +808,7 @@ string ParamsParser::tempseq (const string& argstr)
   else
     arg = macro_args[0];  // default assignment by position
 
-  vector<string> at_time = tstring::split(tstring::removeEnclosingChar(arg, '"', '"', false), ',');
+  vector<string> at_time = macro_list(arg);
 
   if(at_time[0] != "0")
     fatal("tempseq(): argument \"at\" must start with value \'0\' (for parameter's initial value at generation 0) in: tempseq(%s).\n",argstr.c_str());
@@ -709,7 +823,7 @@ string ParamsParser::tempseq (const string& argstr)
   else
     arg = macro_args[1];  // default assignment by position
 
-  vector<string> values = tstring::split(tstring::removeEnclosingChar(arg, '"', '"', false), ',');
+  vector<string> values = macro_list(arg);
 
   //------- process input and build output string ---------
   size_t num_gen = at_time.size();
@@ -746,7 +860,7 @@ string ParamsParser::matrix (const string& argstr)
   if(macro_args[0][0] != '"' && macro_args[0].back() != '"')
     fatal("matrix(): first argument must be quoted with \" in: matrix(%s)\n",argstr.c_str());
 
-  vector<string> elmnts = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', false), ',');
+  vector<string> elmnts = macro_list(macro_args[0]);
 
   unsigned int nrow = tstring::str2uint(macro_args[1]);
   unsigned int ncol = tstring::str2uint(macro_args[2]);
@@ -813,7 +927,7 @@ string ParamsParser::diag_matrix               (const string& argstr)
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "diag", syntax, false);
 
   // the size is inferred from splitting the string provided
-  vector<string> elmnts = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', true), ',');
+  vector<string> elmnts = macro_list(macro_args[0]);
 
   if( macro_args.size() == 1) {
 
@@ -880,7 +994,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
   vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "smatrix", syntax, false);
 
   // the size is inferred from splitting the string provided
-  vector<string> upper = tstring::split(tstring::removeEnclosingChar(macro_args[0], '"', '"', true), ',');
+  vector<string> upper = macro_list(macro_args[0]);
 
   if(!tstring::isanumber(macro_args[1]))
     fatal("smatrix(): secong argument \"nrow\" is not a number in: smatrix(%s)\n", argstr.c_str());
@@ -913,7 +1027,7 @@ string ParamsParser::sym_matrix                (const string& argstr)
     //remove the front string "diag=" and get the argument value
     diag_arg = getMacroParamValue(diag_arg, "diag", syntax);
 
-    diag = tstring::split(tstring::removeEnclosingChar(diag_arg, '"', '"', true), ',');
+    diag = macro_list(diag_arg);
 
     if(diag.size() == 1) {
       string val = diag[0];
@@ -1426,6 +1540,197 @@ string ParamsParser::rlognorm (const string& argstr)
     out += draw() + sep;
 
   out += draw();
+  return out;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::sample
+// ----------------------------------------------------------------------------------------
+string ParamsParser::sample (const string& argstr)
+{
+  string syntax = "sample(n, x, replace=false, sep=\",\")";
+
+  int max_arg = 4, min_arg = 2;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "sample", syntax, true);
+
+  // first argument: number of elements to draw
+  if(!tstring::isanumber(macro_args[0]))
+    fatal("sample(): first argument \"n\" must be a positive integer in: sample(%s)\n", argstr.c_str());
+
+  unsigned int n = tstring::str2uint(macro_args[0]);
+
+  // second argument: the quoted, comma-separated list to sample from
+  vector<string> elmnts = macro_list(macro_args[1]);
+
+  if(elmnts.size() == 1 && elmnts[0].empty())
+    fatal("sample(): second argument \"x\" must be a non-empty list in: sample(%s)\n", argstr.c_str());
+
+  // optional named argument "replace" (default false)
+  bool replace = false;
+  auto has_replace = [] (const string& s) {return (s.find("replace") != string::npos);};
+  auto argPos = find_if(macro_args.begin(), macro_args.end(), has_replace);
+
+  if(argPos != macro_args.end())
+    replace = macro_str2bool(getMacroParamValue(*argPos, "replace", syntax), "sample", syntax);
+
+  // the separator char has been set at the back of macro_args by getMacroArgs
+  string sep = macro_args.back();
+
+  if(!replace && n > elmnts.size())
+    fatal("sample(): cannot draw %u elements without replacement from a list of %u in: sample(%s)\n",
+          n, (unsigned int)elmnts.size(), argstr.c_str());
+
+  // draw the indices of the sampled elements
+  vector<int> idx(n);
+
+  if(n > 0) {
+    if(!replace)
+      RAND::Sample(0, (int)elmnts.size(), n, idx.data(), false);
+    else
+      for(unsigned int i = 0; i < n; ++i)
+        idx[i] = RAND::Uniform((unsigned int)elmnts.size());
+  }
+
+  string out;
+  for(unsigned int i = 0; i < n; ++i) {
+    out += elmnts[ idx[i] ];
+    if(i < n - 1) out += sep;
+  }
+
+  return out;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::sort
+// ----------------------------------------------------------------------------------------
+string ParamsParser::sort (const string& argstr)
+{
+  string syntax = "sort(x, ascend=true, sep=\",\")";
+
+  int max_arg = 3, min_arg = 1;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "sort", syntax, true);
+
+  vector<string> elmnts = macro_list(macro_args[0]);
+
+  // all values must be numbers (strict-numeric sort)
+  for(const auto& e : elmnts)
+    if(!tstring::isanumber(e))
+      fatal("sort(): all values must be numbers, received \"%s\" in: sort(%s)\n", e.c_str(), argstr.c_str());
+
+  // optional named argument "ascend" (default true)
+  bool ascend = true;
+  auto has_ascend = [] (const string& s) {return (s.find("ascend") != string::npos);};
+  auto argPos = find_if(macro_args.begin(), macro_args.end(), has_ascend);
+
+  if(argPos != macro_args.end())
+    ascend = macro_str2bool(getMacroParamValue(*argPos, "ascend", syntax), "sort", syntax);
+
+  string sep = macro_args.back();
+
+  // sort the original token strings by their numeric value, preserving their representation
+  std::sort(elmnts.begin(), elmnts.end(), [ascend] (const string& a, const string& b) {
+    double da = tstring::str2dble(a), db = tstring::str2dble(b);
+    return ascend ? (da < db) : (da > db);
+  });
+
+  string out;
+  for(size_t i = 0; i < elmnts.size(); ++i) {
+    out += elmnts[i];
+    if(i < elmnts.size() - 1) out += sep;
+  }
+
+  return out;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::round
+// ----------------------------------------------------------------------------------------
+string ParamsParser::round (const string& argstr)
+{
+  string syntax = "round(x, digit=0, sep=\",\")";
+
+  int max_arg = 3, min_arg = 1;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "round", syntax, true);
+
+  vector<string> elmnts = macro_list(macro_args[0]);
+
+  // optional named argument "digit" (default 0; may be negative, e.g. round to tens)
+  int digit = 0;
+  auto has_digit = [] (const string& s) {return (s.find("digit") != string::npos);};
+  auto argPos = find_if(macro_args.begin(), macro_args.end(), has_digit);
+
+  if(argPos != macro_args.end()) {
+    string d = getMacroParamValue(*argPos, "digit", syntax);
+    if(!tstring::isanumber(d))
+      fatal("round(): argument \"digit\" must be an integer, received \"%s\" in: round(%s)\n", d.c_str(), argstr.c_str());
+    digit = tstring::str2int(d);
+  }
+
+  string sep = macro_args.back();
+
+  double factor = std::pow(10.0, digit);
+
+  string out;
+  for(size_t i = 0; i < elmnts.size(); ++i) {
+    if(!tstring::isanumber(elmnts[i]))
+      fatal("round(): all values must be numbers, received \"%s\" in: round(%s)\n", elmnts[i].c_str(), argstr.c_str());
+
+    double r = std::round(tstring::str2dble(elmnts[i]) * factor) / factor;
+    out += fmt_number(r, digit > 0 ? digit : 0);
+    if(i < elmnts.size() - 1) out += sep;
+  }
+
+  return out;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::ceiling
+// ----------------------------------------------------------------------------------------
+string ParamsParser::ceiling (const string& argstr)
+{
+  string syntax = "ceiling(x, sep=\",\")";
+
+  int max_arg = 2, min_arg = 1;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "ceiling", syntax, true);
+
+  vector<string> elmnts = macro_list(macro_args[0]);
+
+  string sep = macro_args.back();
+
+  string out;
+  for(size_t i = 0; i < elmnts.size(); ++i) {
+    if(!tstring::isanumber(elmnts[i]))
+      fatal("ceiling(): all values must be numbers, received \"%s\" in: ceiling(%s)\n", elmnts[i].c_str(), argstr.c_str());
+
+    out += fmt_number(std::ceil(tstring::str2dble(elmnts[i])), 0);
+    if(i < elmnts.size() - 1) out += sep;
+  }
+
+  return out;
+}
+//----------------------------------------------------------------------------------------
+// ParamsParser::floor
+// ----------------------------------------------------------------------------------------
+string ParamsParser::floor (const string& argstr)
+{
+  string syntax = "floor(x, sep=\",\")";
+
+  int max_arg = 2, min_arg = 1;
+
+  vector<string> macro_args = getMacroArgs(argstr, min_arg, max_arg, "floor", syntax, true);
+
+  vector<string> elmnts = macro_list(macro_args[0]);
+
+  string sep = macro_args.back();
+
+  string out;
+  for(size_t i = 0; i < elmnts.size(); ++i) {
+    if(!tstring::isanumber(elmnts[i]))
+      fatal("floor(): all values must be numbers, received \"%s\" in: floor(%s)\n", elmnts[i].c_str(), argstr.c_str());
+
+    out += fmt_number(std::floor(tstring::str2dble(elmnts[i])), 0);
+    if(i < elmnts.size() - 1) out += sep;
+  }
 
   return out;
 }

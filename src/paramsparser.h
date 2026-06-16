@@ -36,6 +36,11 @@
 
 using namespace std;
 
+/**Sentinel char prepended to a parameter value whose macro(s) were preserved by the
+   P() macro and must be expanded later, after the random seed has been set. It is
+   stripped by Param::set() when the deferral is recorded. '\x01' (SOH) never appears
+   in a text input file. See ParamsParser::parseMacroFunctionBlock and Param::set.*/
+#define MACRO_PRESERVE_TAG '\x01'
 class MacroCaller {
 
 public:
@@ -74,6 +79,9 @@ public:
   string      replaceMacro              (const string& arg);
   string      parseMacroFunctionBlock   (const string& in_arg);
   string      callMacro                 (const string& name, const string& argstr);
+  /**Public entry point to expand macros in a string, used to expand macros that were
+     preserved by P() once the random seed has been set (see SimRunner::expandPreservedMacros).*/
+  string      expandMacros              (const string& arg) {return replaceMacro(arg);}
   vector<string> getMacroArgs           (const string& args, const int min_arg, const size_t max_arg, const string macro_name, const string syntax, bool lastArgIsSeparatorChar = true);
   string      getMacroSepParamChar      (const string& sep_in, const string macro_name);
   string      getMacroParamValue        (const string& str_in, const string& par_name, const string& macro_name);
@@ -94,6 +102,11 @@ public:
   string      rgamma                    (const string& argstr);
   string      rlognorm                  (const string& argstr);
   string      rexp                      (const string& argstr);
+  string      sample                    (const string& argstr);
+  string      sort                      (const string& argstr);
+  string      round                     (const string& argstr);
+  string      ceiling                   (const string& argstr);
+  string      floor                     (const string& argstr);
   
 protected:
   
@@ -101,6 +114,20 @@ protected:
   void add_inputParam (string& param, const string& arg) {_inputParams[param] = arg;}
   
 private:
+  /**Given a string positioned just after an opening '(', returns the index of the
+     matching closing ')', accounting for nested parentheses. Returns string::npos if
+     unbalanced. Used to capture the raw argument of a preserved P() macro.*/
+  static size_t matchClosingParen (const string& s);
+
+  /**Returns true if 's' contains a P() preserve-macro call, i.e. "P(" where 'P' begins a
+     macro name (at the start of the string or right after a macro-name delimiter). Used to
+     reject nested P(), which cannot be expanded correctly.*/
+  static bool   containsPreserveMacro (const string& s);
+
+  /**Set true by parseMacroFunctionBlock when a P() preserve-macro is encountered while
+     parsing a parameter value; read and reset per-parameter in parse().*/
+  bool _hasPreservedMacro = false;
+
   /**Attached file of stream name.*/
   const char* _sname;
 
