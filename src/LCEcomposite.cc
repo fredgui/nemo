@@ -77,38 +77,16 @@ bool LCE_Breed_Disperse::setParameters ()
       if(tmp.ncols() > _npatch)
         return error("breed_disperse_colonizers::matrix or array can have at most as many columns (elements) as the number of patches\n");
 
-      if(LCE_Breed_base::getMatingSystem() != 4
-          && LCE_Breed_base::getMatingSystem() != 5
-          && LCE_Breed_base::getMatingSystem() != 6) {
+      // always fill a 2 x num_patch matrix, even if only one sex
+      // (see numFemOffspring_colonizers())
+      _num_colonizers.reset(2, _npatch);
 
-        // only for mating systems with two sexes
-
-        _num_colonizers.reset(2, _npatch);
-
-        _num_colonizers.copy_recycle(tmp);
-
-      } else {
-        // mating system has one sex only
-
-        if(tmp.nrows() == 2)
-          return error("breed_disperse_colonizers::argument is a matrix with 2 rows when an array is expected, check parameter or the mating system.\n");
-
-        _num_colonizers.reset(1, _npatch);
-
-        _num_colonizers.copy_recycle(tmp);
-      }
+      _num_colonizers.copy_recycle(tmp);
 
     } else {
+      // not a matrix, copy single value to default 2 x num patch matrix
+      _num_colonizers.reset(2, _npatch, get_parameter_value("breed_disperse_colonizers"));
 
-      if(LCE_Breed_base::getMatingSystem() != 4
-          && LCE_Breed_base::getMatingSystem() != 5
-          && LCE_Breed_base::getMatingSystem() != 6) {
-        // set sex-specific values in each patch
-        _num_colonizers.reset(2, _npatch, get_parameter_value("breed_disperse_colonizers"));
-
-      } else {
-        _num_colonizers.reset(1, _npatch, get_parameter_value("breed_disperse_colonizers"));
-      }
     }
 
   } else {
@@ -311,7 +289,9 @@ void LCE_Breed_Disperse::do_breed_disperse()
     nfem = (this->* _get_numFemOffspring)(patch);
     nmal = (this->* _get_numMalOffspring)(patch);
 
-//    cout << ">>> patch "<<i<<" (size="<<patch->size(ADULTS)<<") nfem = "<<nfem<<"; nmal = "<<nmal<<endl;
+#ifdef _DEBUG_
+    cout << ">>> patch "<<i<<" (size="<<patch->size(ADULTS)<<") nfem = "<<nfem<<"; nmal = "<<nmal<<endl;
+#endif
     // we want the catch the cases with empty (extinct) patches to avoid hanging time
     if(patch->size(FEM, ADLTx) == 0) {
 
