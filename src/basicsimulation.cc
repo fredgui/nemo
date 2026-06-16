@@ -363,7 +363,7 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
         currSeqNames.push_back(Pit->first);
 
         if(ARG.find_first_of('%') != string::npos) {
-          if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+          if(!SEQUENCE) fatal("found name expansion string '%%' without multi-value parameters in the input file.\n");
           paramsToExpand[Pit->first] = ARG;
         } else
           params[Pit->first] = ARG;
@@ -402,7 +402,7 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           //we can expand a string argument of a sequential parameter as well
           if(ARG.find_first_of('%') != string::npos) {
 
-            if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+            if(!SEQUENCE) fatal("found name expansion string '%%' without multi-value parameters in the input file.\n");
 
             paramsToExpand[Pit->first] = ARG;
 
@@ -416,7 +416,7 @@ void ParamManager::build_records (map< string, vector<string> >& initParams)
           
           if(ARG.find_first_of('%') != string::npos) {
 
-            if(!SEQUENCE) fatal("found name expansion string '%' without multi-value parameters in the input file.\n");
+            if(!SEQUENCE) fatal("found name expansion string '%%' without multi-value parameters in the input file.\n");
 
             paramsToExpand[Pit->first] = ARG;
 
@@ -623,7 +623,7 @@ string ParamManager::stripFormatString(string& str, unsigned int& index)
     // check that the placement character '%' is directly followed by a digit (if not by ' )
     if( !isdigit(str[0]) ) {
       error("found a mal-formed format string \"%s\" for parameter substitutions in the input file.\n", str.c_str());
-      fatal("Please check that the placement character \"\%\" is directly followed by the reference number of the sequential parameter, or by a format string starting with a \'.\n");
+      fatal("Please check that the placement character \"%%\" is directly followed by the reference number of the sequential parameter, or by a format string starting with a \'.\n");
     }
     // no formating string provided
     fmt = "";
