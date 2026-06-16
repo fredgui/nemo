@@ -87,7 +87,13 @@ class Param
     /**Multiple arguments*/
     vector< string > _multiArgs;
     bool _hasMultipleArgs;
-        
+
+    /**Flag telling if this parameter's argument holds a macro preserved by the P() macro,
+       whose expansion is deferred until after the random seed has been set. While set, the
+       stored argument (_input_arg/_arg) is the un-expanded macro string; it is expanded and
+       the parameter re-set by SimRunner::expandPreservedMacros.*/
+    bool _hasPreservedMacro;
+
   public:
     /**Constructor.
      * @param Name the name of the parameter as read in the init file 
@@ -134,13 +140,17 @@ class Param
     
     
     string          getName             ()                      {return _name;}
-    string          getArg              ()                      {return _input_arg;}
+    string          getArg              ()                      {return _arg;}
+    /**Returns the original, untouched input argument string (for logging).*/
+    string          getInputArg         ()                      {return _input_arg;}
     param_t         getType             ()                      {return _type;}
     bool            isSet               ()                      {return _isSet;}
     bool            isBounded           ()                      {return _isBounded;}
     bool            isRequired          ()                      {return _isRequired;}
     bool            isTemporal          ()                      {return _isTemporal;}
     bool            hasMultipleArgs     ()                      {return _hasMultipleArgs;}
+    bool            hasPreservedMacro   ()                      {return _hasPreservedMacro;}
+    void            clearPreservedMacro ()                      {_hasPreservedMacro = false;}
     bool            hasExternalFile     ()                      {return _hasExternalFile;}
     double          getBound            (unsigned int i)        {return _bounds[i];}
     SimComponent*   getOwner            ()                      {return _myOwner;}
