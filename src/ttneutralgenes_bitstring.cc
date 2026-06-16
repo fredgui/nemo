@@ -205,11 +205,25 @@ void TTNeutralGenes_bitstring::inherit_low (sex_t SEX, const TTNeutralGenes_bits
 
   unsigned int prevLoc = 0;
 
+#ifdef _REC_DEBUG_
+  //number of x-overs
+  unsigned int nbRec = recTable.size();
+  cout << "TTNeutralGenes_bitstring::inherit_low; nb Rec = "<<nbRec - 1<<endl;
+  cout << "   --sex = "<<SEX<<"\n";
+#endif
+
   vector< pair<unsigned int, unsigned int> >::const_iterator xover = recTable.begin();
 
   while(xover != recTable.end()) {
 
+
     if(xover->first > prevLoc) {
+
+#ifdef _REC_DEBUG_
+      cout<< "   copy seq from "<<prevLoc<<" to "<<xover->first
+          <<" ("<<(xover->first - prevLoc)<<" loc) on side "<<xover->second<<std::endl;
+#endif
+
       const bitstring& orig = parent->get_bit_sequence((bool)xover->second);
       _sequence[SEX].copy(orig, prevLoc, xover->first);
     }
