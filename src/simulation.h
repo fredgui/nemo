@@ -129,6 +129,12 @@ public:
   /**Initialize the seed of the random generator. */
   void                             init_random_seed       ( );
 
+  /**Expands the macros that were preserved by the P() macro in the input file. Called right
+     after init_random_seed() so that stochastic macros (rexp, rnorm, ...) draw from the RNG
+     seeded with the input random_seed, making them reproducible. Iterates all current
+     parameters and re-sets any flagged with a preserved macro using the expanded value.*/
+  void                             expandPreservedMacros  ( );
+
   /**Resets all the parameters to the unset state, resets the services.*/
   void                             reset                  ( );
   

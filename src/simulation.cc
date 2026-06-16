@@ -42,6 +42,7 @@
 #include "version.h"
 #include "lifecycleevent.h"
 #include "tstring.h"
+#include "paramsparser.h"
 
 extern MPIenv *_myenv;
 
@@ -272,7 +273,11 @@ bool SimRunner::init_components (map< string,string >& simparams)
   //initialize the random generator's seed:
   //if(_myenv->isMaster()) // in MPI context, all processes must initialize the generator
   init_random_seed();
-  
+
+  //the RNG is now seeded from the input value: expand any macros that the P() macro preserved
+  //in the input file, so stochastic macros draw reproducibly from the seeded generator:
+  expandPreservedMacros();
+
   //init the sim and pop (set parameters from input values)
   if( !init() || !_thePop->init() ) return false;
   
@@ -340,6 +345,36 @@ void SimRunner::init_random_seed ()
   //initialization in any case
   RAND::init(_random_seed);
 
+}
+//----------------------------------------------------------------------------------------
+// expandPreservedMacros
+// ----------------------------------------------------------------------------------------
+void SimRunner::expandPreservedMacros ()
+{
+  // The RNG is now seeded from the input value. Expand the macros that the P() macro kept
+  // un-expanded at parse time (flagged on their Param) and re-set the parameter with the
+  // resolved value. The expanded string carries no preserve sentinel, so the re-set goes
+  // through Param::set's normal path (validation / temporal parsing).
+  StreamParser parser("");
+
+  list< ParamSet* >& params = get_currentParams();
+
+  for(list< ParamSet* >::iterator ps = params.begin(); ps != params.end(); ps++) {
+
+    map< string, Param* >& pmap = (*ps)->getAllParams();
+
+    for(map< string, Param* >::iterator p = pmap.begin(); p != pmap.end(); p++) {
+
+      if( !p->second->hasPreservedMacro() ) continue;
+
+      string errmsg;
+      string expanded = parser.expandMacros( p->second->getInputArg() );
+
+      if( !p->second->set( expanded, errmsg ) )
+        fatal("could not expand preserved macro for parameter \"%s\": %s\n",
+              p->first.c_str(), errmsg.c_str());
+    }
+  }
 }
 //----------------------------------------------------------------------------------------
 // run
