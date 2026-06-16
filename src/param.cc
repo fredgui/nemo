@@ -43,7 +43,7 @@ Param::Param (string& Name,param_t Type,bool mandatory,bool bounded,double low_b
               SimComponent* owner, ParamUpdaterBase* updater)
 : _name(Name),_arg(""),_type(Type),_isSet(0),_isBounded(bounded),_isRequired(mandatory),
   _setAtGeneration(0),_myOwner(owner), _myUpdater(updater),_hasExternalFile(0),_isTemporal(0),
-  _hasMultipleArgs(0)
+  _hasMultipleArgs(0),_hasPreservedMacro(0)
 
 {
   _bounds[0] = low_bnd;
@@ -55,7 +55,8 @@ Param::Param (string& Name,param_t Type,bool mandatory,bool bounded,double low_b
 Param::Param (const Param& P)
 : _name(P._name),_arg(P._arg),_type(P._type),_isSet(P._isSet),_isBounded(P._isBounded),
 _isRequired(P._isRequired),_setAtGeneration(P._setAtGeneration),_myOwner(P._myOwner),
-_myUpdater(0),_hasExternalFile(P._hasExternalFile),_hasMultipleArgs(P._hasMultipleArgs)
+_myUpdater(0),_hasExternalFile(P._hasExternalFile),_hasMultipleArgs(P._hasMultipleArgs),
+_hasPreservedMacro(0)
 {
   _bounds[0] = P._bounds[0];
   _bounds[1] = P._bounds[1];
@@ -85,6 +86,8 @@ void Param::reset ()
 
   _temporalArgs.clear();
   _isTemporal = false;
+
+  _hasPreservedMacro = false;
 
 }
 // ----------------------------------------------------------------------------------------
@@ -128,8 +131,24 @@ vector< string > Param::getMultiArgs()
 // set
 // ----------------------------------------------------------------------------------------
 bool Param::set (string arg, string& errmsg)
-{  
+{
 //  cout << "Param::set ("<<arg<<")\n";
+
+  _hasPreservedMacro = false;
+
+  // A leading MACRO_PRESERVE_TAG marks an argument whose macro(s) were preserved by the P()
+  // macro (see ParamsParser::parseMacroFunctionBlock). Their expansion is deferred until the
+  // random seed has been set, because stochastic macros (rexp, rnorm, ...) draw from the RNG.
+  // Record the deferral, store the still-un-expanded argument, and skip parsing/validation now:
+  // SimRunner::expandPreservedMacros will expand it and call set() again with the resolved value.
+  if(arg[0] == MACRO_PRESERVE_TAG) {
+    arg.erase(0, 1);          // strip the sentinel
+    _input_arg = arg;         // keep the un-expanded macro string (e.g. "{{c(q(rexp(...)),0)}}")
+    _arg = arg;
+    _hasPreservedMacro = true;
+    _isSet = true;            // the parameter is specified; it will be resolved after seeding
+    return true;
+  }
 
   _input_arg = arg; //backup the input parameter argument string
 
@@ -202,7 +221,8 @@ bool Param::set (string arg, string& errmsg)
 // parseArgument
 // ----------------------------------------------------------------------------------------
 bool Param::parseArgument (string& arg)
-{/**Parse an argument string enclosed in '( )', might hold temporal or multiple values.*/
+{/**Parse an argument string enclosed in '( )', might hold temporal or multiple values.
+  Might also hold a macro to expand.*/
 
   // do some string clean-up:
   arg = tstring::replaceChar(arg, '\t', ' ');
@@ -532,14 +552,20 @@ bool Param::update (unsigned int generation)
 {
   string error_msg;
   if(_temporalArgs.find( generation ) != _temporalArgs.end()) {
-    if( !set( _temporalArgs[generation], error_msg ) ){
+    //_input_arg must remain the original input string throughout the simulation
+    //(it is the untouched backup used for logging); set() overwrites it, so we
+    //save it before the update and restore it after — only _arg should change.
+    string original_input = _input_arg;
+    bool ok = set( _temporalArgs[generation], error_msg );
+    _input_arg = original_input;
+    if( !ok ){
       error("could not set \"%s\": %s", _name.c_str(), error_msg.c_str());
       return false;
     } else
       return true;
   } else
     error("parameter \"%s\" does not have an argument value for generation %i.\n", _name.c_str(), generation);
-  return false; 
+  return false;
 }
 // ----------------------------------------------------------------------------------------
 // show_up
@@ -809,7 +835,7 @@ void ParamSet::print (ofstream& FILE, bool commentOut)
       if(commentOut)
         FILE<<"#";
       
-      FILE<<param->getName()<<" "<<param->getArg()<<endl;
+      FILE<<param->getName()<<" "<<param->getInputArg()<<endl;
     }
     
     paramRec++;

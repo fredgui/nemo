@@ -1122,7 +1122,7 @@ void Metapop::loadPopFromBinarySource( string &filename )
       // because the log file is written before the replicate loop starts
       SIMenv::MainSim->_FileServices.log("## " + param + " set from binary source value at replicate "
                                          + tstring::int2str(_currentReplicate));
-      SIMenv::MainSim->_FileServices.log("# " + param + " " + cmpt->get_parameter(param)->getArg());
+      SIMenv::MainSim->_FileServices.log("# " + param + " " + cmpt->get_parameter(param)->getInputArg());
 
       cmpt = localcmpt = NULL;
       checked = false;
