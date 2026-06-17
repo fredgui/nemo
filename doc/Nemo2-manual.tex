@@ -53,7 +53,7 @@
 \begin{flushright}
 \bfseries\sffamily {\Huge N E M O }\\[10pt]
 \Large release 2.4\\[10pt]
-\small version 2.4.0
+\small version 2.4.1
 \end{flushright}
 \noindent\rule{\linewidth}{1.5pt}
 \vspace*{\stretch{1}}
@@ -296,9 +296,9 @@ A life cycle is built by giving a \textbf{rank} to each LCE that we decide to ad
 breed     1    # offspring are produced
 aging     2    # adults are removed and offspring become adults
 \end{fverbatim}
-Here, adult individuals will mate according to the parameters of the \hyperref[breed]{\textsf{breed}} LCE, which are used to specify the mating system (\textit{e.g.,} random, monogamy, polygyny, etc.) After \textsf{breed}, the population will contain adults (the breeders) and their offspring. The number of offspring will depend on the value of the \verb|mean_fecundity| parameter in \textsf{breed}, in a non-Wright-Fisher population (see \autoref{intro:popmodel}), or on the patch size set with \verb|patch_capacity| in a Wright-Fisher population. Next, the \hyperref[aging]{\textsf{aging}} LCE removes all adults and replaces them with the offspring, randomly chosen until the population is filled to its carrying capacity set with the \verb|patch_capacity| parameter of the \hyperref[popparam]{\textsf{population}} component. This life cycle is then iterated as many times as the value passed to the \verb|generations| parameter of the \hyperref[simparam]{\textsf{simulation}} component.
+Here, adult individuals will mate according to the parameters of the \hyperref[breed]{\textsf{breed}} LCE, which are used to specify the mating system (\textit{e.g.,} random, monogamy, polygyny, etc.), the mean fecundity, its distribution, etc. After \textsf{breed}, the population will contain adults (the breeders) and their offspring. The number of offspring will depend on the value of the \verb|mean_fecundity| parameter in \textsf{breed}, in a non-Wright-Fisher population (see \autoref{intro:popmodel}), or on the patch size set with \verb|patch_capacity| in a Wright-Fisher population. Next, the \hyperref[aging]{\textsf{aging}} LCE removes all adults and replaces them with the offspring, randomly chosen until the population is filled to its carrying capacity set with the \verb|patch_capacity| parameter of the \hyperref[popparam]{\textsf{population}} component. This life cycle is then iterated as many times as the value passed to the \verb|generations| parameter of the \hyperref[simparam]{\textsf{simulation}} component.
 
-To this basic life cycle, dispersal and selection can be added. In \textsc{Nemo}, only offspring disperse between patches (synonym of deme or sub-population) and are under viability selection. Multi-stage/age populations are modeled with \textsc{Nemo-age}. Now, whether \hyperref[viabsel]{\textsf{selection}} acts before or after the individuals \hyperref[disperse]{\textsf{disperse}} between patch will depend on the rank of the LCEs responsible for dispersal and selection. We can thus build two different life cycles where individuals are selected either in their natal patch, as in the next example:
+To this basic life cycle, dispersal and selection can be added. In \textsc{Nemo}, only offspring disperse between patches (synonym for demes or sub-populations) and are under viability selection. Multi-stage/age populations are modeled with \textsc{Nemo-age}. Now, whether \hyperref[viabsel]{\textsf{selection}} acts before or after the individuals \hyperref[disperse]{\textsf{disperse}} between patch will depend on the rank of the LCEs responsible for dispersal and selection. We can thus build two different life cycles where individuals are selected either in their natal patch, as in the next example:
 \begin{fverbatim}
 breed               1  # offspring are produced
 viability_selection 2  # offspring are selected (survival)
@@ -312,9 +312,9 @@ disperse            2  # offspring disperse among patches
 viability_selection 3  # offspring are selected (survival)
 aging               4  # generational substitution
 \end{fverbatim}
-The timing of selection and dispersal will mater, for instance, when selection is acting on the match between a phenotypic value of the individuals with the value of the patch-specific phenotypic optimum. This is relevant when patches have different optimum values. Phenotypes are modeled with the \hyperref[quanti]{quantitative trait} and local phenotypic optima are set within the \hyperref[viabsel]{\textsf{selection}} LCE. Note that populations without selection or without dispersal can also be modeled, when removing one or the other LCE from the life cycle.
+The timing of selection and dispersal will mater, for instance, when selection is acting on the match between a phenotypic value of the individuals with the value of the patch-specific phenotypic optimum. This is relevant when patches have different optimum values. Phenotypes are modeled with the \hyperref[quanti]{\textsf{quantitative trait}} and local phenotypic optima are set within the \hyperref[viabsel]{\textsf{selection}} LCE. Note that populations without selection or without dispersal can also be modeled, when removing one or the other LCE from the life cycle.
 
-These two examples represent typical life cycles of non-Wright-Fisher populations with demographic stochasticity because selection and dispersal are decoupled from reproduction and may result in patches with less or more individuals than specified by their carrying capacity. The \textsf{aging} LCE is then essential to regulate the population and avoid exponential growth. As explained in \autoref{intro:WFpop}, specific LCEs, and parameters, need to be used to model Wright-Fisher populations of constant size with dispersal and/or selection.
+These two examples represent typical life cycles of non-Wright-Fisher populations with demographic stochasticity generated by selection and dispersal acting independently of reproduction. This may result in patches with less or more individuals than specified by their carrying capacity. The \textsf{aging} LCE is then essential to regulate the population, capping the patches to their carrying capacities to avoid exponential growth. Wright-Fisher populations with constant sizes and thus no demographic stochasticity can also be modelled, as explained in \autoref{intro:WFpop}.
 
 \section{Population models \label{intro:popmodel}}
 
@@ -346,7 +346,7 @@ mating_system     1     # random mating (males + females)
 \begin{fverbatim}
 ## Population :
 patch_number      5
-patch_nbfem       2000  # females only
+patch_nbfem       5000  # females only
 patch_nbmal       0
 
 ## Life cycle :
@@ -375,7 +375,7 @@ breed_selection_fecundity_fitness
 
 ## breed parameters :
 mating_isWrightFisher
-mating_system             1 # random mating
+mating_system             1 # random mating, two-sex
 
 ## dispersal parameters :
 breed_disperse_rate       0.02
@@ -383,16 +383,16 @@ breed_disperse_model      3     # 1D stepping stone model
 
 ## selection parameters:
 selection_trait           delet   # e.g. deleterious mutations
-# selecting relative fitness model at the global population scale:
-selection_fitness_model   relative_max_global
+selection_model           direct  # phenotype is fitness
 \end{fverbatim}
 
 
 \subsection{Non Wright-Fisher populations \label{intro:nonWFpop}}
 
-In \textsc{Nemo}, populations are non-Wright-Fisher by default and thus subject to demographic stochasticity. In other words, patch sizes can fluctuate during a simulation depending on how individuals reproduce, disperse, and survive. Population size, nevertheless, is controlled by the \textit{carrying capacity} of the patches set within the \hyperref[popparam]{\textsf{population}} component. To prevent populations from growing exponentially, patches are regulated to their carrying capacity at the end of each iteration of the life cycle. This is handled by the \hyperref[aging]{\textsf{aging}} LCE. The regulation of patches to their carrying capacity is a type of density regulation called \textit{ceiling regulation}, because patches are capped to a fixed maximum value determined by their carrying capacity. On the other hand, nothing really prevents populations from having smaller population sizes than their carrying capacity and thus from going extinct. Therefore, all stochastic processes in a simulation will affect fluctuations in patch sizes. Demographic stochasticity is strongest when patch size is small (\textit{e.g.,} $<100$), mean fecundity is small (\textit{e.g.,} $<3$), or individuals have low fitness, reducing either the number of surviving offspring or females' fecundity. Several trait components determine individual fitness, for instance deleterious mutations, which can accumulate by drift and cause mutational meltdown, or quantitative loci coding for phenotypes under divergent selection across subpopulations. Here, fitness is \textit{absolute} and directly represents offspring survival in the \hyperref[viabsel]{\textsf{viability\_selection}} LCE. This is in contrast to the relative fitness of a WF population. %Note that relative fitness can also be modeled in a non-WF population within the \textsf{viability\_selection} LCE when setting the fitness model.
+In \textsc{Nemo}, populations are non-Wright-Fisher by default, meaning they are subject to demographic stochasticity. Patch size can thus fluctuate during a simulation depending on how individuals reproduce, disperse, and survive.
+Population growth is governed by the patch's carrying capacity, a parameter of the \hyperref[popparam]{\textsf{population}}  component, and the mean fecundity, a parameter of the \hyperref[breed]{\textsf{breed}} LCE. To prevent runaway exponential growth, patches are actively regulated at their carrying capacity at the end of each life cycle iteration using the \hyperref[aging]{\textsf{aging}} LCE. This capping mechanism is known as \textit{ceiling regulation}. Populations can naturally operate below this cap and thus risk extinction because of stochastic processes impacting patch size fluctuations. Demographic stochasticity is strongest when patch size is small (\textit{e.g.,} $<100$), mean fecundity is low (\textit{e.g.,} $<3$), or individuals exhibit low fitness. Fitness itself is determined by various trait components, such as deleterious mutations that accumulate through drift, or quantitative loci subject to divergent selection. Here, fitness is absolute, representing direct offspring survival in the \hyperref[viabsel]{\textsf{viability\_selection}} LCE, meaning the selection is \textit{hard}. The number of offspring produced by a patch depends on its mean absolute fitness. This is a key distinction from relative fitness used in a WF population model, making selection \textit{soft}.
 
-Non-WF populations can implement more types of life cycles with both forward (\hyperref[disperse]{\textsf{disperse}} LCE) and backward dispersal (\hyperref[breeddisp]{\textsf{breed\_disperse}}), selection on offspring survival (\hyperref[viabsel]{\textsf{viability\_selection}}) or parent's fecundity (\hyperref[breedsel]{\textsf{breed\_selection}}), and different types of population growth with \hyperref[breeddisp]{\textsf{breed\_disperse}}. For instance, mixing forward and backward dispersal is possible and allows for simulations of tree populations with pollen flow (backward migration) and seed dispersal (forward migration), each with different dispersal rates and kernels.
+Non-WF populations can implement more types of life cycles with both forward (\hyperref[disperse]{\textsf{disperse}} LCE) and backward dispersal (\hyperref[breeddisp]{\textsf{breed\_disperse}}), selection on offspring survival (\hyperref[viabsel]{\textsf{viability\_selection}}) or parent's fecundity (\hyperref[breedsel]{\textsf{breed\_selection}}), and different types of population growth with \hyperref[breeddisp]{\textsf{breed\_disperse}}. For instance, mixing forward and backward dispersal is possible and, for instance, allows for simulations of tree populations with pollen flow (backward migration) and seed dispersal (forward migration), each with different dispersal rates and kernels.
 
 \subsection{Demographic scenarios}
 Independently of the type of population regulation, WF or Non-WF, \textsc{Nemo} also facilitates the simulation of complex demographic scenarios with population extinction and re-colonisation (with the \hyperref[extinct]{\textsf{extinction}} LCE), or population fission/fusion with the \hyperref[resize]{\textsf{resize}} LCE. The patch size (or carrying capacity) can also change through time with \hyperref[temporal]{temporal parameter values}. Together with the variety of dispersal models, this allows for a wide variety of dynamics scenarios in which patches can be added or removed, or populations can grow at different rates after extinction or fission of an existing patch into patches connected by migration.
@@ -407,7 +407,7 @@ Because of the way how dispersal is set between patches, space in \textsc{Nemo} 
 
 \section{Traits and genes}
 
-\textsc{Nemo} uses the term \textsf{trait} to encapsulate the concept \textbf{genotype-phenotype mappings}. Each trait encode a different type of genetic element and the corresponding phenotype. Traits are carried by individuals and define their phenotypes. Trait values, or their genetic elements are transmitted vertically from parents to offspring through the processes of recombination, segregation, and mutation. Non-genetic traits can be transmitted either vertically (\textit{e.g.}, transmission of endosymbionts like \textit{Wolbachia}, see \autoref{wolbachia}) or horizontally, as for instance when transmitting diseases (not implemented in \textsc{Nemo} yet).
+\textsc{Nemo} uses the term \textsf{trait} to encapsulate the concept of \textbf{genotype-phenotype mappings}. Each trait encode a different type of genetic element and the corresponding phenotype. The phenotype then determines the individual characteristics, typically its fitness, and individuals can carry multiple traits. Trait values, or their genetic elements are transmitted vertically from parents to offspring through the processes of recombination, segregation, and mutation. Non-genetic traits can be transmitted either vertically (\textit{e.g.}, transmission of endosymbionts like \textit{Wolbachia}, see \autoref{wolbachia}) or horizontally, as for instance when transmitting diseases (not implemented in \textsc{Nemo} yet).
 
 The different trait mappings are as follows:
 \begin{itemize}
@@ -433,13 +433,13 @@ Additionally, the phenotypes encoded by the quantitative trait can be influenced
 
 \subsection{The Genetic map \label{geneticmap}}
 
-The genetic map can handle variable recombination rates and multiple chromosomes. The loci of the different \textsf{mappable} traits (\textsf{ntrl, delet, quant, dmi}) can be placed on the map either explicitly, by providing the map position in cM (centi-Morgan), randomly, by providing the total chromosome size of each chromosome, or equi-distantly, by specifying the pair-wise recombination rate of the each chromosome (or linkage group). The map is a recombination map, which means that the distance between locus positions is directly interpreted as a recombination rate. The default distance between two map position is the one cM. The map resolution will always correspond to the minimum recombination rate found across all traits placed on the map. It can be set explicitly to model fine scale variation in recombination rates (see Figure \ref{fig:genetic-map}).
+The genetic map can handle variable recombination rates and multiple chromosomes. The loci of the different \textsf{mappable} traits (\textsf{ntrl, delet, quant, dmi}) can be placed on the map either explicitly, by providing the map position in cM (centi-Morgan), randomly, by providing the total chromosome size of each chromosome, or equi-distantly, by specifying the pair-wise recombination rate of each chromosome (or linkage group). The map is a recombination map, meaning that the distance between locus positions is directly interpreted as a recombination rate. The default distance between two map positions is one cM. The map resolution will always correspond to the minimum recombination rate found across all traits placed on the map. It can be set explicitly to model fine scale variation in recombination rates (see Figure \ref{fig:genetic-map}).
 
 
 
 \section{Simulation components}
 
-Life cycle events and traits are two types of simulation components. Two other main components are necessary to run a simulation, the \hyperref[simparam]{\textsf{simulation}} and \hyperref[popparam]{\textsf{population}} components. Each are described below. To those, we can add the components responsible for data handling, either as file handlers for data input and output, or as stats handlers for computing summary statistics on the population during a run. This last feature makes it easy to monitor the state of a simulation without having to post-process simulation output data (see \autoref{stat}). The file handlers are mostly used to save the genetic and phenotypic information of a whole or sampled population to a file for post-processing. They can also be used to input genetic data to seed a simulation or for data analysis (using the stat handlers to compute summary statistics).
+Life cycle events and traits are two types of simulation components. Two other main components are necessary to run a simulation, the \hyperref[simparam]{\textsf{simulation}} and \hyperref[popparam]{\textsf{population}} components. Each are described below. To those, we can add the components responsible for data handling, either as file handlers for data input and output, or as stats handlers for computing summary statistics on the population during a run. This last feature makes it easy to monitor the state of a simulation without having to post-process simulation output data (see \autoref{stat}). The file handlers are mostly used to save the genotypic and phenotypic information of a whole or sampled population to a file for post-processing. They can also be used to input genetic data to seed a simulation or for data analysis (using the stat handlers to compute summary statistics).
 
 \subsection{The Simulation}
 The \verb|simulation| component manages the other components: the population, the LCEs, and the traits. The parameters of this component are used to set the simulation environment. They set the simulation output directory and base filename, the seed of the random number generator, the logging and verbosity of the program at runtime, and, more importantly, the number of replicates and generations. Several run modes are possible to help with testing and running simulations in different environments (see \autoref{simparam} for details). At a deeper level, the \verb|simulation| component manages all the other components, their initialization from the input parameters, and their execution within the replicate and generation loops. For instance, it initializes and builds the population itself, making it ready for the simulation. The \verb|simulation| component also manages the record of all simulations to run from the specification of multiple parameter values in the input file (see \autoref{seqparam}).
@@ -503,6 +503,210 @@ Here is a list of the reserved characters and their meaning during the process o
 \item \textbf{block argument} :  \texttt{(arg1, arg2, ...)} : argument values enclosed with two parentheses are treated in a special way. Parentheses are used when several arguments and their specifiers must be passed to a parameter without being interpreted as a sequence. Such a case appears when specifying temporal argument values (see \autoref{temporal}). Argument values are separated by commas within a block argument (e.g., \texttt{(@g0 0.02, @g5 0.5)}).
 \end{itemize}
 
+\section{\label{matparam}Matrix parameters}
+
+A matrix argument may be passed to a parameter in the init file. This type of argument contains integer or floating-point values separated by commas and curled brackets. Here is an example:
+
+\begin{fverbatim}
+patch_capacity {{20, 20, 5, 10, 5}}
+
+dispersal_matrix { {0.2, 0.0, 0.0, 0.4, 0.4}
+                   {0.4, 0.2, 0.0, 0.0, 0.4}
+                   {0.4, 0.4, 0.2, 0.0, 0.0}
+                   {0.0, 0.4, 0.4, 0.2, 0.0}
+                   {0.0, 0.0, 0.4, 0.4, 0.2} } \ #<- \ is mandatory!
+\
+                 { {0.4, 0.0, 0.0, 0.3, 0.3}
+                   {0.3, 0.4, 0.0, 0.0, 0.3}
+                   {0.3, 0.3, 0.4, 0.0, 0.0}
+                   {0.0, 0.3, 0.3, 0.4, 0.0}
+                   {0.0, 0.0, 0.3, 0.3, 0.4} }
+\end{fverbatim}
+The matrix is enclosed by two external brackets `\{ \}' within which each row is specified by two internal enclosing brackets `\{ \}'. Inside a row, the column values are separated by commas `,' or semi-colons `;'. The rows can be separated by any kind of characters but a backslash `\verb"\"'. A matrix argument can as well be used to pass only an array of values as in the first example above or a complete matrix. %There are no \textit{a priori} restrictions on the matrix dimensions but each row and each column must have the same size.
+
+Several matrices may be passed as arguments to a parameter. That parameter will then become a sequential parameter (see below). The different matrices must start on the same line to be sequential arguments. The line continuation character `\verb"\"' is mandatory if one wants to split matrices over several lines (see example above). Note that the lines within a matrix do not count; the rows can be written over several lines without using the line continuation character .
+
+
+\section{Sequential parameters\label{seqparam}}
+
+A parameter receiving several argument values is called a ``sequential parameter" in the sense that it will initiate a sequence of simulations. There will be as many simulations as the \emph{number of combinations} of the sequential argument values present in the configuration file. Each simulation receives a different output filename that might be explicitly defined in the configuration file (see \autoref{sequparam:substitution}) or automatically numbered (see below).
+
+Example of sequential parameters:
+\begin{fverbatim}
+patch_number 10 50
+patch_capacity 5 10
+\end{fverbatim}
+Choosing two values per parameter as above would initiate a series of 4 simulations, each receiving a different combination of patch number and patch size values. To distinguish between simulations and not overwrite the output files, \textsc{Nemo} will automatically append a simulation number to the filename provided in the init file. For instance, with the example above, if the filename in the init file is set to \verb|filename mysim|, the simulation file names would become: \texttt{mysim-1}, \texttt{mysim-2}, \texttt{mysim-3}, and \texttt{mysim-4}.
+
+Alternatively, instead of the simulation number, the actual values assigned to the sequential parameters, or custom values can be added to the filename by using an \textit{substitution string} of the form \texttt{\%{\textquotesingle}...{\textquotesingle}\#}, as explained in \autoref{sequparam:substitution}.
+
+Note that parameter value substitution is not restricted to the \verb|filename| parameter and works for any parameter.
+
+\subsection{Linked-sequential parameters} The combinatorial expansion above creates one simulation per \emph{combination} of argument values, which can quickly grow large when several parameters take several values. To instead advance two or more parameters \emph{in lockstep} -- i.e.\ run only as many simulations as there are values, with the $i$-th simulation taking the $i$-th value of each parameter -- enclose the values in square brackets:
+\begin{fverbatim}
+patch_number   [1 2 4]
+patch_capacity [100 50 25]
+\end{fverbatim}
+This initiates exactly 3 simulations with the paired values \texttt{(1,100)}, \texttt{(2,50)} and \texttt{(4,25)}, instead of the $3\times3=9$ simulations the un-bracketed form would produce. All bracketed parameters form a single \emph{linked group} and must declare the same number of values; otherwise \textsc{Nemo} aborts with an error pointing to the offending parameter. The bracket body is whitespace-separated accept all block arguments (e.g., matrix). Linked-sequential parameters can be freely combined with un-bracketed (combinatorial) sequential parameters in the same init file: the linked group is iterated as the outer dimension, and combinatorial parameters multiply on top, so e.g.\ adding \verb|mating_system 1 4| to the example above would produce $3\times 2=6$ simulations.
+
+
+\subsection{Substitution of sequential parameter values \label{sequparam:substitution}}
+If your configuration file comprises sequential parameters, you may add the special substitution character \texttt{\%} followed by a number (e.g., \texttt{\%1}) in the base filename argument string to build specific filenames for each simulation initiated by the sequential parameters (see description of the \verb|filename| parameter in \autoref{simparam}).
+
+The number after the substitution character refers to a specific sequential parameter in the `init` file, starting at 1. These sequential parameters are always sorted alphabetically—meaning "number one" is not necessarily first in the file, but it is the first in alphabetical order. You cannot refer to more sequential parameters than the total count present in the init file; however, if you use fewer or none at all, a number will automatically be added to the simulation filename (this does not apply to other parameters' argument substitution). This auto-generated extension takes the form of \texttt{-\#}, where \texttt{\#} represents the simulation's index within the total set of combination arguments.
+
+The substitution character (\texttt{\%}) can also be used in any argument of the simulation parameters in the init file and will be expanded in the exact same way as for the base filename.
+
+For the previous example above, setting the base filename and other parameters' string argument this way:
+
+\begin{fverbatim}
+patch_number   10 50
+patch_capacity 5 10
+filename       %2pop_%1ind
+source_pop     %2pop/mysource_%1ind
+\end{fverbatim}
+
+will give the following simulation file names
+
+\begin{fverbatim}
+10pop_5ind
+50pop_5ind
+10pop_10ind
+50pop_10ind
+\end{fverbatim}
+
+and source file names
+
+\begin{fverbatim}
+10pop/mysource_5ind
+50pop/mysource_5ind
+10pop/mysource_10ind
+50pop/mysource_10ind
+\end{fverbatim}
+
+
+Here \verb"%2" refers to \textsf{patch\_number} and \verb"%1" refers to \textsf{patch\_capacity}, in alphabetical order.
+
+
+
+\subsection{Specifying the substitution string}
+The system presented above works fine when the sequential arguments are numbers (even floating-point numbers) that can easily fit into a filename string. However, when the sequential argument is a matrix, or is too long to fit in, we can format or specify the substitution string explicitly. This is done by adding a \textbf{format string} after the substitution character \texttt{\%}. The string either sets the format of the argument value (e.g.\ number of digits) or sets the values to use when substituting for the actual parameter's value.
+
+The \textbf{format string} is enclosed within two single quotes \texttt{{\textquotesingle} {\textquotesingle}} and placed between the substitution character and the parameter identifier: \texttt{\%{\textquotesingle} {\textquotesingle}\#}. The format string must contain at least one integer number: e.g.~\texttt{\%{\textquotesingle}4{\textquotesingle}\#}. That number specifies the length of the substitution string to insert into the parameter's argument string. For instance, \texttt{\%{\textquotesingle}4{\textquotesingle}1} means that the numerical values of sequential parameter \#1 will be written on 4 characters with \textit{leading} zeros. A value of \texttt{10} for that parameter will be written as \texttt{0010} in the substitution string. Values with less digits than specified are always padded with zeros.
+
+A dot `\texttt{.}' in front of the mandatory size specifier (e.g., \texttt{{\textquotesingle}.3{\textquotesingle}}) indicates that only the decimal part of the argument value must be used to create the substitution string, padded with \textit{trailing} zeros (up to three digits in this example). Here, with \texttt{\%{\textquotesingle}.3{\textquotesingle}1} the value \texttt{0.1} would be formatted as \texttt{100} in the substitution string.
+
+When the parameter value used to build the substitution string is not easily formatted or is not a single number, then it becomes necessary to provide a set of substitution characters to substitute for the actual parameter value. This is done by adding the specific set of characters to use for the substitution string after the size specifier and enclosed with square brackets \texttt{[ ]}, for instance: \texttt{\%{\textquotesingle}2[AaAbAcBaBbBc]{\textquotesingle}1}. In this example, it is supposed that parameter no.1 has 6 sequential values, and we want the substitution string to be only 2 characters long (\texttt{Aa}, \texttt{Ab}, etc.).
+
+Alternatively, the set of substitution strings may be given as a \textbf{comma-separated list} inside the square brackets, with no leading size specifier: \texttt{\%{\textquotesingle}[1.5,1e-2]{\textquotesingle}1}. Each piece is used verbatim, so the substrings need not share a common length and may contain any character except the comma and the closing bracket. The number of pieces must be at least equal to the number of sequential values of the referenced parameter, otherwise Nemo aborts with an error. The fixed-width form described above continues to work, so existing input files are unaffected.
+
+
+Here is a full example:
+\begin{fverbatim}
+filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_%|textquotesingle2[AaAbAcBaBbBc]|textquotesingle3
+my_seq_param_1 1 10 1500
+my_seq_param_2 0.001 0.01 0.1
+my_seq_param_3 {{matrix no.1}} {{matrix no.2}} ... {{matrix no.6}}
+\end{fverbatim}
+
+These settings will give the following simulation filenames (54 total):
+\begin{fverbatim}
+Num0001_Disp001_Aa
+Num0001_Disp001_Ab
+...
+Num1500_Disp100_Bc
+\end{fverbatim}
+
+The same set of filenames could be obtained more readably with the comma-separated form, here using descriptive labels of unequal length instead of two-character codes:
+\begin{fverbatim}
+filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_%|textquotesingle[Aa,Ab,Ac,Ba,Bb,Bc]|textquotesingle3
+\end{fverbatim}
+
+
+A last option is to replace the character string by a $ + $ to replace the argument value by its position value: \texttt{\%{\textquotesingle}1[+]{\textquotesingle}3}. In the example above, the third sequential parameter has 6 argument values, therefore the $ + $ stands for the integer values 1 to 6 and the width specifier is 1 (no leading 0). The values 1-6 would be used as substitution string in the filename for that parameter:
+\begin{fverbatim}
+filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_mat%|textquotesingle1[+]|textquotesingle3
+\end{fverbatim}
+\begin{fverbatim}
+Num0001_Disp001_mat1
+Num0001_Disp001_mat2
+...
+Num1500_Disp100_mat6
+\end{fverbatim}
+
+Other example:
+\begin{fverbatim}
+random_seed  %|textquotesingle1[+]|textquotesingle1%|textquotesingle2[+]|textquotesingle1
+replicates   1 1 1 1 1
+\end{fverbatim}
+This would create five different values of the random seed, one for each replicate:
+\begin{fverbatim}
+random_seed  101
+random_seed  202
+random_seed  303
+random_seed  404
+random_seed  505
+\end{fverbatim}
+
+You can thus use the same parameter identifier multiple times in the same init file and in the same parameter argument string:
+
+\begin{fverbatim}
+patch_number 10 50
+patch_capacity 5 10
+
+source_pop N%|textquotesingle2|textquotesingle1/%2patch/burnin-N%|textquotesingle2|textquotesingle1-P%2
+\end{fverbatim}
+
+which results in 4 simulations with the following arguments to the \texttt{source\_pop}:
+
+\begin{fverbatim}
+N05/10patch/burnin-N05-P10
+N05/50patch/burnin-N05-P50
+N10/10patch/burnin-N10-P10
+N10/50patch/burnin-N10-P50
+\end{fverbatim}
+
+
+The number of simulations initiated by sequential parameters is equal to the product of the number of arguments of each sequential parameter. All the parameters value combinations are performed. There is currently no way to restrict the number of combinations.
+
+\section{\label{externfile}External argument files}
+
+It is sometimes convenient to write large matrices, or large numbers of sequential parameter arguments in a separate text file and only specify the path to such file(s) in the init file. This is done by providing the path to the file with the `\texttt{\&filename}' syntax:
+\begin{itemize}
+    \item \texttt{filename} is a character string that contains the path to the external file, \emph{relative to the directory from which \textsc{Nemo} is run}.
+    \item More than one external file can be provided in argument to a parameter, in which case the parameter becomes a sequential parameter.
+    \item The substitution character `\texttt{\%}' can also be used in the \texttt{filename} character string.
+\end{itemize}
+
+Example:
+\begin{fverbatim}
+param0 1 2 3
+param1 &filename1.txt &filename2.txt &filename3.txt
+param2 &path-%1/to/file%|textquotesingle1[ABC]|textquotesingle2.txt
+\end{fverbatim}
+Here, \textsf{param1} and \textsf{param2} have argument values stored in external files. The filename and the directory path to \textsf{param2} depend on the argument value of \textsf{param0} and \textsf{param1} (i.e., \texttt{path-1/to/fileA.txt; path-2/to/fileB.txt;} etc.)
+
+\textbf{NOTE:} the external file \textsf{must} be terminated by an empty line. Otherwise, it just needs to hold the argument(s) of a given parameter in exactly the same form as if it were written in the init file (i.e., without new lines between multiple arguments).
+
+
+\section{\label{temporal}Temporal arguments}
+
+\textsc{Nemo} offers the possibility to change the value of a parameter during the course of a simulation and thus to modify the state of the population or of any particular component during a simulation. Temporal arguments are limited to the \textbf{non-trait components} for now. They are specified in the init file by using the temporal argument specifier ``\texttt{@g\#}'' within the argument string, where the \texttt{\#} stands for the generation at which the argument value has to be used. The state of the components that have temporal arguments is updated before the first event in the life cycle. Temporal argument string \emph{must} always start with the initial argument value, specified as ``\texttt{@g0}'' and arguments are separated by commas:
+\begin{fverbatim}
+param1 (@g0 value1, @g100 value2, @g10000 value3)
+\end{fverbatim}
+
+This example specifies three different parameter values that will be used throughout the simulation; `\texttt{value1}' is used at initialization of the simulation (and beginning of each replicate), `\texttt{value2}' and `\texttt{value3}' are used at generation 100 and 10 000, respectively. The component that declares and uses `\texttt{param1}' will update itself at the specified generations. Temporal parameters can thus be used to dynamically modify the state of the population through time to model population fragmentation or bottlenecks, for instance.
+
+The following example shows how to progressively fragment a population while keeping its total size at 10 000 and number of migrants at 1.
+\begin{fverbatim}
+patch_number (@g0 10, @g5000 15, @g10000 20)
+patch_capacity (@g0 1000, @g5000 666, @g10000 500)
+dispersal_rate (@g0 0.001, @g5000 0.0015, @g10000 0.002)
+\end{fverbatim}
+
+\paragraph{Important Note:} Changing the number of patches during a simulation can lead to various problems at runtime as many features depend on it. For instance, the number of patch-specific stats cannot be updated (this would cause a lot of mess in the stat output files) and thus data will not be recorded for the added patches (they will be set to 0 or NaN otherwise). The size of the dispersal matrix also depends on the number of patches and cannot be automatically updated when specified in input. In that case, an error message is issued and the simulation is aborted. The best workaround is to set the number of patches constant from the start but set the initial carrying capacity of unwanted patches to 0 before adding them at a latter generation by increasing their carrying capacity, and for instance, updating the dispersal matrix at the same time.
+
 \section{Macros\label{macros}}
 
 Arguments to a parameter in the init file may contain small expressions, called macros, that are interpreted by the program before assigning a value to a parameter. Those macros help the user to specify sequences of values that would be tedious to enter manually. They also allow the user to generate parameter values randomly when the program reads the init file. The basic syntax is copied from the R language to ease implementation. A macro resembles a function, with a name (e.g., \verb|rep|) and a set of arguments within parenthesis (\verb|macro(arg1, arg2=value)|). The basic macros are \verb|rep()| and \verb|seq()|, which both generate sequences of values either by repeating a pattern with \verb|rep()| or generating a suite of numbers with \verb|seq()|. The macros are listed below. They come with mandatory and optional arguments. The latter are shown with an assignment (\verb|name=value|) and must be named when called (e.g., \verb|mean=0|). The default value is shown in the preamble of the macro descriptions.
@@ -510,6 +714,8 @@ Arguments to a parameter in the init file may contain small expressions, called 
 One typical optional argument to a macro is the character used to separate numbers in an array. Series of numbers are usually comma-separated, and the comma is the default separator specified with the \verb|sep| argument (i.e., \verb|sep=","|). The separator can be changed, for instance to generate white-space separated lists of numbers, which would then be interpreted as so-called \textit{sequential} parameter values and initiate a sequence of simulations (see \autoref{seqparam}).
 
 Multiple macros can be used per parameter (e.g., \verb|param rep() seq()|) or be nested, as for instance to concatenate and quote lists of numbers to pass as argument to another macro: \verb|param rep(q(c(0.1234,seq(...))))|. See examples below.
+
+Some macros generate random lists of values (e.g., \verb|runif(), sample()|). By default, the macros are processed \textit{before} the parameters are parsed and \textit{before} the random number generator is seeded, so the parameter \verb|random_seed| \textbf{does not} play a role in setting the seed for the random number generator of the macros. Instead, the seed is taken from the clock time of the computer on which the simulation is run, and it is thus not possible to randomly generate the same set of values when starting a simulation at different times. To obtain a reproducible set of random values, wrap the macro in the \verb|P()| macro (\autoref{macro:preserve}), which preserves the macro un-expanded until \emph{after} \verb|random_seed| has been applied; the macro is then evaluated with the user-provided seed and yields the same values on every run with that seed. Alternatively, the values can be pre-generated and passed as argument to Nemo's parameters.
 
 \subsection{rep(): repeat}
 
@@ -781,209 +987,105 @@ Each macro has at least one mandatory argument $ n $ to specify the number of de
 
 
 
-\section{\label{matparam}Matrix parameters}
+\subsection{sample(): random sampling from a list}
 
-A matrix argument may be passed to a parameter in the init file. This type of argument contains integer or floating-point values separated by commas and curled brackets. Here is an example:
-
-\begin{fverbatim}
-patch_capacity {{20, 20, 5, 10, 5}}
-
-dispersal_matrix { {0.2, 0.0, 0.0, 0.4, 0.4}
-                   {0.4, 0.2, 0.0, 0.0, 0.4}
-                   {0.4, 0.4, 0.2, 0.0, 0.0}
-                   {0.0, 0.4, 0.4, 0.2, 0.0}
-                   {0.0, 0.0, 0.4, 0.4, 0.2} } \ #<- \ is mandatory!
-\
-                 { {0.4, 0.0, 0.0, 0.3, 0.3}
-                   {0.3, 0.4, 0.0, 0.0, 0.3}
-                   {0.3, 0.3, 0.4, 0.0, 0.0}
-                   {0.0, 0.3, 0.3, 0.4, 0.0}
-                   {0.0, 0.0, 0.3, 0.3, 0.4} }
-\end{fverbatim}
-The matrix is enclosed by two external brackets `\{ \}' within which each row is specified by two internal enclosing brackets `\{ \}'. Inside a row, the column values are separated by commas `,' or semi-colons `;'. The rows can be separated by any kind of characters but a backslash `\verb"\"'. A matrix argument can as well be used to pass only an array of values as in the first example above or a complete matrix. %There are no \textit{a priori} restrictions on the matrix dimensions but each row and each column must have the same size.
-
-Several matrices may be passed as arguments to a parameter. That parameter will then become a sequential parameter (see below). The different matrices must start on the same line to be sequential arguments. The line continuation character `\verb"\"' is mandatory if one wants to split matrices over several lines (see example above). Note that the lines within a matrix do not count; the rows can be written over several lines without using the line continuation character .
-
-
-\section{Sequential parameters\label{seqparam}}
-
-A parameter receiving several argument values is called a ``sequential parameter" in the sense that it will initiate a sequence of simulations. There will be as many simulations as the \emph{number of combinations} of the sequential argument values present in the configuration file. Each simulation receives a different output filename that might be explicitly defined in the configuration file (see \autoref{sequparam:substitution}) or automatically numbered (see below).
-
-Example of sequential parameters:
-\begin{fverbatim}
-patch_number 10 50
-patch_capacity 5 10
-\end{fverbatim}
-Choosing two values per parameter as above would initiate a series of 4 simulations, each receiving a different combination of patch number and patch size values. To distinguish between simulations and not overwrite the output files, \textsc{Nemo} will automatically append a simulation number to the filename provided in the init file. For instance, with the example above, if the filename in the init file is set to \verb|filename mysim|, the simulation file names would become: \texttt{mysim-1}, \texttt{mysim-2}, \texttt{mysim-3}, and \texttt{mysim-4}.
-
-Alternatively, instead of the simulation number, the actual values assigned to the sequential parameters, or custom values can be added to the filename by using an \textit{substitution string} of the form \texttt{\%{\textquotesingle}...{\textquotesingle}\#}, as explained in \autoref{sequparam:substitution}.
-
-Note that parameter value substitution is not restricted to the \verb|filename| parameter and works for any parameter.
-
-\subsection{Linked-sequential parameters} The combinatorial expansion above creates one simulation per \emph{combination} of argument values, which can quickly grow large when several parameters take several values. To instead advance two or more parameters \emph{in lockstep} -- i.e.\ run only as many simulations as there are values, with the $i$-th simulation taking the $i$-th value of each parameter -- enclose the values in square brackets:
-\begin{fverbatim}
-patch_number   [1 2 4]
-patch_capacity [100 50 25]
-\end{fverbatim}
-This initiates exactly 3 simulations with the paired values \texttt{(1,100)}, \texttt{(2,50)} and \texttt{(4,25)}, instead of the $3\times3=9$ simulations the un-bracketed form would produce. All bracketed parameters form a single \emph{linked group} and must declare the same number of values; otherwise \textsc{Nemo} aborts with an error pointing to the offending parameter. The bracket body is whitespace-separated accept all block arguments (e.g., matrix). Linked-sequential parameters can be freely combined with un-bracketed (combinatorial) sequential parameters in the same init file: the linked group is iterated as the outer dimension, and combinatorial parameters multiply on top, so e.g.\ adding \verb|mating_system 1 4| to the example above would produce $3\times 2=6$ simulations.
-
-
-\subsection{Substitution of sequential parameter values \label{sequparam:substitution}}
-If your configuration file comprises sequential parameters, you may add the special substitution character \texttt{\%} followed by a number (e.g., \texttt{\%1}) in the base filename argument string to build specific filenames for each simulation initiated by the sequential parameters (see description of the \verb|filename| parameter in \autoref{simparam}).
-
-The number after the substitution character refers to a specific sequential parameter in the `init` file, starting at 1. These sequential parameters are always sorted alphabetically—meaning "number one" is not necessarily first in the file, but it is the first in alphabetical order. You cannot refer to more sequential parameters than the total count present in the init file; however, if you use fewer or none at all, a number will automatically be added to the simulation filename (this does not apply to other parameters' argument substitution). This auto-generated extension takes the form of \texttt{-\#}, where \texttt{\#} represents the simulation's index within the total set of combination arguments.
-
-The substitution character (\texttt{\%}) can also be used in any argument of the simulation parameters in the init file and will be expanded in the exact same way as for the base filename.
-
-For the previous example above, setting the base filename and other parameters' string argument this way:
+\begin{description}
+    \item[\texttt{sample(n, x, replace=false, sep=",")} : ]
+    Draws $ n $ elements at random from the quoted, comma-separated list of values $ x $ and returns them as an un-quoted, comma-separated list of size $ n $. Sampling is done without replacement by default (\texttt{replace=false}), so that each element of $ x $ is returned at most once and $ n $ must not exceed the number of elements in $ x $. With \texttt{replace=true}, elements are drawn with replacement and may appear more than once; $ n $ may then be larger than the size of $ x $. The optional \texttt{replace} argument must be named when used.
 
 \begin{fverbatim}
-patch_number   10 50
-patch_capacity 5 10
-filename       %2pop_%1ind
-source_pop     %2pop/mysource_%1ind
+in:  param_1 {{sample(3, "10,20,30,40,50")}}
+out: param_1 {{30,10,50}
+note: 3 values drawn without replacement; their order is random
 \end{fverbatim}
-
-will give the following simulation file names
 
 \begin{fverbatim}
-10pop_5ind
-50pop_5ind
-10pop_10ind
-50pop_10ind
+in:  param_2 sample(8, "0,1", replace=true, sep=" ")
+out: param_2 1 0 0 1 1 0 1 1
+note: with replacement, n may exceed the number of elements in x
 \end{fverbatim}
-
-and source file names
 
 \begin{fverbatim}
-10pop/mysource_5ind
-50pop/mysource_5ind
-10pop/mysource_10ind
-50pop/mysource_10ind
+in:  param_3 {{sample(5, q(seq(1,100,1)))}}
+out: param_3 {{42,7,88,13,61}}
+note: sample without replacement from the sequence 1..100;
+nested macros returning a list must be quoted with q()
 \end{fverbatim}
 
+\end{description}
 
-Here \verb"%2" refers to \textsf{patch\_number} and \verb"%1" refers to \textsf{patch\_capacity}, in alphabetical order.
+\subsection{sort(): sort a list of numbers}
 
-
-
-\subsection{Specifying the substitution string}
-The system presented above works fine when the sequential arguments are numbers (even floating-point numbers) that can easily fit into a filename string. However, when the sequential argument is a matrix, or is too long to fit in, we can format or specify the substitution string explicitly. This is done by adding a \textbf{format string} after the substitution character \texttt{\%}. The string either sets the format of the argument value (e.g.\ number of digits) or sets the values to use when substituting for the actual parameter's value.
-
-The \textbf{format string} is enclosed within two single quotes \texttt{{\textquotesingle} {\textquotesingle}} and placed between the substitution character and the parameter identifier: \texttt{\%{\textquotesingle} {\textquotesingle}\#}. The format string must contain at least one integer number: e.g.~\texttt{\%{\textquotesingle}4{\textquotesingle}\#}. That number specifies the length of the substitution string to insert into the parameter's argument string. For instance, \texttt{\%{\textquotesingle}4{\textquotesingle}1} means that the numerical values of sequential parameter \#1 will be written on 4 characters with \textit{leading} zeros. A value of \texttt{10} for that parameter will be written as \texttt{0010} in the substitution string. Values with less digits than specified are always padded with zeros.
-
-A dot `\texttt{.}' in front of the mandatory size specifier (e.g., \texttt{{\textquotesingle}.3{\textquotesingle}}) indicates that only the decimal part of the argument value must be used to create the substitution string, padded with \textit{trailing} zeros (up to three digits in this example). Here, with \texttt{\%{\textquotesingle}.3{\textquotesingle}1} the value \texttt{0.1} would be formatted as \texttt{100} in the substitution string.
-
-When the parameter value used to build the substitution string is not easily formatted or is not a single number, then it becomes necessary to provide a set of substitution characters to substitute for the actual parameter value. This is done by adding the specific set of characters to use for the substitution string after the size specifier and enclosed with square brackets \texttt{[ ]}, for instance: \texttt{\%{\textquotesingle}2[AaAbAcBaBbBc]{\textquotesingle}1}. In this example, it is supposed that parameter no.1 has 6 sequential values, and we want the substitution string to be only 2 characters long (\texttt{Aa}, \texttt{Ab}, etc.).
-
-Alternatively, the set of substitution strings may be given as a \textbf{comma-separated list} inside the square brackets, with no leading size specifier: \texttt{\%{\textquotesingle}[1.5,1e-2]{\textquotesingle}1}. Each piece is used verbatim, so the substrings need not share a common length and may contain any character except the comma and the closing bracket. The number of pieces must be at least equal to the number of sequential values of the referenced parameter, otherwise Nemo aborts with an error. The fixed-width form described above continues to work, so existing input files are unaffected.
-
-
-Here is a full example:
-\begin{fverbatim}
-filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_%|textquotesingle2[AaAbAcBaBbBc]|textquotesingle3
-my_seq_param_1 1 10 1500
-my_seq_param_2 0.001 0.01 0.1
-my_seq_param_3 {{matrix no.1}} {{matrix no.2}} ... {{matrix no.6}}
-\end{fverbatim}
-
-These settings will give the following simulation filenames (54 total):
-\begin{fverbatim}
-Num0001_Disp001_Aa
-Num0001_Disp001_Ab
-...
-Num1500_Disp100_Bc
-\end{fverbatim}
-
-The same set of filenames could be obtained more readably with the comma-separated form, here using descriptive labels of unequal length instead of two-character codes:
-\begin{fverbatim}
-filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_%|textquotesingle[Aa,Ab,Ac,Ba,Bb,Bc]|textquotesingle3
-\end{fverbatim}
-
-
-A last option is to replace the character string by a $ + $ to replace the argument value by its position value: \texttt{\%{\textquotesingle}1[+]{\textquotesingle}3}. In the example above, the third sequential parameter has 6 argument values, therefore the $ + $ stands for the integer values 1 to 6 and the width specifier is 1 (no leading 0). The values 1-6 would be used as substitution string in the filename for that parameter:
-\begin{fverbatim}
-filename Num%|textquotesingle4|textquotesingle1_Disp%|textquotesingle.3|textquotesingle2_mat%|textquotesingle1[+]|textquotesingle3
-\end{fverbatim}
-\begin{fverbatim}
-Num0001_Disp001_mat1
-Num0001_Disp001_mat2
-...
-Num1500_Disp100_mat6
-\end{fverbatim}
-
-Other example:
-\begin{fverbatim}
-random_seed  %|textquotesingle1[+]|textquotesingle1%|textquotesingle2[+]|textquotesingle1
-replicates   1 1 1 1 1
-\end{fverbatim}
-This would create five different values of the random seed, one for each replicate:
-\begin{fverbatim}
-random_seed  101
-random_seed  202
-random_seed  303
-random_seed  404
-random_seed  505
-\end{fverbatim}
-
-You can thus use the same parameter identifier multiple times in the same init file and in the same parameter argument string:
+\begin{description}
+    \item[\texttt{sort(x, ascend=true, sep=",")} : ]
+    Sorts the quoted, comma-separated list of numbers $ x $ and returns an un-quoted, comma-separated list of exactly the same size. All elements of $ x $ must be numbers; values are compared numerically (so \texttt{10} sorts after \texttt{2}, not before). Sorting is in ascending order by default (\texttt{ascend=true}); set \texttt{ascend=false} for descending order. The optional \texttt{ascend} argument must be named when used.
 
 \begin{fverbatim}
-patch_number 10 50
-patch_capacity 5 10
-
-source_pop N%|textquotesingle2|textquotesingle1/%2patch/burnin-N%|textquotesingle2|textquotesingle1-P%2
+in:  param_1 sort("3,1,10,2")
+out: param_1 1,2,3,10
 \end{fverbatim}
-
-which results in 4 simulations with the following arguments to the \texttt{source\_pop}:
 
 \begin{fverbatim}
-N05/10patch/burnin-N05-P10
-N05/50patch/burnin-N05-P50
-N10/10patch/burnin-N10-P10
-N10/50patch/burnin-N10-P50
+in:  param_2 sort("3,1,10,2", ascend=false)
+out: param_2 10,3,2,1
 \end{fverbatim}
 
-
-The number of simulations initiated by sequential parameters is equal to the product of the number of arguments of each sequential parameter. All the parameters value combinations are performed. There is currently no way to restrict the number of combinations.
-
-\section{\label{externfile}External argument files}
-
-It is sometimes convenient to write large matrices, or large numbers of sequential parameter arguments in a separate text file and only specify the path to such file(s) in the init file. This is done by providing the path to the file with the `\texttt{\&filename}' syntax:
-\begin{itemize}
-    \item \texttt{filename} is a character string that contains the path to the external file, \emph{relative to the directory from which \textsc{Nemo} is run}.
-    \item More than one external file can be provided in argument to a parameter, in which case the parameter becomes a sequential parameter.
-    \item The substitution character `\texttt{\%}' can also be used in the \texttt{filename} character string.
-\end{itemize}
-
-Example:
 \begin{fverbatim}
-param0 1 2 3
-param1 &filename1.txt &filename2.txt &filename3.txt
-param2 &path-%1/to/file%|textquotesingle1[ABC]|textquotesingle2.txt
+in:  param_3 {{sort(q(runif(5)))}}
+out: param_3 {{0.0512,0.234,0.561,0.778,0.991}}
+note: sort the (random) output of another macro, quoted with q()
 \end{fverbatim}
-Here, \textsf{param1} and \textsf{param2} have argument values stored in external files. The filename and the directory path to \textsf{param2} depend on the argument value of \textsf{param0} and \textsf{param1} (i.e., \texttt{path-1/to/fileA.txt; path-2/to/fileB.txt;} etc.)
 
-\textbf{NOTE:} the external file \textsf{must} be terminated by an empty line. Otherwise, it just needs to hold the argument(s) of a given parameter in exactly the same form as if it were written in the init file (i.e., without new lines between multiple arguments).
+\end{description}
 
+\subsection{round(), ceiling(), floor(): rounding}
 
-\section{\label{temporal}Temporal arguments}
+\texttt{round(x, digit=0, sep=",")}\\
+\texttt{ceiling(x, sep=",")}\\
+\texttt{floor(x, sep=",")}
 
-\textsc{Nemo} offers the possibility to change the value of a parameter during the course of a simulation and thus to modify the state of the population or of any particular component during a simulation. Temporal arguments are limited to the \textbf{non-trait components} for now. They are specified in the init file by using the temporal argument specifier ``\texttt{@g\#}'' within the argument string, where the \texttt{\#} stands for the generation at which the argument value has to be used. The state of the components that have temporal arguments is updated before the first event in the life cycle. Temporal argument string \emph{must} always start with the initial argument value, specified as ``\texttt{@g0}'' and arguments are separated by commas:
+These macros apply the corresponding rounding operation to each number in the quoted, comma-separated list of values $ x $ and return an un-quoted, comma-separated list of the same size. All elements of $ x $ must be numbers. \texttt{round()} rounds each value to the number of decimal places given by the optional argument \texttt{digit} (default 0, i.e. to the nearest integer); \texttt{digit} may be negative to round to tens, hundreds, etc. Halfway cases are rounded away from zero (e.g. \texttt{round("2.5")} returns \texttt{3}). \texttt{ceiling()} rounds each value up to the nearest integer and \texttt{floor()} rounds each value down to the nearest integer. Trailing zeros are trimmed from the returned values. The \texttt{digit} argument must be named when used.
+
 \begin{fverbatim}
-param1 (@g0 value1, @g100 value2, @g10000 value3)
+in:  param_1 {{round("1.2345,12345.678", digit=2)}}
+out: param_1 {{1.23,12345.68}}
 \end{fverbatim}
 
-This example specifies three different parameter values that will be used throughout the simulation; `\texttt{value1}' is used at initialization of the simulation (and beginning of each replicate), `\texttt{value2}' and `\texttt{value3}' are used at generation 100 and 10 000, respectively. The component that declares and uses `\texttt{param1}' will update itself at the specified generations. Temporal parameters can thus be used to dynamically modify the state of the population through time to model population fragmentation or bottlenecks, for instance.
-
-The following example shows how to progressively fragment a population while keeping its total size at 10 000 and number of migrants at 1.
 \begin{fverbatim}
-patch_number (@g0 10, @g5000 15, @g10000 20)
-patch_capacity (@g0 1000, @g5000 666, @g10000 500)
-dispersal_rate (@g0 0.001, @g5000 0.0015, @g10000 0.002)
+in:  param_2 round("123,456,789", digit=-2, sep=" ")
+out: param_2 100 500 800
 \end{fverbatim}
 
-\paragraph{Important Note:} Changing the number of patches during a simulation can lead to various problems at runtime as many features depend on it. For instance, the number of patch-specific stats cannot be updated (this would cause a lot of mess in the stat output files) and thus data will not be recorded for the added patches (they will be set to 0 or NaN otherwise). The size of the dispersal matrix also depends on the number of patches and cannot be automatically updated when specified in input. In that case, an error message is issued and the simulation is aborted. The best workaround is to set the number of patches constant from the start but set the initial carrying capacity of unwanted patches to 0 before adding them at a latter generation by increasing their carrying capacity, and for instance, updating the dispersal matrix at the same time.
+\begin{fverbatim}
+in:  param_3 {{ceiling("1.2,2.0,-1.5"), floor("1.2,2.0,-1.5")}}
+out: param_3 {{2,2,-1, 1,2,-2}}
+\end{fverbatim}
+
+\subsection{P(): preserve a macro for evaluation after the random seed is set\label{macro:preserve}}
+
+\begin{description}
+
+    \item[\texttt{P(expr)} : ]
+
+    Preserves the enclosed expression \texttt{expr} \textit{un-expanded} when the init file is read, and defers its evaluation until \emph{after} the random number generator has been seeded from the \verb|random_seed| parameter. This is meant for the random-distribution macros (\verb|runif()|, \verb|rnorm()|, \verb|rexp()|, \ldots) and \verb|sample()|: as explained in the note at the start of \autoref{macros}, their draws are otherwise made when the init file is parsed, using the clock-time seed, and are therefore not reproducible. With \verb|P()|, a given \verb|random_seed| always produces the same generated values. The macro is otherwise transparent --- the expanded result is exactly what the enclosed expression would have produced; only the \emph{timing} of the evaluation changes.
+
+\end{description}
+
+\verb|P()| must wrap a \textbf{complete value}: either the whole argument of a parameter, or a complete per-generation value inside a temporal parameter (see below). Everything inside \verb|P()|, including any nested macros such as \verb|c()| and \verb|q()|, is preserved and evaluated together, as a unit, once the seed is set. In the example below, the 100 exponential deviates are drawn after \verb|random_seed| is applied, so two runs with the same seed produce identical allele values:
+
+\begin{fverbatim}
+quanti_allele_value P({{c(rexp(100, 0.125),0)}})
+\end{fverbatim}
+
+\verb|P()| can also be used inside the per-generation slots of a temporal parameter (\autoref{temporal}); each preserved slot is evaluated after the seed is set:
+
+\begin{fverbatim}
+selection_local_optima (@g0   P({{round(runif(1,0,100))}}),\
+                        @g10  P({{round(runif(1,0,100))}}),\
+                        @g100 P({{round(runif(1,0,100))}}))
+\end{fverbatim}
+
+\verb|P()| cannot be nested: \verb|P(P(...))| is rejected with an error. To preserve an expression, use a single, outermost \verb|P()| around the complete value.
 
 \section{\label{output}Output files and naming conventions}
 
@@ -2697,9 +2799,11 @@ An optional set of numbers to specify which age class(es) must be sampled either
 
 \subsection{Joint trait genotyper}
 
-The genotyper let's you write a single output genotype file for all the ``mappable'' traits in your simulation. Mappable traits are traits whose genetic elements can be jointly placed on the genetic map (i.e., the delet, dmi, ntrl and quant traits). If called, the genotyper will save either the allele values (option \textsf{genotype}) of any locus or the allele code (identity) of di-allelic loci (options \textsf{snp\_id} and \textsf{snp\_genotype}, see below). Furthermore, the genotyper can be instructed to only write the genotypes of the loci which minor allele frequency (maf) is above a given threshold (parameter \verb|files_genotyper_trim_maf|). The timing at which the genotypes are saved depends on the position of the LCE in the life cycle.
+The genotyper let's you write a single output genotype file for all the ``mappable'' traits in your simulation. Mappable traits are traits whose genetic elements can be jointly placed on the genetic map (i.e., the \textsf{delet}, \textsf{dmi}, \textsf{ntrl} and \textsf{quant} traits). If called, the genotyper will save either the allele values (option \textsf{genotype}) of any locus type, the allele code of di-allelic loci (0/1 identity with option \textsf{snp\_id}), the genotype code (0/1/2 with \textsf{snp\_genotype}), or allele values, pedigree and trait value with in PLINK format (\textsf{.ped} file, option \textsf{plink}). Furthermore, the genotyper can be instructed to only write the genotypes of the loci which minor allele frequency (maf) is above a given threshold (parameter \verb|files_genotyper_trim_maf|). The timing at which the genotypes are saved depends on the position of the LCE in the life cycle.
 
-\textbf{File structure:} the genotypes are ordered by trait identity and locus within the genotype file, with one individual per row and one locus per column. Additional individual info is also saved to the file. Columns are: ``\textsf{pop}'' is the patch ID, ``\textsf{sex}'' is 0(= male) or 1(= female), ``\textsf{age}'' is the age in number of iterations of the life cycle (generation), ``\textsf{stage}'' is the age-class or stage (0=offspring, 2=adults), and ``\textsf{ID}'' is the unique individual identifier. The headers of the columns holding the locus info are formatted after the trait names and locus number in the trait order provided in input. The format is: ``\textit{trait}.\#[.x/.y]''. For instance, locus 23 of trait \textsf{ntrl} will be named \verb|ntrl.23| when one value for the diploid genotype is saved, or \verb*|ntrl.23.x| and \verb*|ntrl.23.y| when the maternally and paternally inherited allele values are saved, respectively.
+The genotyper writes a companion file containing the chromosome and map position of each locus written in the genotype file. The file ends with \textsf{.map} and has four columns: \textsf{trait.locus}, \textsf{chromosome}, \textsf{position}, and \textsf{locus}.
+
+\textbf{File structure:} for all options but ``\texttt{plink}'', the genotypes are ordered by trait identity and locus within the genotype file, with one individual per row and one locus per column. The trait identity, and order, are specified in input with parameter \verb|files_genotyper_traits|. Additional individual info is also saved to the file, before the allelic values. Five columns provide information about each individual, with column names: ``\textsf{pop}'' is the patch ID, ``\textsf{sex}'' is 0(= male) or 1(= female), ``\textsf{age}'' is the age in number of iterations of the life cycle (generations), ``\textsf{stage}'' is the age-class or stage (0=offspring, 2=adults), and ``\textsf{ID}'' is the unique individual identifier. The headers of the columns holding the locus info are formatted after the trait names and locus number in the trait order provided in input. The format is: ``\textit{trait}.\#[.x/.y]''. For instance, locus 23 of trait \textsf{ntrl} will be named \verb|ntrl.23| when one value for the diploid genotype is saved, or \verb|ntrl.23.x| and \verb*|ntrl.23.y| when the maternally and paternally inherited allele values are saved, respectively.
 
 Example of a file with full allelic values:
 \begin{fverbatim}
@@ -2727,17 +2831,23 @@ pop sex age stage ID delet.2 delet.3 [...]
 
 The map positions of the saved loci are saved to a separate \textsf{``.map''} file.
 \begin{fverbatim}
-delet.2 50
-delet.3 100
-delet.4 150
-delet.5 200
+trait.locus chromosome position locus
+delet.2 1 50 2       #loci are ordered as trait-locus
+delet.3 1 100 3
+delet.4 1 150 4
+delet.5 1 200 5
+[...]
+ntrl.3321 3 112 3321 #loci can have same map position
+ntrl.3323 3 112 3323 #in regions without recombination
+ntrl.3324 3 112 3324
+ntrl.3325 3 112 3325
 [...]
 \end{fverbatim}
 
-All fields in the files are separated by a single white-space character `` ''. The file extension depends of the format chosen with option \verb*|files_genotyper_format|:\\
-\textit{genotype:} ``\texttt{.genotype}'', \textit{snp\_genotype:} ``\texttt{.snp\_geno}'' ; \textit{snp\_id:} ``\texttt{.snp\_id}''.
+All fields in the genotype and map files are separated by a single white-space character `` ''. The file extension depends of the format chosen with option \verb*|files_genotyper_format|:\\
+\textit{genotype:} ``\texttt{.genotype}'', \textit{snp\_genotype:} ``\texttt{.snp\_geno}'' ; \textit{snp\_id:} ``\texttt{.snp\_id}''; \textit{plink}: ``\texttt{.ped}''.
 
-\clearpage
+Note that the \textsf{.map} file written with option \textsf{plink} uses the PLINK format, not Nemo's format (see output file options of the \texttt{ntrl} and \texttt{quant} traits).
 
 \begin{description}
 \item[files\_genotyper\_traits] \textbf{[(trait\_type)] {(opt)}}
@@ -2748,13 +2858,14 @@ files_genotyper_traits   (ntrl, delet, quant)
 \end{fverbatim}
 The order is not important except that it sets the order in which the trait locus information is saved to the file.
 
-\item[files\_genotyper\_format]  \textbf{[genotype, snp\_genotype, snp\_id] {(opt)}}
+\item[files\_genotyper\_format]  \textbf{[genotype, snp\_genotype, snp\_id, plink] {(opt)}}
 
 Three possible formatting of the genotypic and allelic values exist:
 \begin{description}
     \item[genotype] -- the allelic values are recorded as real numbers. Except for the \textsf{ntrl} trait, other trait types define allelic values with effect on a phenotype, either fitness for \textsf{delet} and \textsf{dmi}, or phenotypic traits for \textsf{quant}.
     \item[snp\_genotype] -- a single genotypic value is saved per locus. Loci must be diallelic. Genotype values are 0/1/2 depending on whether the locus is homozygous ancestral (usually value `0'), heterozygous, or homozygous derived allele, respectively. Note that the phase information is lost with this encoding.
     \item[snp\_id] -- the di-allelic ID is saved, either 0 or 1, for each inherited allele. Thus, two columns per locus are written.
+    \item[plink] -- PLINK 1.9 format, where SNP (di-allelic) allele identity is \textsf{A} (0) or \textsf{G} (1). A phenotypic value per individual is also recorded if one of the trait is the \texttt{quant} trait. The order of the alleles follows the locus position order of each trait and the trait order is the same as for parameter \verb|files_genotyper_traits|. A PLINK-specific \textsf{.map} file is also written. See the PLINK file output options for the \texttt{ntrl} and \texttt{quant} traits for additional information.
 \end{description}
 
 \item[files\_genotyper\_trim\_maf] \textbf{[decimal] {(opt)}}
@@ -5307,6 +5418,6 @@ wolbachia&off.fwoinf&mean infection frequency of offspring females\tabularnewlin
     \end{longtable}
 
 
-\bibliography{../Documents/biblio/Biblio.bib}
+\bibliography{/home/guillfre/ownCloud/Documents/articles/biblio/Biblio.bib}
 
 \end{document}

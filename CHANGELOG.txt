@@ -1,4 +1,29 @@
 CHANGELOG
+
+-=========================================================================-
+N E M O v2.4.1 [16 Jun 2026]
+
+ADD: new macro P() to Preserve macro expansion. Expansion in postponed 
+     until the random seed is set from user's input. Relevant when setting 
+     values from random distributions (e.g., rnorm(), rexp(), etc.)
+ADD: new macros: sample(), sort(), round(), ceiling(), floor(), acting
+     on lists of numerical argument values
+     
+FIX: matrix read overflow in breed_disperse when colonizers are specified
+     in 1-sex mating systems
+FIX: Param: temporal string parameters not parsed at startup
+
+-=========================================================================-
+N E M O v2.4.0 rc3 [12 Jun 2026]
+
+FIX: bug in genetic map causing a de-sync of the traits on the map
+
+ADD: PLINK output format for the multi-trait genotyper (di-allelic loci)
+ADD: tutorial about parallel execution of Nemo locally or on HPC infra
+ADD: development guide (in doc/tutorials)
+
+MOD: adding instructions to install Nemo with bioconda in INSTALL
+
 -=========================================================================-
 N E M O v2.4.0 [22 May 2026]
 

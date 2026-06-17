@@ -27,6 +27,12 @@ Doxyfile
 doxygen/
 doc/html/
 *.html
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+*.synctex.gz
 
 # Release packaging (internal)
 archives/
