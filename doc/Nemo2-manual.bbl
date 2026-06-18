@@ -1,0 +1,76 @@
+\begin{thebibliography}{}
+
+\bibitem[Carter et~al., 2005]{CarterEtal05}
+Carter, A. J.~R., Hermisson, J., and Hansen, T.~F. (2005).
+\newblock The role of epistatic gene interactions in the response to selection
+  and the evolution of evolvability.
+\newblock {\em Theor. Popul. Biol.}, 68(3):179--196.
+
+\bibitem[Chebib and Guillaume, 2017]{ChebGuil17}
+Chebib, J. and Guillaume, F. (2017).
+\newblock What affects the predictability of evolutionary constraints using a
+  {G}-matrix? {The} relative effects of modular pleiotropy and mutational
+  correlation.
+\newblock {\em Evolution}, 71(10):2298--2312.
+
+\bibitem[Falconer and Mackay, 1996]{FalcMack96}
+Falconer, D.~S. and Mackay, T.~F. (1996).
+\newblock {\em Introduction to {Q}uantitative {G}enetics}.
+\newblock Longman, London, fourth edition.
+
+\bibitem[Goudet, 1995]{Goudet95}
+Goudet, J. (1995).
+\newblock Fstat (version 1.2): A computer program to calculate f- statistics.
+\newblock {\em J. Hered.}, 86:485--486.
+
+\bibitem[Guillaume, 2011]{Guillaume11}
+Guillaume, F. (2011).
+\newblock Migration-induced phenotypic divergence: the migration-selection
+  balance of correlated traits.
+\newblock {\em Evolution}, 65(6):1723--1738.
+
+\bibitem[Guillaume and Perrin, 2006]{GuilPerr06}
+Guillaume, F. and Perrin, N. (2006).
+\newblock Joint evolution of dispersal and inbreeding load.
+\newblock {\em Genetics}, 173(1):497--509.
+
+\bibitem[Guillaume and Perrin, 2009]{GuilPerr09}
+Guillaume, F. and Perrin, N. (2009).
+\newblock Inbreeding load, bet hedging, and the evolution of sex-biased
+  dispersal.
+\newblock {\em Am. Nat.}, 173(4):536--541.
+
+\bibitem[Hansen and Wagner, 2001]{HansWagn01}
+Hansen, T.~F. and Wagner, G.~P. (2001).
+\newblock Modeling genetic architecture: A multilinear theory of gene
+  interaction.
+\newblock {\em Theor. Popul. Biol.}, 59(1):61--86.
+
+\bibitem[Kimura, 1965]{Kimura65}
+Kimura, M. (1965).
+\newblock Attainment of quasi linkage equilibrium when gene frequencies are
+  changing by natural selection.
+\newblock {\em Genetics}, 52(5):875--890.
+
+\bibitem[Matthey-Doret, 2021]{MattheyDoret21}
+Matthey-Doret, R. (2021).
+\newblock {SimBit}: {A} high performance, flexible and easy-to-use population
+  genetic simulator.
+\newblock {\em Molecular Ecology Resources}, 21(5):1745--1754.
+
+\bibitem[Nei and Chesser, 1983]{NeiChess83}
+Nei, M. and Chesser, R.~K. (1983).
+\newblock Estimation of fixation indices and gene diversity.
+\newblock {\em Ann. Hum. Genet.}, 47:253--259.
+
+\bibitem[Weir and Cockerham, 1984]{WeirCock84}
+Weir, B.~S. and Cockerham, C.~C. (1984).
+\newblock Estimating {F}-statistics for the analysis of population structure.
+\newblock {\em Evolution}, 38:1358--1370.
+
+\bibitem[Weir and Hill, 2002]{WeirHill02}
+Weir, B.~S. and Hill, W.~G. (2002).
+\newblock Estimating {F}-statistics.
+\newblock {\em Annu. Rev. Genet.}, 36:721?750.
+
+\end{thebibliography}

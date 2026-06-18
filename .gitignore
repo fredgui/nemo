@@ -1,3 +1,5 @@
+.gitignore
+
 # Build artifacts
 bin/
 build/
@@ -15,9 +17,6 @@ src/*.o
 # Backup files
 *.bak
 
-# Platform-specific makefiles
-Makefile-mac
-
 # Scripts (internal)
 *.sh
 !getVersion.sh
@@ -28,7 +27,6 @@ doxygen/
 doc/html/
 *.html
 *.aux
-*.bbl
 *.blg
 *.out
 *.toc
@@ -45,5 +43,3 @@ readme.txt
 tests/
 examples/test/
 
-# nemo-base specific
-CLAUDE.md
