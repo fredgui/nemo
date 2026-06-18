@@ -1,14 +1,14 @@
+[![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/nemo/README.html)
+
 # Nemo
 
 **A forward-time, individual-based, genetically explicit simulation program for evolutionary biology and ecology**
 
 Nemo is designed to study the evolution of quantitative traits and population genetics in flexible metapopulation frameworks. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
 
-**Version 2.4.0** rc3 &mdash; [12 Jun 2026]
+**Version 2.4.1** &mdash; [16 Jun 2026]
 
-[![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/nemo/README.html)
-
-> Website and code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
+> Legacy website for package download and Doxygen code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
 
 ---
 
@@ -20,7 +20,8 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 - **Deleterious mutations** &mdash; locus-specific fitness and dominance effects
 - **Quantitative traits** &mdash; pleiotropic QTL with locus-specific additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
 - **Bateson-Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci with explicit fitness tables
-- **genetic map** with multiple chromosomes, variable recombination rate and locus density
+
+The **genetic map** can have multiple chromosomes, variable recombination rate and locus density.
 
 ### Additional evolvable traits
 
@@ -74,11 +75,31 @@ brew install gsl
 # macOS (from source, for architecture matching) — see INSTALL for details
 ```
 
-### 2. Compile
+### 2. Download the source
+
+Two options:
+
+- download the `Nemo-2.4.1-src.tar.gz` package from [sourceforge.net](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.1/)
+- download the latest version from the `Downloads` section either manually or with the following command:
 
 ```bash
-tar xzf Nemo-2.4.0-src.tgz
-cd Nemo-2.4.0
+curl -L https://bitbucket.org/ecoevo/nemo-release/get/v2.4.1.tar.gz -o Nemo-2.4.1.tar.gz
+```
+
+> Note: the archive downloaded from the Bitbucket repo will expand into a folder with a complicated name containing the latest commit hash number. Use the following command to expand into `Nemo-2.4.1`:
+
+```bash
+mkdir Nemo-2.4.1 && tar xzf Nemo-2.4.1.tar.gz -C Nemo-2.4.1 --strip-components=1
+```
+
+### 3. Compile
+
+Here, we'll assume that the downloaded package epands into a folder named `Nemo-2.4.1` (e.g. when downloading from sourceforge.net). 
+
+The `bin` folder needs to be created before compiling the program with `make`.
+
+```bash
+cd Nemo-2.4.1
 mkdir bin
 make
 ```
@@ -89,19 +110,19 @@ Platform-specific builds:
 make MAC_ARM=1     # Apple Silicon (M1/M2/M3/M4)
 make MAC_x86=1     # Intel Mac
 make MPI=1         # Parallel computing (requires MPI 4.0+ and SPRNG 5.0)
-make DEBUG=1       # Debug build (creates nemo2.4.0D)
+make DEBUG=1       # Debug build (creates nemo2.4.1D)
 ```
 
-### 3. Install
+### 4. Install
 
 ```bash
 make install       # copies to ~/bin/ by default
 ```
 
-### 4. Run a simulation
+### 5. Run a simulation
 
 ```bash
-nemo2.4.0 my_simulation.ini
+nemo2.4.1 my_simulation.ini
 ```
 
 Without arguments, Nemo looks for a file named `Nemo2.ini` in the current directory. Example configuration files are provided in the `examples/` directory.
@@ -153,6 +174,6 @@ Please cite Nemo as:
 
 ## License
 
-Nemo is free software released under the [GNU General Public License v2+](https://www.gnu.org/licenses/gpl-2.0.html).
+Nemo is free software released under the [GNU General Public License v3+](https://www.fsf.org/).
 
 Copyright 2006&ndash;2026 The Authors. See `COPYING` for details.

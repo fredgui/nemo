@@ -4,6 +4,9 @@ Guidelines for Installing and Compiling Nemo
 Quick install with Conda (Bioconda) -- no compilation required
 --------------------------------------------------------------
 
+NOTE: the Bioconda recipe may take several weeks to update after a version
+      update. First verify that it points to the version you want to install.
+
 The easiest way to install Nemo is through the Bioconda channel. It provides a
 precompiled binary and automatically installs all dependencies (including the
 GSL), so you do not need a compiler or any manual setup. Bioconda packages are
