@@ -5,7 +5,7 @@
 
 **A forward-time, individual-based, genetically explicit simulation program for evolutionary biology and ecology**
 
-Nemo is designed to study the evolution of quantitative traits and population genetics in a flexible metapopulation framework. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
+Nemo is designed to study the evolution of quantitative traits and population genetics in a metapopulation framework. It provides a C++ programming environment and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
 
 **Version 2.4.2** &mdash; [03 Aug 2026]
 
