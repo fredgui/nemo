@@ -1,15 +1,19 @@
+[![install with conda](https://img.shields.io/badge/install%20with-conda-brightgreen.svg?style=flat)](https://anaconda.org/ecoevo/nemo)
 [![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/nemo/README.html)
 
 # Nemo
 
 **A forward-time, individual-based, genetically explicit simulation program for evolutionary biology and ecology**
 
-Nemo is designed to study the evolution of quantitative traits and population genetics in flexible metapopulation frameworks. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
+Nemo is designed to study the evolution of quantitative traits and population genetics in a flexible metapopulation framework. It provides a C++ programming framework and a ready-to-use command-line tool for simulating genetic diversity, life histories, and phenotypic trait evolution.
 
-**Version 2.4.1** &mdash; [16 Jun 2026]
+**Version 2.4.2** &mdash; [03 Aug 2026]
 
 > Legacy website for package download and Doxygen code documentation: [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
 
+**NEW Preprint on BioRxiv**
+
+> Nemo2.4: fast and accurate quantitative genetics forward-time simulations. _Champak Beeravolu Reddy,Jobran Chebib, Olivier Cotto, Max Schmid, Frédéric Guillaume_. 02-07-2026 [doi:10.64898/2026.07.02.736177](https://www.biorxiv.org/content/10.64898/2026.07.02.736177v1)
 ---
 
 ## Features
@@ -18,7 +22,7 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 
 - **Neutral markers** &mdash; microsatellites, SNPs (byte or bitstring encoding)
 - **Deleterious mutations** &mdash; locus-specific fitness and dominance effects
-- **Quantitative traits** &mdash; pleiotropic QTL with locus-specific additive continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
+- **Quantitative traits** &mdash; pleiotropic QTL with locus-specific additive and continuous or di-allelic effects, variable pleiotropy, epistasis (multi-linear model), dominance
 - **Bateson-Dobzhansky-Muller incompatibilities** &mdash; epistatic interactions between pairs of loci with explicit fitness tables
 
 The **genetic map** can have multiple chromosomes, variable recombination rate and locus density.
@@ -59,7 +63,28 @@ The **genetic map** can have multiple chromosomes, variable recombination rate a
 
 ---
 
-## Quick start
+## Install with Conda (no compilation)
+
+The quickest way to install Nemo is from the `ecoevo` channel, which ships a precompiled binary and pulls in the GSL for you. Packages are built for Linux (x86_64, aarch64) and macOS on Apple Silicon (arm64).
+
+```bash
+conda create -n nemo -c conda-forge -c ecoevo nemo
+conda activate nemo
+```
+
+The executable is version-stamped, e.g. `nemo2.4.2 my_simulation.ini`.
+
+Nemo is also on [Bioconda](http://bioconda.github.io/recipes/nemo/README.html):
+
+```bash
+conda create -n nemo -c conda-forge -c bioconda nemo
+```
+
+Both channels build the same source. The `ecoevo` channel is published automatically when a release is tagged, so it always has the current version; Bioconda is updated separately and can trail it by several weeks. Prefer `ecoevo` unless you specifically need the Bioconda build.
+
+---
+
+## Quick start (build from source)
 
 ### 1. Install dependencies
 
@@ -79,27 +104,27 @@ brew install gsl
 
 Two options:
 
-- download the `Nemo-2.4.1-src.tar.gz` package from [sourceforge.net](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.1/)
+- download the `Nemo-2.4.2-src.tar.gz` package from [sourceforge.net](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.2/)
 - download the latest version from the `Downloads` section either manually or with the following command:
 
 ```bash
-curl -L https://bitbucket.org/ecoevo/nemo-release/get/v2.4.1.tar.gz -o Nemo-2.4.1.tar.gz
+curl -L https://bitbucket.org/ecoevo/nemo-release/get/v2.4.2.tar.gz -o Nemo-2.4.2.tar.gz
 ```
 
-> Note: the archive downloaded from the Bitbucket repo will expand into a folder with a complicated name containing the latest commit hash number. Use the following command to expand into `Nemo-2.4.1`:
+> Note: the archive downloaded from the Bitbucket repo will expand into a folder with a complicated name containing the latest commit hash number. Use the following command to expand into `Nemo-2.4.2`:
 
 ```bash
-mkdir Nemo-2.4.1 && tar xzf Nemo-2.4.1.tar.gz -C Nemo-2.4.1 --strip-components=1
+mkdir Nemo-2.4.2 && tar xzf Nemo-2.4.2.tar.gz -C Nemo-2.4.2 --strip-components=1
 ```
 
 ### 3. Compile
 
-Here, we'll assume that the downloaded package epands into a folder named `Nemo-2.4.1` (e.g. when downloading from sourceforge.net). 
+Here, we'll assume that the downloaded package expands into a folder named `Nemo-2.4.2` (e.g. when downloading from sourceforge.net). 
 
 The `bin` folder needs to be created before compiling the program with `make`.
 
 ```bash
-cd Nemo-2.4.1
+cd Nemo-2.4.2
 mkdir bin
 make
 ```
@@ -110,7 +135,7 @@ Platform-specific builds:
 make MAC_ARM=1     # Apple Silicon (M1/M2/M3/M4)
 make MAC_x86=1     # Intel Mac
 make MPI=1         # Parallel computing (requires MPI 4.0+ and SPRNG 5.0)
-make DEBUG=1       # Debug build (creates nemo2.4.1D)
+make DEBUG=1       # Debug build (creates nemo2.4.2D)
 ```
 
 ### 4. Install
@@ -122,7 +147,7 @@ make install       # copies to ~/bin/ by default
 ### 5. Run a simulation
 
 ```bash
-nemo2.4.1 my_simulation.ini
+nemo2.4.2 my_simulation.ini
 ```
 
 Without arguments, Nemo looks for a file named `Nemo2.ini` in the current directory. Example configuration files are provided in the `examples/` directory.
@@ -131,7 +156,7 @@ Without arguments, Nemo looks for a file named `Nemo2.ini` in the current direct
 
 ## Documentation
 
-- **User manual**: available in the `doc` folder and at the [download site](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.0/)
+- **User manual**: available in the `doc` folder and at the [download site](https://sourceforge.net/projects/nemo2/files/Nemo/2.4.2/)
 - **Code documentation**: available in the `Downloads` section of this repo and at [nemo2.sourceforge.io](https://nemo2.sourceforge.io)
 - **[Development guide](doc/tutorials/nemo-development-guide.md)**: how to extend Nemo with new traits, life cycle events, and handlers
 - **[Publications](doc/PUBLICATIONS.md)**: papers using Nemo as a research tool

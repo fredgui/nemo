@@ -1,45 +1,111 @@
 Guidelines for Installing and Compiling Nemo
 ------------------------------------------------
 
-Quick install with Conda (Bioconda) -- no compilation required
---------------------------------------------------------------
+Quick install with Conda -- no compilation required
+---------------------------------------------------
 
-NOTE: the Bioconda recipe may take several weeks to update after a version
-      update. First verify that it points to the version you want to install.
+The easiest way to install Nemo is through Conda. It provides a precompiled
+binary and automatically installs all dependencies (including the GSL), so you
+do not need a compiler or any manual setup.
 
-The easiest way to install Nemo is through the Bioconda channel. It provides a
-precompiled binary and automatically installs all dependencies (including the
-GSL), so you do not need a compiler or any manual setup. Bioconda packages are
-available for Linux (x86_64 and aarch64) and macOS on Apple Silicon (arm64).
+Packages are built for three platforms:
+
+    linux-64        Linux on Intel/AMD
+    linux-aarch64   Linux on ARM
+    osx-arm64       macOS on Apple Silicon (M1 and later)
+
+There is no package for Intel Macs (osx-64) or for Windows. On an Intel Mac,
+build from source following the instructions below. On Windows, use WSL2 (see
+"Compiling and using Nemo on Windows with WSL2") and install the Linux package
+or build from source.
 
 If you do not already have Conda, install a Conda distribution first; Miniforge
 is recommended (https://github.com/conda-forge/miniforge).
 
-Then install Nemo into a dedicated environment (this does not alter any global
-Conda configuration):
+Nemo is published on two channels:
 
-    $ conda create -n nemo -c conda-forge -c bioconda nemo
+    ecoevo    published automatically when a release is tagged, so it always
+              carries the current version. This is the recommended channel.
+
+    bioconda  the same source, but updated through a pull request that a
+              Bioconda maintainer has to review and merge. It can trail the
+              current release by several weeks.
+
+Unless you specifically need the Bioconda build, use `ecoevo`. Install Nemo into
+a dedicated environment (this does not alter any global Conda configuration):
+
+    $ conda create -n nemo -c conda-forge -c ecoevo nemo
     $ conda activate nemo
 
-Alternatively, configure the channels once and install into the current
-environment:
+To install from Bioconda instead, substitute the channel:
 
-    $ conda config --add channels bioconda
+    $ conda create -n nemo -c conda-forge -c bioconda nemo
+
+The `conda activate nemo' step is needed once per terminal, not just once after
+installing: Conda puts an environment's programs on your PATH only while that
+environment is active. In a fresh terminal, before activating, the shell reports
+`command not found' even though the package is installed correctly.
+
+Alternatively, configure the channels once and install into whichever
+environment is currently active:
+
+    $ conda config --add channels ecoevo
     $ conda config --add channels conda-forge
     $ conda config --set channel_priority strict
     $ conda install nemo
 
-The executable is installed with a version-stamped name, `nemoX.Y.Z` (for
-example `nemo2.4.0`). Running it without arguments prints the version banner:
+This edits your global Conda configuration, and every later `conda install' in
+any environment will search these channels. The dedicated-environment form above
+is the safer default.
 
-    $ nemo2.4.0
+The executable is installed with a version-stamped name, `nemoX.Y.Z' -- for
+example `nemo2.4.2', not plain `nemo'. Check which version you got, and which
+channel it came from, with:
 
-Run a simulation by passing it a parameter (.ini) file:
+    $ conda list nemo
 
-    $ nemo2.4.0 your_simulation.ini
+    # Name                     Version          Build            Channel
+    nemo                       2.4.2            h80b0018_0       ecoevo
 
-The package page is at https://bioconda.github.io/recipes/nemo/README.html and
-the recipe lives at
+The Channel column is worth a glance: if it says `bioconda' when you asked for
+`ecoevo', you picked up the older build and are not on the current release.
+
+Because the name carries the version, installing a newer release gives you a
+differently named command, and scripts referring to the old name have to be
+updated. The upside is that several versions can coexist. If you would rather
+type one stable command, make a symbolic link inside the environment:
+
+    $ ln -s $(command -v nemo2.4.2) "${CONDA_PREFIX}/bin/nemo"
+
+!! Note !! on Linux, `nemo' is also the Cinnamon desktop file manager, usually
+at /usr/bin/nemo. Because the link above is created inside the environment, it
+only takes precedence while that environment is active; deactivate and the
+system `nemo' is back. Check what you are actually running with:
+
+    $ command -v nemo
+
+Run a simulation by passing a parameter (.ini) file:
+
+    $ nemoX.Y.Z your_simulation.ini
+
+Run without an argument, Nemo looks for a file named `Nemo2.ini' in the current
+directory. If there is none it prints its banner together with an error, and
+exits with a non-zero status:
+
+    ***ERROR*** "Nemo2.ini": No such file or directory
+    ***ERROR*** Nemo couldn't find an input file (default is `Nemo2.ini')
+
+      N E M O 2.4.2 [03 Aug 2026]
+      ...
+
+That is expected, and is a perfectly good way to confirm the install works: if
+you see the banner, the binary runs and found its GSL. It is not a sign that
+anything is broken.
+
+The `ecoevo` channel is at https://anaconda.org/ecoevo/nemo and its recipe is
+in the conda/recipe/ directory of the nemo-release repository. The Bioconda
+package page is at https://bioconda.github.io/recipes/nemo/README.html and that
+recipe lives at
 https://github.com/bioconda/bioconda-recipes/tree/master/recipes/nemo .
 
 If you would rather build Nemo yourself from the source distribution, follow the
@@ -47,18 +113,21 @@ instructions in the rest of this file.
 
 
 Nemo software comes as a set of compressed and archived packages containing the
-source code and already compiled executable binary files for the MacOS operating
-system.
+source code and the documentation.
 
-The packages will be named Nemo-x.y.z-_____.tgz, where x.y.z corresponds to 
-the version numbers (e.g. 2.4.0) and _____ corresponds to an indication of the
-content. 
+The packages will be named Nemo-x.y.z-_____.tgz, where x.y.z corresponds to
+the version numbers (e.g. 2.4.2) and _____ corresponds to an indication of the
+content.
 
 We have:
     - Nemo-x.y.z-src.tgz: contains the source code
-    - Nemo-x.y.z-MacOS.tgz: contains the source code and the MacOSX executable
-    - Nemo-x.y.z-htmldoc.tgz: contains the source code and the full html code 
+    - Nemo-x.y.z-htmldoc.tgz: contains the source code and the full html code
                               documentation as available at nemo2.sourceforge.io
+
+NOTE: precompiled binaries are no longer distributed as separate MacOS and
+      Windows packages. Use the Conda package described above to get a
+      precompiled binary (Linux x86_64/aarch64, macOS arm64), or build from
+      source following the instructions below.
 
 To expand the compressed archive, use the following command in a terminal:
     
@@ -66,7 +135,7 @@ To expand the compressed archive, use the following command in a terminal:
 
 This will uncompress and expand the archive into a folder named `Nemo-x.y.z`.
 (in the command above, ignore the starting '$', it is the prompt, and replace
- 'Nemo-x.y.z-_____.tgz' with your package name, eg: Nemo-2.4.0-src.tgz)
+ 'Nemo-x.y.z-_____.tgz' with your package name, eg: Nemo-2.4.2-src.tgz)
 
 
 Dependencies: install the GSL on your system
@@ -76,21 +145,17 @@ Nemo requires the GNU Scientific Library (the GSL) to compile and run. The GSL
 source code is available here:
 	http://www.gnu.org/software/gsl/
 
-To make it easier, the MacOS executable has been statically linked with the GSL 
-so that you don't have to install the library before using Nemo. This is not the
-case under Windows or Linux. 
+If you install Nemo from Conda (see above), the GSL is installed for you and
+you can skip this section. It is only needed to build Nemo from source.
 
 On Ubuntu, you can install the GSL (source and binary) using `apt-get` like this:
 
 $ sudo apt-get install libgsl-dev
 
-On Windows version >= 10, you can install and use Ubuntu as a "subsystem". See
-below for instructions. You can then refer to the Linux instructions in here.
-
 On Windows 10 or 11, the recommended approach is to use Windows Subsystem for
 Linux 2 (WSL2) with Ubuntu. Once WSL2 is set up (see section "Compiling and
-using Nemo on Windows with WSL2" below), you can follow the Ubuntu instructions
-above to install the GSL.
+using Nemo on Windows with WSL2" below), you build Nemo exactly as on Linux, so
+you can follow the Ubuntu instructions above to install the GSL.
 
 These different options will install the source files that will allow you to 
 compile and link Nemo with the GSL on your system.
@@ -170,14 +235,12 @@ Setting your PATH to access Nemo from anywhere on your computer:
        Copy Nemo to this new directory:
        
         $ cp Nemo-x.y.z/bin/nemox.y.z bin/
-       
-       or, if you want to copy the MacOSX or Windows pre-compiled file:
-       
-        $ cp Nemo-x.y.z/MacOSX/binaries/nemox.y.z bin/ 
-        
-       (see also the next section "Installing Mac Binaries" to do it from the 
-       install script)
-       
+
+       Note that on MacOS the build is architecture-stamped, so the file you
+       copy is named `nemox.y.z-macARM' or `nemox.y.z-macIntel' (see section
+       "Compiling for MacOS on different architectures" below). You may rename
+       it to `nemox.y.z' when copying it, to keep the command name uniform.
+
        Then, add your ${HOME}/bin directory to your PATH, (at the first position):
        
         $ PATH=${HOME}/bin:$PATH
@@ -198,78 +261,57 @@ Setting your PATH to access Nemo from anywhere on your computer:
         by another similar file, maybe ".zshrc" if your shell is zsh.
          
 
-Installing Mac Binaries:
-------------------------
+Running Nemo:
+-------------
 
-    - download the Nemo-x.y.z-MacOSX.tgz package from the download site
-    
-    - uncompress and expand it; dble-click on it should suffice, or on the 
-      command line: 
-        
-        $tar xzf Nemo-x.y.z-MacOSX.tgz 
-    
-    - go to the MacOSX/ folder of the distribution package you just expanded
+    On MacOS, install Nemo either from Conda (see the first section of this
+    file; the package covers Apple Silicon / arm64) or by compiling from source
+    following the sections below. Precompiled MacOS packages with a graphical
+    installer are not distributed anymore.
 
-    - if you have admin rights on your computer, do this:
-      
-      Double-click on INSTALL.command, this will launch Terminal.app and execute
-      the script. You will be prompted for your local account password as it 
-      tries to install binaries in /usr/local/bin. If this folder does not exist
-      on your system, the script first attempts to create it. You may edit the 
-      script file to specify a different value for the EXECDIR (i.e. the place 
-      where Nemo will be copied).
+    - Once Nemo is installed in a folder accessible from your PATH, open a new
+      Terminal window and move to your working directory
 
-      The INSTALL.command script copies the executable file to /usr/local/bin
-      and creates an alias called 'nemo' in /usr/local/bin which links to the 
-      executable (e.g. to /usr/local/bin/nemo2.4.0). You can then use the 
-      'nemo' command on the command line to start Nemo directly without 
-      typing the full version name.
-      
-        $ nemo my_parameter_file.ini
-
-      If you would like to install Nemo in an other location than 
-      /usr/local/bin, edit the INSTALL.command file and modify the value of 
-      EXECDIR. The drawback is that Nemo may not be on your command PATH
-      unless you modify it or choose a folder already on your PATH.
-
-    - if you do not have admin rights on your computer, do this:
-      
-      Manually copy the executable file from Nemo-x.y.z/MacOSX/binaries/ into a 
-      "bin" folder that you create in your home folder. Then follow the 
-      instructions in the previous section about how to add Nemo to your PATH.
-
-    - Once installed in a folder accessible from your PATH, open a new Terminal
-      window and move to your working directory 
-    
         $ cd my/favorite/place
-      
-      make sure an init file is present in that directory (e.g. Nemo2.ini in 
-      the example/ directory is a good example to start with) and hit `nemo'
-      on the command line to start a simulation:
-      
-        $ nemo
-      
+
+      make sure an init file is present in that directory (e.g. Nemo2.ini in
+      the examples/ directory is a good example to start with) and hit the
+      Nemo command to start a simulation:
+
+        $ nemox.y.z
+
       without an argument, Nemo will automatically look for a file named Nemo2.ini
 
       to start a simulation from a specific file (i.e. other than Nemo2.ini),
       type:
-      
-        $ nemo mySimulationFile.ini
+
+        $ nemox.y.z mySimulationFile.ini
 
       ==> if you have manually copied Nemo into your working directory, type:
 
         $ ./nemox.y.z mySimulationFile.ini
-    
-      ==> if you have not run the INSTALL.command script or do not have the 
-      `nemo` alias in /usr/local/bin, but have placed the executable in a 
-      directory that is on your PATH, then type:
 
-        $ nemox.y.z mySimulationFile.ini
-        
       ==> if this results in a error message saying that you do not have access
       rights to execute the file, use this command to add executable rights:
 
         $ chmod +x nemox.y.z
+
+    - the executable carries its version number in its name, so that several
+      versions can live side by side. If you prefer to type a single, stable
+      command, create a symbolic link called `nemo' in a directory on your PATH:
+
+        $ ln -s ${HOME}/bin/nemox.y.z ${HOME}/bin/nemo
+
+      you can then simply type:
+
+        $ nemo my_parameter_file.ini
+        
+      !! Important Note !! `nemo` already exists as a desktop manager in Linux. 
+      If you type `nemo anything.ini` without the symbolic link above, you'll
+      open a new file manager window. Alternatively, if you use `nemo` as your
+      default file manager, you might accidently start a simulation when interacting
+      with your desktop environment. It is thus recommended to keep the version
+      number to avoid such situations.
 
 Compiling Nemo:
 -------------------------
@@ -439,18 +481,40 @@ o The Makefile defines the following macros you can set to your convenience:
 
     - platform selection:
       define (uncomment) only one of the following options:
-      MAC_ARM=1 / MAC_x86=1 / WIN=1 / MPI=1
+      MAC_ARM=1 / MAC_x86=1 / MPI=1
+
+      On Linux, and on Windows through WSL2, no platform macro is needed: just
+      type `make'. The MAC_ARM and MAC_x86 macros also stamp the architecture
+      onto the executable name ("nemox.y.z-macARM" / "nemox.y.z-macIntel").
 
     - to link with the GSL, define the following (set by default):
-    
+
         GSL=1
 
     - to compile the debugging version with symbols, define the following:
-    
+
         DEBUG=1
-      
+
       this will generate an executable with letter "D" added to the end:
       "nemox.y.zD". It will print a lot of messages to the terminal window.
+
+    - to link the GSL statically, so that the executable can be moved to a
+      machine that does not have the GSL installed:
+
+        STATIC=1
+
+      this generates an executable named "nemox.y.z-static".
+
+    - to enable the hardware POPCNT instruction used by the bitstring trait
+      architectures (x86-64 Nehalem and later, AMD Barcelona and later):
+
+        POPCNT=1
+
+      this speeds up the bitwise neutral markers, deleterious mutations and
+      di-allelic quantitative traits. The default `-march=native' flag already
+      enables it when the machine you compile on supports it; POPCNT=1 is
+      useful when you have replaced `-march=native' by a portable baseline
+      (see "Further options" below).
 
     >> Note that you can define all these macros on the command line like this:
 
@@ -487,17 +551,24 @@ o Further options available in the makefile:
       libgsl-dev` places the GSL under /usr/). On other systems it may be
       /usr/local/ or a custom path; edit the Makefile to match your installation.
 
-    - SPRNG_PATH = ../../sprng5.0; the path to the SPRNG main directory, both for
-      the library and the include files, set it to match your system settings. 
+    - SPRNG_PATH = ../sprng5/; the path to the SPRNG main directory, both for
+      the library and the include files, set it to match your system settings.
       Used by the MPI version only.
 
+    - C_OPTS = -fPIC -march=native; `-march=native' tunes the build for the
+      processor of the machine doing the compilation. This gives the fastest
+      binary, but that binary may not run on an older machine. If you build on
+      one machine and run on another (e.g. on an HPC cluster with mixed nodes),
+      replace `-march=native' in the Makefile with a portable baseline such as
+      `-march=x86-64-v3' (Intel/AMD) or `-march=armv8-a' (ARM).
+
 o Extra preprocessor macros:
-    
-    - SILENT : removes the runtime verbosity (replicate and generation 
+
+    - SILENT : removes the runtime verbosity (replicate and generation
       counters) with `make SILENT=1`
-      
+
     - PROFILE : compile with profiling options: -pg (for gprof)
-    
+
     - also edit the optimization (O_OPTS), warning (W_OPTS), linking (LD_OPTS), 
       and include paths (CCINCL) options to match your preferences and system 
       settings. See the makefile for examples.

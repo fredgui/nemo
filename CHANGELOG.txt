@@ -1,11 +1,38 @@
 CHANGELOG
 
 -=========================================================================-
+N E M O v2.4.2 [03 Aug 2026]
+
+MAJOR BUG FIX: affects free recombination in the bitstring trait architectures
+     (bdmi, delet, ntrl, quant). The random word generator RAND::RandULong() 
+     returned only 32 random bits, the output range of the GSL Mersenne 
+     Twister, leaving the upper 32 bits of every 64-bit word at zero. 
+     So within each 64-bit block the loci at positions 32 to 63 were always 
+     inherited from the same parental chromosome instead of recombining. 
+     Affects free recombination in versions 2.4.0 and 2.4.1. It is 
+     recommended to upgrade.
+FIX: bug in RAND::RandBool(); it read the first 32 bits of the 64 bits of its
+     cached random word with `1 << num`, so bits 32 to 63 returned the same
+     values as bits 0 to 31 of the same draw. In the released versions this
+     masked the RandULong() truncation described above: only bits 0 to 31 were
+     read, and the frequency of the booleans was correct (P(true) = 0.500)
+     but the sequence repeated itself every 32 calls.
+FIX: spurious "removeEnclosingChar" error message when a list argument was
+     passed to a macro unquoted, e.g. diag(1,3); quoting is optional for
+     these arguments, as documented in the manual.
+
+MOD: completed the licence update to GPL-v3+ started in 2.4.1; the per-file
+     licence headers of all source files stated version 2 of the licence and
+     now state version 3, and refer to the FSF licence page instead of the
+     former FSF postal address
+
+-=========================================================================-
 N E M O v2.4.1 [16 Jun 2026]
 
 ADD: new macro P() to Preserve macro expansion. Expansion in postponed 
-     until the random seed is set from user's input. Relevant when setting 
-     values from random distributions (e.g., rnorm(), rexp(), etc.)
+     until the random seed is set from user's input. Relevant for  
+     reproducibility when setting values from random distributions 
+     (e.g., rnorm(), rexp(), etc.) with a fixed random_seed parameter.
 ADD: new macros: sample(), sort(), round(), ceiling(), floor(), acting
      on lists of numerical argument values
 
@@ -14,6 +41,8 @@ MOD: updated licence to GPL-v3+
 FIX: matrix read overflow in breed_disperse when colonizers are specified
      in 1-sex mating systems
 FIX: Param: temporal string parameters not parsed at startup
+FIX: fatal() and error() silently swallowed messages containing a literal
+     '%' in the format string
 
 -=========================================================================-
 N E M O v2.4.0 rc3 [12 Jun 2026]

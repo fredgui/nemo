@@ -124,7 +124,7 @@ jobs:
           ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
         run: |
           if [ -z "${ANACONDA_TOKEN:-}" ]; then
-            echo "::error::ANACONDA_TOKEN secret is not set; see conda/README.md"
+            echo "::error::ANACONDA_TOKEN secret is not set. Create an anaconda.org token with 'anaconda org auth --create --name nemo-ci --org ecoevo --scopes \"repos conda api:write\"' and add it under Settings > Secrets and variables > Actions."
             exit 1
           fi
           find dist -name '*.conda' -print
