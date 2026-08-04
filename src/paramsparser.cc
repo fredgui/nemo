@@ -9,7 +9,7 @@
 *
 *   Nemo is free software; you can redistribute it and/or modify
 *   it under the terms of the GNU General Public License as published by
-*   the Free Software Foundation; either version 2 of the License, or
+*   the Free Software Foundation; either version 3 of the License, or
 *   (at your option) any later version.
 *
 *   Nemo is distributed in the hope that it will be useful,
@@ -18,8 +18,7 @@
 *   GNU General Public License for more details.
 *
 *   You should have received a copy of the GNU General Public License
-*   along with this program; if not, write to the Free Software
-*   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+*   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 *
 *  created on @date 09.05.2005
 * 
@@ -586,10 +585,12 @@ namespace {
     return false;
   }
 
-  /**Strips the enclosing quotes from list argument `x` and splits it by comma into tokens.*/
+  /**Strips the enclosing quotes from list argument `x` and splits it by comma into tokens.
+     Quoting is optional: a bare argument (e.g. the `1` in `diag(1,3)`) is passed through
+     unchanged, hence allowMissing = true.*/
   vector<string> macro_list (const string& x)
   {
-    return tstring::split(tstring::removeEnclosingChar(x, '"', '"', false), ',');
+    return tstring::split(tstring::removeEnclosingChar(x, '"', '"', true), ',');
   }
 }
 //----------------------------------------------------------------------------------------
