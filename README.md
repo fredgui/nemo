@@ -1,5 +1,7 @@
 [![install with conda](https://img.shields.io/badge/install%20with-conda-brightgreen.svg?style=flat)](https://anaconda.org/ecoevo/nemo)
 [![install with bioconda](https://img.shields.io/badge/install%20with-bioconda-brightgreen.svg?style=flat)](http://bioconda.github.io/recipes/nemo/README.html)
+[![Anaconda-Server Badge](https://anaconda.org/ecoevo/nemo/badges/platforms.svg)](https://anaconda.org/ecoevo/nemo)
+[![Anaconda-Server Badge](https://anaconda.org/ecoevo/nemo/badges/downloads.svg)](https://anaconda.org/ecoevo/nemo)
 
 # Nemo
 
@@ -14,6 +16,7 @@ Nemo is designed to study the evolution of quantitative traits and population ge
 **NEW Preprint on BioRxiv**
 
 > Nemo2.4: fast and accurate quantitative genetics forward-time simulations. _Champak Beeravolu Reddy,Jobran Chebib, Olivier Cotto, Max Schmid, Frédéric Guillaume_. 02-07-2026 [doi:10.64898/2026.07.02.736177](https://www.biorxiv.org/content/10.64898/2026.07.02.736177v1)
+
 ---
 
 ## Features
