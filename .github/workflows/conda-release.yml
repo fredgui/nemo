@@ -1,0 +1,140 @@
+name: conda release
+
+# Builds and publishes the conda packages for a tagged release.
+#
+# Tagging is the only manual step: push `vX.Y.Z` and the packages appear on
+# https://anaconda.org/${ANACONDA_USER}/nemo a few minutes later. Bioconda is
+# updated separately and on its own schedule.
+#
+# workflow_dispatch runs everything except the upload, which is the way to
+# check a build without publishing.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ANACONDA_USER: ecoevo
+
+defaults:
+  run:
+    shell: bash -el {0}
+
+jobs:
+  build:
+    name: ${{ matrix.subdir }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            subdir: linux-64
+          - os: ubuntu-24.04-arm
+            subdir: linux-aarch64
+          - os: macos-14
+            subdir: osx-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          version="$(bash ./getVersion.sh)"
+          [ -n "$version" ] || { echo "::error::getVersion.sh produced nothing"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "resolved version: $version"
+          # On a tag build the tag and src/version.h must agree, otherwise the
+          # package would be labelled differently from the binary inside it.
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$tag" != "$version" ]; then
+              echo "::error::tag $GITHUB_REF_NAME does not match src/version.h ($version)"
+              exit 1
+            fi
+          fi
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+          activate-environment: ""
+
+      - name: Install build tooling
+        run: |
+          # anaconda-client is deliberately NOT installed here: this job never
+          # uploads, and the package pulls in anaconda-auth, which registers a
+          # conda plugin and an extra condarc.d entry. Keeping the build
+          # environment to just the build tools avoids that surface entirely.
+          conda install -n base -y \
+            "conda-build>=24.7" \
+            conda-forge-pinning
+          conda config --set anaconda_upload no
+
+      - name: Build package
+        env:
+          NEMO_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          # conda-forge-pinning drops its config in the base prefix; resolve that
+          # explicitly rather than trusting whichever env happens to be active.
+          base="$(conda info --base)"
+          conda build conda/recipe \
+            -m "$base/conda_build_config.yaml" \
+            -c conda-forge \
+            --output-folder dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conda-${{ matrix.subdir }}
+          path: dist/**/*.conda
+          if-no-files-found: error
+
+  publish:
+    name: publish to anaconda.org
+    # Only after every platform has built and passed its tests: a partial
+    # release is worse than a late one.
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+          activate-environment: ""
+
+      - name: Install anaconda-client
+        run: conda install -n base -y anaconda-client
+
+      - name: Upload
+        env:
+          ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
+        run: |
+          if [ -z "${ANACONDA_TOKEN:-}" ]; then
+            echo "::error::ANACONDA_TOKEN secret is not set; see conda/README.md"
+            exit 1
+          fi
+          find dist -name '*.conda' -print
+          # `anaconda org upload`, not bare `anaconda upload`: since
+          # anaconda-client 1.14 the anaconda.org commands live under `org`, and
+          # the top-level aliases are deprecated. `-t` belongs to the main
+          # command, so it stays ahead of `org` (it is hidden from --help but
+          # accepted).
+          anaconda -t "$ANACONDA_TOKEN" org upload \
+            --user "$ANACONDA_USER" \
+            --label main \
+            --skip-existing \
+            $(find dist -name '*.conda')

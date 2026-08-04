@@ -1,0 +1,53 @@
+{# Version comes from src/version.h, exported as NEMO_VERSION by the release
+   workflow (see .github/workflows/conda-release.yml). build.sh re-checks it
+   against ./getVersion.sh, so a stale tag or an unbumped version.h fails the
+   build rather than publishing a mislabelled package. #}
+{% set version = environ.get('NEMO_VERSION', '0.0.0') %}
+
+package:
+  name: nemo
+  version: {{ version }}
+
+source:
+  # The tagged working tree itself. Unlike a release tarball this needs no
+  # sha256 refresh per release, which is the point of this channel: tagging is
+  # the only manual step.
+  path: ../..
+
+build:
+  number: 0
+  skip: true  # [win]
+  # osx x86_64 previously failed to link ("Undefined symbols: vtable for
+  # TTQuanti_diallelic_bitstring_no_pleio"). The release matrix does not
+  # target it; the skip keeps an accidental local build from shipping.
+  skip: true  # [osx and x86_64]
+
+requirements:
+  build:
+    - make
+    - {{ compiler('cxx') }}
+    - {{ stdlib('c') }}
+  host:
+    - gsl
+  run:
+    - gsl
+
+test:
+  files:
+    - smoke.ini
+  # run_test.sh in this directory is picked up automatically.
+
+about:
+  home: "https://bitbucket.org/ecoevo/nemo-release"
+  summary: "Individual-based forward-time genetics simulation software."
+  license: "GPL-3.0-or-later"
+  license_family: GPL
+  license_file: COPYING
+  doc_url: "https://nemo2.sourceforge.io"
+  dev_url: "https://bitbucket.org/ecoevo/nemo-release"
+
+extra:
+  identifiers:
+    - doi:10.1093/bioinformatics/btl415
+  recipe-maintainers:
+    - fredgui
