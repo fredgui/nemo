@@ -8,7 +8,7 @@
 *
 *   Nemo is free software; you can redistribute it and/or modify
 *   it under the terms of the GNU General Public License as published by
-*   the Free Software Foundation; either version 2 of the License, or
+*   the Free Software Foundation; either version 3 of the License, or
 *   (at your option) any later version.
 *
 *   Nemo is distributed in the hope that it will be useful,
@@ -17,8 +17,7 @@
 *   GNU General Public License for more details.
 *
 *   You should have received a copy of the GNU General Public License
-*   along with this program; if not, write to the Free Software
-*   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+*   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 *
 *  @author fred
 */
@@ -160,37 +159,48 @@ public:
     return (unsigned int)(Uniform() * max);
   }
   
-  /**Returns a random boolean.*/
+  /**Returns a random boolean.
+   * One bit is consumed per call from a cached random word, which is redrawn once its
+   * bits are exhausted. The shift must be done on an unsigned long: with the former
+   * `1 << num` the shift count wrapped at 32, so bits 32-63 returned the same values as
+   * bits 0-31 of the same draw and the sequence repeated every 32 calls.
+   * This must stay consistent with RandULong() below: while RandULong() filled only the
+   * lower 32 bits, that same wrap was what kept these reads on the random half of the
+   * word, so fixing either one alone biases the result (see the CHANGELOG for 2.4.2). */
   static inline bool RandBool() {
-    //generate a random int (or long)
+    //number of usable random bits per draw, and the cached draw itself
 #ifdef HAS_SPRNG
-    static int intrand = stream->isprng();
-#elif defined(HAS_GSL)
-    static unsigned long int intrand =  gsl_rng_get(r);
+    static const unsigned int NBITS = 31; //isprng() returns a non-negative int
+    static unsigned long intrand = (unsigned long)stream->isprng();
 #else
+    static const unsigned int NBITS = (unsigned int)(CHAR_BIT * sizeof(unsigned long));
     static unsigned long intrand = RandULong();
 #endif
-    //read up to the first 16 bits
     static unsigned int num = 0;
-    //redraw an number after that limit
-    if ( ++num > 64 ) {
+
+    //redraw once all bits of the cached word have been consumed
+    if ( num == NBITS ) {
       num = 0;
 
 #ifdef HAS_SPRNG
-      intrand = stream->isprng();
+      intrand = (unsigned long)stream->isprng();
 #else
       intrand = RandULong();
 #endif
 
     }
-    return (intrand & (1 << num) );
+    return ( intrand >> num++ ) & 1UL;
 
   }
   
-  /**Return a random unsigned long, from uniform distribution.*/
+  /**Return a random unsigned long, from uniform distribution.
+   * The GSL integer generators (mt19937 used here) return only 32 random bits, so we compose
+   * two draws to fill all 64 bits. Without this the upper 32 bits are always 0, which biases
+   * the word-level mask recombination. */
   static inline unsigned long RandULong() {
 #if defined(HAS_GSL) && !defined(HAS_SPRNG)
-    return gsl_rng_get(r);
+    return ((unsigned long)(gsl_rng_get(r) & 0xFFFFFFFFUL) << 32)
+         |  (unsigned long)(gsl_rng_get(r) & 0xFFFFFFFFUL);
 #else
     unsigned long rnd, limit = 0x10000000; //=2^28 this gives ~7% redraws
     do{
