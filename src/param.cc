@@ -153,7 +153,7 @@ bool Param::set (string arg, string& errmsg)
 
   //remove any remaining leading white-space character
   while(isspace(arg[0])) {
-    arg.erase(0);
+    arg.erase(0, 1);
   }
 
   if(arg.size() == 0){
