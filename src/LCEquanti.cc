@@ -568,8 +568,10 @@ void LCE_Breed_Quanti::WrightFisherPopulation ()
 void LCE_Breed_Quanti::setVefromVa(Patch* patch, age_idx AGE)
 {
   vector<double> Va;
+  unsigned int setTime = _QuantiProto->get_h2_setTime();
 
-  if(!(_popPtr->getCurrentGeneration()%_QuantiProto->get_h2_setTime())) // use setTime as periodicity
+  // use setTime as periodicity, Ve is updated at every generation by default
+  if(setTime == 0 || !(_popPtr->getCurrentGeneration() % setTime))
   {
 
     Va = (_QuantiProto->get_stater()->*_get_VA_func_ptr)(patch, AGE);  // compute Va
