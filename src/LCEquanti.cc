@@ -511,55 +511,32 @@ void LCE_Breed_Quanti::NonWrightFisherPopulation ()
 void LCE_Breed_Quanti::WrightFisherPopulation ()
 {
   Patch* patch = 0;
-  Individual* mother = 0;
-  Individual* father = 0;
-  Individual* NewOffsprg = 0;
-  unsigned int indexOfMother = 0;
-  unsigned int size = 0;
 
 #ifdef _DEBUG_
-  message("LCE_Breed::execute::WrightFisherPopulation::\n");
+  message("LCE_Breed_Quanti::execute::WrightFisherPopulation::\n");
 #endif
 
-
   _h2 = _QuantiProto->get_heritability(); //may have been reset during a run
+
+  // breed as in a Wright-Fisher population with LCE breed, the offspring replace the adults
+  (this->* PopModelFuncPtr)();
 
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
 
     patch = _popPtr->getPatch(i);
 
-    if( !checkMatingCondition(patch) ) continue;
+    if(patch->size(ADLTx) == 0) continue;
 
-    size = patch->size(FEM, ADLTx);
+    // compute Va of the new generation in each patch to set Ve to match the h2 required
+    setVefromVa(patch, ADLTx);
 
-    for(unsigned int s = 0; s < 2; ++s) {  //filling male and female offspring containers
-      //-----------------------------------------------------------------------
-      for(unsigned int c = 0; c < patch->get_K(sex_t(s)); ++c)
-      {
-        indexOfMother = RAND::Uniform(size);
-
-        mother = patch->get(FEM, ADLTx, indexOfMother );
-
-        father = this->getFatherPtr(patch, mother, indexOfMother);
-
-        NewOffsprg = makeOffspring( do_breed(mother, father, i) );
-
-        NewOffsprg->setSex(sex_t(s));
-
-        patch->add(sex_t(s), OFFSx, NewOffsprg);
-      }//END FOR ind
-    } //END FOR sex
-
-    // compute Va in each patch to set Ve to match the h2 required
-     setVefromVa(patch, OFFSx);
-
-     setIndPhenotype(patch, FEM, OFFSx);
-     setIndPhenotype(patch, MAL, OFFSx);
+    setIndPhenotype(patch, FEM, ADLTx);
+    setIndPhenotype(patch, MAL, ADLTx);
 
   } //END FOR patch
 
 #ifdef _DEBUG_
-  message("LCE_Breed::execute::WrightFisherPopulation::new offsprg nb: %i \n",_popPtr->size( OFFSPRG ));
+  message("LCE_Breed::execute::WrightFisherPopulation::new adult nb: %i \n",_popPtr->size( ADULTS ));
 #endif
 }
 // ----------------------------------------------------------------------------------------

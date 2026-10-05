@@ -162,7 +162,7 @@ public:
   virtual void loadStatServices ( StatServices* loader ) {}
   virtual bool resetParameterFromSource (std::string param, SimComponent* cmpt) {return false;}
   virtual age_t removeAgeClass ( ) {return 0;}
-  virtual age_t addAgeClass ( ) {return OFFSPRG;}
+  virtual age_t addAgeClass ( ) {return (isWrightFisher() ? NONE : OFFSPRG);}
   virtual age_t requiredAgeClass () {return ADULTS;}
   ///@}
 };
