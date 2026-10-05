@@ -120,7 +120,9 @@ public:
   ///@}
   void   NonWrightFisherPopulation ();
 
-  void   WrightFisherPopulation    ();
+  void   WrightFisherPopulation_twoSex         ();
+
+  void   WrightFisherPopulation_hermaphrodites ();
 
   void   doAgingInWFpop            ();
 
@@ -157,17 +159,6 @@ public:
     @param ind the offspring, as returned by the do_breed function.
     */
   Individual* makeOffspring   (Individual* ind);
-  
-  /**Overloads previous function when a new offspring is created "in-place", that is from existing pointer
-   * in a patch. Used for mating in Wright-Fisher population to bypass the recycling pool. Individuals are,
-   * instead, recycled "in-place".
-   * @param newind ptr to new offspring, can be NULL, in which case a new ptr is generated
-   * @param mother ptr to mother individual
-   * @param father ptr to father individual
-   * @param natalPatch the focal patch where the new offpsring is created
-   */
-  Individual* makeOffspring(Individual* newind, Individual* mother, Individual* father,
-      unsigned int natalPatch);
 
   /**Calls the breeding function unsing its pointer.
      Used to distinguish cloning from other mating systems. 

@@ -105,7 +105,8 @@ bool LCE_Breed_base::setMatingSystem ()
 
   if(get_parameter("mating_isWrightFisher")->isSet()) {
 
-    PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation;
+    // default case, changed for hermaphroditic populations
+    PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation_twoSex;
 
     // check if LCE aging is part of the life cycle and complain
     if( SIMenv::MainSim->get_LCE("aging")->get_parameter("aging")->isSet() )
@@ -170,6 +171,10 @@ bool LCE_Breed_base::setMatingSystem ()
       else
         MatingFuncPtr = &LCE_Breed_base::partialSelfing;
       
+      if(get_parameter("mating_isWrightFisher")->isSet()) {
+        PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation_hermaphrodites;
+      }
+
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
       if(_popPtr->get_parameter("patch_capacity")->isSet()){
@@ -188,6 +193,10 @@ bool LCE_Breed_base::setMatingSystem ()
       else
         MatingFuncPtr = &LCE_Breed_base::partialSelfing;
  
+      if(get_parameter("mating_isWrightFisher")->isSet()) {
+        PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation_hermaphrodites;
+      }
+
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkCloning;
 
       DoBreedFuncPtr = &LCE_Breed_base::breed_cloning;
@@ -204,6 +213,10 @@ bool LCE_Breed_base::setMatingSystem ()
     case 6:
     {
       MatingFuncPtr = &LCE_Breed_base::random_hermaphrodite;
+      if(get_parameter("mating_isWrightFisher")->isSet()) {
+        PopModelFuncPtr = &LCE_Breed_base::WrightFisherPopulation_hermaphrodites;
+      }
+
       CheckMatingConditionFuncPtr = &LCE_Breed_base::checkSelfing;
 
       if(_popPtr->get_parameter("patch_capacity")->isSet()){
@@ -361,16 +374,6 @@ Individual* LCE_Breed_base::makeOffspring(Individual* ind)
   return ind->create(doInheritance(), true);
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Breed_base::makeOffspring
-// ----------------------------------------------------------------------------------------
-Individual* LCE_Breed_base::makeOffspring(Individual* newind, Individual* mother, Individual* father,
-    unsigned int natalPatch)
-{
-  newind = _popPtr->decorateNewIndividual(newind, mother, father, getOffsprgSex(), natalPatch);
-
-  return makeOffspring(newind);
-}
-// ----------------------------------------------------------------------------------------
 // LCE_Breed_base::breed
 // ----------------------------------------------------------------------------------------
 Individual* LCE_Breed_base::breed(Individual* mother, Individual* father, unsigned int LocalPatch)
@@ -457,9 +460,9 @@ void LCE_Breed_base::NonWrightFisherPopulation ()
 #endif
 }
 // ----------------------------------------------------------------------------------------
-// LCE_Breed_base::WrightFisherPopulation
+// LCE_Breed_base::WrightFisherPopulation_twoSex
 // ----------------------------------------------------------------------------------------
-void LCE_Breed_base::WrightFisherPopulation ()
+void LCE_Breed_base::WrightFisherPopulation_twoSex ()
 {
   Patch* patch = 0;
   Individual* mother = 0;
@@ -469,18 +472,21 @@ void LCE_Breed_base::WrightFisherPopulation ()
   unsigned int num_fem = 0, num_offsprg = 0;
 
 #ifdef _DEBUG_
-  message("LCE_Breed::execute::WrightFisherPopulation::");
+  message("LCE_Breed::execute::WrightFisherPopulation_twoSex::");
 #endif
 
   for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
 
     patch = _popPtr->getPatch(i);
 
-    if( !checkMatingCondition(patch) ) continue;
+    // no mating possible, the generation dies off without offspring
+    if( !checkMatingCondition(patch) ) {
+      patch->flush(ADLTx, _popPtr);
+      continue;
+    }
 
+    // this is strictly for non-overlapping generations
     num_fem = patch->size(FEM, ADLTx);
-
-//    cout << ">>> WF repro in patch "<<i+1<< " num repro female: "<<num_fem<<endl;
 
     for(unsigned int s = 0; s < 2; ++s) {  //filling male and female offspring containers
       //-----------------------------------------------------------------------
@@ -488,11 +494,7 @@ void LCE_Breed_base::WrightFisherPopulation ()
 
       // resize container if necessary, e.g. when carrying capacities change during a run
       // allows us to use set() instead of add(), to limit push-backs
-      // will exit if size doesn't change
       patch->resize(sex_t(s), OFFSx, num_offsprg);
-
-//      cout << ">>> resized offspring container "<<(s==1? "FEM":"MAL")<<" to "<<num_offsprg
-//          <<" (size="<<patch->size(sex_t(s), OFFSx)<<")\n";
 
       for(unsigned int c = 0; c < num_offsprg; ++c)
       {
@@ -508,36 +510,80 @@ void LCE_Breed_base::WrightFisherPopulation ()
         NewOffsprg->setSex(sex_t(s));
 
         patch->set(sex_t(s), OFFSx, c, NewOffsprg);
-
-
-        // create new offspring but skip the recycling pool in popPtr to save time
-        // use existing pointer to individuals in the container instead
-        // containers are swapped for the next generation at the end
-//        NewOffsprg = patch->get(sex_t(s), OFFSx, c);
-//
-//        NewOffsprg = makeOffspring( NewOffsprg, mother, father, i );
-//
-//        NewOffsprg->setSex(sex_t(s));
-
-//        cout << ">>> adding new offspring #"<<NewOffsprg->getID()<<" at pos "<<c<<endl;
-        // (re)set the pointer in the patch container, necessary in case a new offspring has been generated
-//        patch->set(sex_t(s), OFFSx, c, NewOffsprg); // this is unchecked if c is within range
-
       }//END FOR ind
     } //END FOR sex
 
     // we do the generation change here directly
-     patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
-     patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
-     patch->move(MAL, OFFSx, ADLTx);
+    // the adults are recycled in the current patch already, before breeding in the next patch
+    // this keeps the number of individuals in memory close to N+K instead of 2N
+    patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
+    patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
+    patch->move(MAL, OFFSx, ADLTx);
 
-   // swapping instead of moving:
-//     cout << ">>> patch sizes before swapping: offspring="<<patch->size(OFFSx)<<" adluts="<<patch->size(ADLTx)<<endl;
-//
-//     patch->swap_new(FEM, OFFSx, ADLTx);
-//     patch->swap_new(MAL, OFFSx, ADLTx);
-//
-//     cout << ">>> patch sizes after swapping: offspring="<<patch->size(OFFSPRG)<<" adluts="<<patch->size(ADLTx)<<endl;
+  } //END FOR patch
+
+#ifdef _DEBUG_
+  message("done, new patch size: %i \n",_popPtr->size());
+#endif
+}
+// ----------------------------------------------------------------------------------------
+// LCE_Breed_base::WrightFisherPopulation_hermaphrodites
+// ----------------------------------------------------------------------------------------
+void LCE_Breed_base::WrightFisherPopulation_hermaphrodites ()
+{
+  Patch* patch = 0;
+  Individual* mother = 0;
+  Individual* father = 0;
+  Individual* NewOffsprg = 0;
+  unsigned int indexOfMother = 0;
+  unsigned int num_fem = 0, num_offsprg = 0;
+
+#ifdef _DEBUG_
+  message("LCE_Breed::execute::WrightFisherPopulation_hermaphrodites::");
+#endif
+
+  for(unsigned int i = 0; i < _popPtr->getPatchNbr(); i++) {
+
+    patch = _popPtr->getPatch(i);
+
+    // no mating possible, the generation dies off without offspring
+    if( !checkMatingCondition(patch) ) {
+      patch->flush(ADLTx, _popPtr);
+      continue;
+    }
+
+    // this is strictly for non-overlapping generations
+    num_fem = patch->size(FEM, ADLTx);
+
+    //-----------------------------------------------------------------------
+    // only one sex (female) is modeled, patch size is set by the female carrying capacity
+    num_offsprg = patch->get_K(FEM);
+
+    // resize container if necessary, e.g. when carrying capacities change during a run
+    // allows us to use set() instead of add(), to limit push-backs
+    patch->resize(FEM, OFFSx, num_offsprg);
+
+    for(unsigned int c = 0; c < num_offsprg; ++c)
+    {
+      indexOfMother = RAND::Uniform(num_fem);
+
+      mother = patch->get(FEM, ADLTx, indexOfMother );
+
+      // choose the father depending on mating system (selfing, cloning, or random mating)
+      father = this->getFatherPtr(patch, mother, indexOfMother);
+
+      // do_breed() handles cloning
+      NewOffsprg = makeOffspring( do_breed(mother, father, i) );
+
+      NewOffsprg->setSex(FEM);
+
+      patch->set(FEM, OFFSx, c, NewOffsprg);
+    }//END FOR ind
+
+    // we do the generation change here directly
+    // flush both sexes, males possibly created at initialization do not reproduce
+    patch->flush(ADLTx, _popPtr);   //first move adults to recycling pool
+    patch->move(FEM, OFFSx, ADLTx); //moves offspring to adult containers, resets offsprg size to 0
 
   } //END FOR patch
 
