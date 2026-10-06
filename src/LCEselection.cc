@@ -692,7 +692,8 @@ bool LCE_Selection_base::setSelectionMatrix()
 
     if( get_parameter("selection_trait_dimension")->isSet() ) {
 
-      if( (unsigned int)get_parameter_value("selection_trait_dimension") != tmp_mat.ncols() ) {
+      // _selectTraitDimension set by setSelectTraitMapping(), number or array of trait indices
+      if( (unsigned int)_selectTraitDimension != tmp_mat.ncols() ) {
         return error("dimensionality of \"selection_matrix\" does not match with \"selection_trait_dimension\"\n");
       }
 
@@ -702,7 +703,13 @@ bool LCE_Selection_base::setSelectionMatrix()
       if(_popPtr->getTraitPrototype("quant")->get_parameter_value("quanti_traits") < tmp_mat.ncols())
         return error("The number of quantitative traits set with \"quanti_traits\" does not match with\
       the dimensionality of the selection matrix set with \"selection_matrix\"\n");
-      else
+
+      // the first traits are under selection, as many as the matrix dimension
+      _selectTraitMapping.clear();
+
+      for(unsigned int i = 0; i < tmp_mat.ncols(); ++i)
+        _selectTraitMapping.push_back(i);
+
       _selectTraitDimension = tmp_mat.ncols();
 
     }
