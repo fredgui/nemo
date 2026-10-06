@@ -435,6 +435,11 @@ bool LCE_Selection_base::set_sel_model()
       //set the selection variance params
       if(!setSelectionMatrix()) return error("LCE selection::failed to set the selection matrix\n");
 
+      // the selection variance is only recorded for univariate selection
+      if(_selectTraitDimension > 1)
+        return error("the selection model \"quadratic\" acts on a single quantitative trait,\
+ \"selection_trait_dimension\" must select one trait only.\n");
+
       //now add the pointer to fitness function:
         _getRawFitness.push_back(&LCE_Selection_base::getFitnessUnivariateQuadratic);
 
