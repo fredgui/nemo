@@ -868,7 +868,6 @@ inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_block
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
 
   _sequence[SEX].copy(orig, from_locus, to_locus);
-
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
@@ -895,15 +894,12 @@ inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::init_sequence ()
   _sequence[1].reset();
 
   if (_myProto->get_doInitMutation() == 1) {
-
     for(unsigned int i = 0; i < _myProto->get_num_locus(); ++i) {
 
       // randomly set the allelic values
       _sequence[0][ i ] = RAND::RandBool();
       _sequence[1][ i ] = RAND::RandBool();
-
     }
-
   } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
@@ -916,7 +912,6 @@ inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::init_sequence ()
       }
     }
   }
-
 }
 // ----------------------------------------------------------------------------------------
 // show_up
@@ -957,7 +952,6 @@ void TTQuanti_diallelic_bitstring_no_pleio_epistasis::show_up  ()
   }
 
   message("\n");
-
 }
 // ----------------------------------------------------------------------------------------
 
@@ -1022,7 +1016,6 @@ inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_epistatic_g
     pos1 = epi_loc_idx.get(i,1);
 
     genotype += epi_coef.get(0,i) * double(genotypes[pos0]) * double(genotypes[pos1]);
-
   }
 
   return genotype;
@@ -1042,7 +1035,6 @@ inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_blo
   size_t start_pos = _myProto->get_locus_start_pos(from_locus);
 
   _sequence[SEX].copy(orig, start_pos, start_pos + block_size);
-
 }
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
@@ -1080,9 +1072,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::init_sequence ()
       // randomly set the allelic values
       _sequence[0][ i ] = RAND::RandBool();
       _sequence[1][ i ] = RAND::RandBool();
-
     }
-
   } else if (_myProto->get_doInitMutation() == 2) {
     //option 2; polarized di-allelic values; even locus set to +a, odd locus set to -a
 
@@ -1094,7 +1084,6 @@ inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::init_sequence ()
           _sequence[0][ _myProto->get_locus_seq_pos(i, t) ].flip();
         }
       }
-
     }
   }
 }

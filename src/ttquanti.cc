@@ -2329,7 +2329,7 @@ bool TProtoQuanti::setDominanceParameters ()
       get_parameter("quanti_dominance_effects")->getMatrix(&tmp_mat);
 
       if(tmp_mat.nrows() > _num_traits)
-        return error("the dominance effect matrix must hold at most as many rows as the number of quantitative trait.\n");
+        return error("the dominance effect matrix must hold at most as many rows as the number of quantitative traits.\n");
 
       if(tmp_mat.ncols() > _num_locus)
         return error("the dominance effect matrix must hold at most as many columns as the number of quantitative loci.\n");
@@ -2539,7 +2539,6 @@ double TProtoQuanti::get_genotype_with_dominance (const double a1, const double 
 {
   // let's use the "k" model by default, it's the fastest:
   return get_genotype_dominance_k( a1 , a2, get_dominance(locus, trait));
-//  return (this->*_getGenotypeWithDominance)( a1 , a2, get_dominance(locus, trait));
 }
 // ----------------------------------------------------------------------------------------
 // get_genotype_dominance_h
@@ -2962,9 +2961,6 @@ TTQuanti* TProtoQuanti::hatch()
 
   kid->set_proto(this);
 
-  // set specific optimisations:
-
-
   return kid;
 }
 // ----------------------------------------------------------------------------------------
@@ -3128,7 +3124,7 @@ inline void TTQuanti::set_value ()
     memcpy(_genotypic_values, _phenotypes, _myProto->get_num_traits() * sizeof(double));
 }
 // ----------------------------------------------------------------------------------------
-// reset_phenotype_to_genotypic
+// reset_phenotype_to_genotypic_value
 // ----------------------------------------------------------------------------------------
 void TTQuanti::reset_phenotype_to_genotypic_value ()
 {
@@ -3521,6 +3517,7 @@ inline double TTQuanti_continuous_var_pleio::get_dominant_genotype (const unsign
 inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
   assert(to > from);
+  // number of allelic values to copy, times the number of bytes used to store an allele value
   return _myProto->get_sequence_block_size(from, to) * _myProto->get_size_locus_type();
 }
 // ----------------------------------------------------------------------------------------
@@ -3533,7 +3530,7 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, uns
   double *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
-  size_t block_size = _myProto->get_sequence_block_size(from_locus, to_locus) * _myProto->get_size_locus_type();
+  size_t block_size = get_sequence_block_size(from_locus, to_locus);
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 
@@ -3669,10 +3666,6 @@ inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigne
   const double* __restrict__ s1 = _sequence[1] + pos;
 
   for (unsigned int j = 0; j < L; ++j)  genotype += s0[j] + s1[j];
-
-//  for(unsigned int j = 0; j < L; ++j, ++pos) {
-//    genotype += _sequence[0][pos] + _sequence[1][pos];
-//  }
 
   return genotype;
 }
@@ -4186,7 +4179,7 @@ void TTQuanti_diallelic_no_pleio::show_up  ()
           ,_myProto->get_seq_length());
 
   for(unsigned int i = 0; i < _myProto->get_num_traits(); i++)
-    message("phenotype %i: %f\n",i+1,_phenotypes[i]);
+    message("phenotype %i: %.3f\n",i+1,_phenotypes[i]);
 
   message("genotype:");
 
@@ -4411,6 +4404,7 @@ inline double TTQuanti_diallelic_var_pleio::get_dominant_genotype (const unsigne
 inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsigned int from, unsigned int to)
 {
   assert(to > from);
+  // number of allelic values to copy, times the number of bytes used to store an allele value
   return _myProto->get_sequence_block_size(from, to) * _myProto->get_size_locus_type();
 }
 // ----------------------------------------------------------------------------------------
@@ -4425,7 +4419,7 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsign
   unsigned char *seq = _sequence[SEX];
   unsigned int from_pos = _myProto->get_locus_start_pos(from_locus);
 
-  size_t block_size = _myProto->get_sequence_block_size(from_locus, to_locus) * _myProto->get_size_locus_type();
+  size_t block_size = get_sequence_block_size(from_locus, to_locus);
 
   memcpy(&seq[from_pos], &orig[from_pos], block_size);
 
@@ -5980,7 +5974,7 @@ void TTQuantiFH::write_PLINK ()
         // MAP FORMAT (PLINK1.9): chrmsm ID; Loc ID; position (cM); bp ID
         MAP <<map[0][ LOCUS ]+1
             <<" T"<< k + 1 <<"loc"<< LOCUS + 1 <<" "
-            <<map[1][ LOCUS ]<<" "<< LOCUS + 1 <<endl;
+            <<map[1][ LOCUS ]<<" "<< LOCUS + 1 <<'\n';
 
       }
     }
@@ -6071,7 +6065,7 @@ void TTQuantiFH::print_PLINK_PED(ofstream& FH, age_idx Ax, Patch *patch)
       }
     }
 
-    FH <<std::endl;
+    FH <<'\n';
 
   }
 
@@ -6155,7 +6149,7 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
       FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
     }
 
-    FH <<std::endl;
+    FH <<'\n';
 
   }
 
@@ -6177,7 +6171,7 @@ void TTQuantiFH::print_PLINK_FAM(ofstream& FH, age_idx Ax, Patch *patch)
       FH << " " << ((double*)ind->getTraitValue(_FHLinkedTraitIndex))[k];
     }
 
-    FH<<std::endl;
+    FH<<'\n';
 
   }
 }
@@ -6446,7 +6440,7 @@ void TTQFreqExtractor::FHwrite()
     if(!FILE) fatal("Trait quanti could not open output file: \"%s\"\n",filename.c_str());
 
     for(unsigned int i = 0; i < _records.size(); ++i)
-      FILE<<_records[i]<<endl;
+      FILE<<_records[i]<<'\n';
 
     FILE.close();
 
@@ -6711,7 +6705,7 @@ void TTQOhtaStats::FHwrite()
 
   for(int patch = 0; patch < patchNbr; patch++)
     FILE << "\tr_" << patch+1;
-  FILE << endl;
+  FILE <<'\n';
 
   for (size_t pcomb = 0; pcomb < num_comb; pcomb++) {
     if (!NA[pcomb]) {
@@ -6719,7 +6713,7 @@ void TTQOhtaStats::FHwrite()
           << Dst[pcomb] << "\t" << Dis[pcomb] << "\t" << Dstp[pcomb] << "\t" << Disp[pcomb];
       for(int patch = 0; patch < patchNbr; patch++)
         FILE << "\t" << rSquare[patch][pcomb];
-      FILE << endl;
+      FILE <<'\n';
     }
   }
 

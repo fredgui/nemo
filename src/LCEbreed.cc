@@ -125,6 +125,9 @@ bool LCE_Breed_base::setMatingSystem ()
 
   }
 
+  // ----------- Set Mating System ---------------------------------------------
+
+  // set pointers to the chosen mating functions, it will be used in execute()
   switch(_mating_system) {
     //random mating:
     case 1:
@@ -236,7 +239,7 @@ bool LCE_Breed_base::setSexRatio ()
     
     } else if(get_parameter("sex_ratio_mode")->getArg() != "random") {
     
-      return error("\"sex_ratio_mode\" parameter argument must be either \"fixed\" or \"random\".");
+      return error("LCE breed: \"sex_ratio_mode\" parameter argument must be either \"fixed\" or \"random\".");
       
     }
     
@@ -270,11 +273,11 @@ bool LCE_Breed_base::setFecundity ()
     get_parameter("mean_fecundity")->getMatrix(&_mean_fecundity);
     
     if(_mean_fecundity.nrows() != 1) {
-      return error("\"mean_fecundity\" accepts a single number or a single array with patch-specific values.\n");
+      return error("LCE breed: \"mean_fecundity\" accepts a single number or a single array with patch-specific values.\n");
     }
     
     if(_mean_fecundity.ncols() > _popPtr->getPatchNbr()) {
-      return error("\"mean_fecundity\" accepts an array of max num patches in length.\n");
+      return error("LCE breed: \"mean_fecundity\" accepts an array of max num patches in length.\n");
     }
     else if (_mean_fecundity.ncols() < _popPtr->getPatchNbr())
     {
@@ -291,11 +294,12 @@ bool LCE_Breed_base::setFecundity ()
     }
   } else {
     //input parameter is not a matrix, copy value into the patch array:
-
+    //mean fecundity will be set to -1 if parameter not set in input
     _mean_fecundity.reset(1, _popPtr->getPatchNbr(),get_parameter_value("mean_fecundity"));
   }
 
   
+  // FECUNDITY DISTRIBUTION
   if(get_parameter("fecundity_distribution")->isSet()) {
     
     string dist = get_parameter("fecundity_distribution")->getArg();
@@ -316,7 +320,7 @@ bool LCE_Breed_base::setFecundity ()
 
       } else {
 
-    	  return error("parameter \"fecundity_dist_stdev\" is missing for \"normal\" fecundity distribution\n");
+    	  return error("LCE breed: parameter \"fecundity_dist_stdev\" is missing for \"normal\" fecundity distribution\n");
       }
 
       if(dist == "normal")
@@ -326,7 +330,7 @@ bool LCE_Breed_base::setFecundity ()
         FecundityFuncPtr = &LCE_Breed_base::getLogNormalFecundity;
       
     } else {
-    	return error("unknown fecundity distribution parameter's argument!\n");
+    	return error("LCE breed: unknown fecundity distribution parameter's argument!\n");
     }
   
   } else { //default distribution is Poisson:
@@ -353,6 +357,7 @@ Individual* LCE_Breed_base::makeOffspring(Individual* ind)
   ind->getMother()->DidHaveABaby(cat);
   if(cat!=4) ind->getFather()->DidHaveABaby(cat);
 
+  //the call to create will perform recombination and mutation
   return ind->create(doInheritance(), true);
 }
 // ----------------------------------------------------------------------------------------
