@@ -57,6 +57,8 @@ class LCE_Breed_Disperse : public virtual LCE_Breed_base, public virtual LCE_Dis
   TMatrix _N_at_T0;
   /**Starting time of the growing phase, can be reset by a parameter update.*/
   unsigned int _T0_exp_growth;
+  /**Flag set when the parameters are (re)set, the growing phase starts at the next breeding event.*/
+  bool _reset_exp_growth;
 
 protected: //so that the derived class can use these function pointers
 

@@ -40,7 +40,7 @@
 // ----------------------------------------------------------------------------------------
 // LCE_Breed_Disperse::LCE_Breed_Disperse
 // ----------------------------------------------------------------------------------------
-LCE_Breed_Disperse::LCE_Breed_Disperse() : LifeCycleEvent("breed_disperse",""),_breed_disperse(0), _T0_exp_growth(0),
+LCE_Breed_Disperse::LCE_Breed_Disperse() : LifeCycleEvent("breed_disperse",""),_breed_disperse(0), _T0_exp_growth(0), _reset_exp_growth(0),
 _dispersing_sex(FEM), _make_offspring(0), _get_numFemOffspring(0),_get_numMalOffspring(0),_get_patchFecundity(0)
 {
   ParamUpdater<LCE_Breed_Disperse>* updater = new ParamUpdater<LCE_Breed_Disperse>(&LCE_Breed_Disperse::setParameters);
@@ -231,7 +231,9 @@ bool LCE_Breed_Disperse::setParameters ()
     if(model == 8) { //exponential growth
       // reset counters
       _N_at_T0.reset(1, _popPtr->getPatchNbr());
-      _T0_exp_growth = _popPtr->getCurrentGeneration();
+      // the growth phase (re)starts at the next breeding event; the parameters are
+      // set before the first generation starts, at a different generation count
+      _reset_exp_growth = true;
     }
   }
   
@@ -463,9 +465,11 @@ unsigned int LCE_Breed_Disperse::exponentialGrowth (Patch* patch, sex_t SEX)
   unsigned int nGen;
   unsigned int N;
 
-//  if(t0 == 0) { //mark starting generation of growth model, when first call (in first patch)
-//    t0 = cGen; //cGen can be zero
-//  }
+
+  if(_reset_exp_growth) { // first call after the parameters have been (re)set
+    _T0_exp_growth = cGen;
+    _reset_exp_growth = false;
+  }
 
   if(_T0_exp_growth == cGen) { // that means we have just (re)set t0
     _N_at_T0.set(0, idx, patch->size(SEX, ADULTS)); //record initial patch size
