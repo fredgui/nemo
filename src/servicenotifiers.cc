@@ -276,7 +276,7 @@ bool LCE_FileServicesNotifier::setGenotyperParameters ()
 
   }
 
-  if( !is2all && format.find("snp") !=  string::npos) {
+  if( !is2all && (format.find("snp") !=  string::npos || format == "plink") ) {
     return error("Genotyper:: not all traits have di-allelic loci as requested by the output format \"%s\"\n", format.c_str());
   }
 
@@ -422,32 +422,32 @@ void GenotyperFH::FHwrite()
 
   } else {
 
-  ofstream FILE(filename, ios::out | ios::trunc);
-  std::ios_base::sync_with_stdio(false); // better for writing performances
+    ofstream FILE(filename, ios::out | ios::trunc);
+    std::ios_base::sync_with_stdio(false); // better for writing performances
 
-  if(!FILE) fatal("Genotyper::could not open genotype output file \"%s\"\n",filename.c_str());
+    if(!FILE) fatal("Genotyper::could not open genotype output file \"%s\"\n",filename.c_str());
 
-  // print the header
-  auto concat = [] (string a, string b){return a + " " + b;};
+    // print the header
+    auto concat = [] (string a, string b){return a + " " + b;};
 
-  FILE << std::accumulate(file_header.begin()+1, file_header.end(), *file_header.begin(), concat) << endl;
+    FILE << std::accumulate(file_header.begin()+1, file_header.end(), *file_header.begin(), concat) << endl;
 
-  if(_format == "genotype") {
+    if(_format == "genotype") {
 
-    print_genotypes(FILE, table_trait_locus);
+      print_genotypes(FILE, table_trait_locus);
 
-  } else if (_format == "snp_genotype") {
+    } else if (_format == "snp_genotype") {
 
-    print_snp_genotypes(FILE, table_trait_locus);
+      print_snp_genotypes(FILE, table_trait_locus);
 
-  } else {
+    } else {
 
-    print_snp_id(FILE, table_trait_locus);
+      print_snp_id(FILE, table_trait_locus);
 
-  }
+    }
 
-  FILE.close();
-  std::ios_base::sync_with_stdio(true); // reset
+    FILE.close();
+    std::ios_base::sync_with_stdio(true); // reset
 
   }
 
@@ -491,7 +491,7 @@ void GenotyperFH::FHwrite()
         for(unsigned int k = 0; k < loc_list.size(); ++k) {
           MAP<<trait<<"."<<loc_list[k]+1<<" "<<map[0][loc_list[k]]+1<<" "
               <<map[1][loc_list[k]]<<" "<<loc_list[k]+1<<endl;
-  }
+        }
 
       } else { // trait didn't register a genetic map, loci are unlinked (free recombination)
 
@@ -500,9 +500,9 @@ void GenotyperFH::FHwrite()
 
         // we're gonna set all loci on a single chrmsme, but 50M apart
         for(unsigned int k = 0; k < loc_list.size(); ++k) {
-          MAP<<trait<<"."<<loc_list[k]+1<<" "<<map[0][loc_list[k]]+1<<" "
+          MAP<<trait<<"."<<loc_list[k]+1<<" 1 "
               <<loc_list[k]*5000.0 + 1.0<<" "<<loc_list[k]+1<<endl;
-}
+        }
       }
 
       delete [] map [0];
@@ -537,8 +537,6 @@ void GenotyperFH::prepare_data_table(map< unsigned int, vector<unsigned int> >& 
   double         divider = 1.0/(num_ind * 2.0);
   double               p = 0;
 
-
-
   col_names.clear();
 
   // add header for first column = patch-id
@@ -563,8 +561,9 @@ void GenotyperFH::prepare_data_table(map< unsigned int, vector<unsigned int> >& 
     // check allele frequencies in the population
     for(unsigned int l = 0; l < num_locus; ++l) {
 
-      // compute allele frequency in the whole population
+      // compute allele frequency in the whole population, only for di-allelic loci
       p = 0;
+      if(_is_diallelic)
       for(unsigned int i = 0; i < num_patch; ++ i) {
 
         patch = _pop->getPatch(i);
@@ -584,7 +583,8 @@ void GenotyperFH::prepare_data_table(map< unsigned int, vector<unsigned int> >& 
 
       p *= divider;
 
-      if(p > _trim_maf && p < 1.0 - _trim_maf) {
+      // di-allelic loci with minor allele frequency <= maf are not recorded (fixed loci by default)
+      if( !_is_diallelic || (p > _trim_maf && p < 1.0 - _trim_maf) ) {
 
         // add this locus to the list of polymorphic loci
         trait_locus[trait_index].push_back(l);
@@ -804,9 +804,10 @@ void GenotyperFH::print_PLINK(string file, map< unsigned int, vector<unsigned in
 
             if(trait->get_type() == "quant")
               phenotype = ((double*)trait->getValue())[0];
-            }
 
-          FH <<" 2 "<< phenotype;
+          }
+
+          FH <<" "<< (sex_t(s) == FEM ? 2 : 1) <<" "<< phenotype;
 
           // now add the allele values for all traits
           for(auto trait_index : _trait_index) {
@@ -821,7 +822,7 @@ void GenotyperFH::print_PLINK(string file, map< unsigned int, vector<unsigned in
             }
 
           }
-            FH <<std::endl;
+          FH <<std::endl;
         }
       }
     }
