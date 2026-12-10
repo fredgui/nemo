@@ -419,7 +419,7 @@ bool LCE_Disperse_base::checkForwardDispersalMatrix (TMatrix* mat)
     for(unsigned int j = 0; j < mat->getNbCols(); ++j) {
 
       if(mat->get(i,j) < 0 )
-       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i+1, j+1);
 
       cntr += mat->get(i,j);
     }
@@ -442,15 +442,15 @@ bool LCE_Disperse_base::checkBackwardDispersalMatrix (TMatrix* mat)
     cntr = 0;
     for(unsigned int j = 0; j < mat->getNbRows(); ++j) {
 
-      if(mat->get(i,j) < 0 )
-       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", i, j);
+      if(mat->get(j,i) < 0 )
+       return error("elements of the dispersal matrix cannot be negative (row %i, column %i)!\n", j+1, i+1);
 
       cntr += mat->get(j,i);
     }
 
     if(cntr < 0.999999 || cntr > 1.000001) {
       error("The elements of column %i of the dispersal matrix do not sum to 1!\n",i+1);
-      error("sum of row %i is: %f\n",i+1, cntr);
+      error("sum of column %i is: %f\n",i+1, cntr);
       return false;
     }
   }
