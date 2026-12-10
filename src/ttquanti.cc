@@ -164,7 +164,7 @@ TProtoQuanti::TProtoQuanti() :
 // ----------------------------------------------------------------------------------------
 TProtoQuanti::TProtoQuanti(const TProtoQuanti& T) :
         _num_locus(T._num_locus),
-        _2L(_2L),
+        _2L(T._2L),
         _num_traits(T._num_traits),
         _seq_length(T._seq_length),
         _allele_model(T._allele_model),
