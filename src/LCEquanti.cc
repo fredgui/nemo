@@ -406,6 +406,9 @@ bool LCE_Breed_Quanti::setParameters ( )
 
   _QuantiProto = dynamic_cast<TProtoQuanti*> ( _popPtr->getTraitPrototype("quant") );
 
+  if(_QuantiProto->get_heritability().size() == 0)
+    return error("LCE breed_quanti:: the target heritability must be set with the quant trait parameter \"quanti_heritability\".\n");
+
   //check for allele model
   if(_QuantiProto->get_dominance_model() == 0)
     _get_VA_func_ptr = &TTQuantiSH::getVaNoDominance;
