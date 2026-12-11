@@ -516,6 +516,31 @@ o The Makefile defines the following macros you can set to your convenience:
       useful when you have replaced `-march=native' by a portable baseline
       (see "Further options" below).
 
+    - to build for a given processor family instead of the machine you
+      compile on (x86-64), set ARCH to one of the following presets:
+
+        ARCH=avx512         AVX-512 (Intel Skylake-X and later, AMD Zen4)
+        ARCH=avx512vpopcnt  AVX-512 with VPOPCNTDQ (Intel Ice Lake, Sapphire
+                            Rapids, AMD Zen4); the bitstring trait
+                            architectures benefit most from this build
+        ARCH=avx2           AVX2 (Intel Haswell, AMD Zen1 and later)
+        ARCH=avx2popcnt     AVX2 with a vectorised popcount, only worth it
+                            for very large genomes on machines without AVX-512
+
+      or to any value accepted by the compiler's `-march' option, e.g.
+      ARCH=znver4 or ARCH=sapphirerapids. The preset is added to the name of
+      the executable, e.g. "nemox.y.z-avx2", so that several builds can be
+      kept side by side, e.g. on an HPC cluster with different node types.
+      To find out which preset suits a machine, run on that machine (on a
+      cluster: on a compute node, not on the login node):
+
+        $ make archinfo
+
+      Note: builds for processors with and without FMA instructions (e.g.
+      ARCH=x86-64-v2 and ARCH=avx2) round some floating-point operations
+      differently, so their statistics can differ slightly for the same
+      random seed. Use the same build to reproduce results exactly.
+
     >> Note that you can define all these macros on the command line like this:
 
         $ make MAC_ARM=1
@@ -555,12 +580,13 @@ o Further options available in the makefile:
       the library and the include files, set it to match your system settings.
       Used by the MPI version only.
 
-    - C_OPTS = -fPIC -march=native; `-march=native' tunes the build for the
+    - -march=native: when ARCH is not set, the build is tuned for the
       processor of the machine doing the compilation. This gives the fastest
       binary, but that binary may not run on an older machine. If you build on
       one machine and run on another (e.g. on an HPC cluster with mixed nodes),
-      replace `-march=native' in the Makefile with a portable baseline such as
-      `-march=x86-64-v3' (Intel/AMD) or `-march=armv8-a' (ARM).
+      set ARCH to a preset or to a portable baseline (see above), e.g.
+      `make ARCH=avx2' or `make ARCH=x86-64-v3' (Intel/AMD), or
+      `make ARCH=armv8-a' (ARM).
 
 o Extra preprocessor macros:
 

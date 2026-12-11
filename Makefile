@@ -36,7 +36,7 @@ SPRNG_PATH = ../sprng5/
 
 ## ---------- END EDIT ---------- ##
 
-C_OPTS=-fPIC -march=native
+C_OPTS=-fPIC
 
 # -std=c++11
 
@@ -92,6 +92,44 @@ endif
 
 ifdef VERBOSE
     BIN_NAME = nemo$(VERSION)V
+endif
+
+# Architecture-specific optimization (the build defaults to -march=native).
+# Produces arch-tagged binaries so several variants can coexist on mixed-node clusters:
+#   make ARCH=avx512         portable AVX-512 baseline (Skylake-X and later), 256-bit vectors,
+#                            scalar hardware popcount         -> nemo<ver>-avx512
+#   make ARCH=avx512vpopcnt  AVX-512 + VPOPCNTDQ (Ice Lake / Sapphire Rapids / Zen4), the popcount,
+#                            AND and XOR word loops vectorize to vpopcntq/vpandq/vpxorq, 512-bit
+#                                                              -> nemo<ver>-avx512vpopcnt
+#   make ARCH=avx2           portable AVX2 fallback (Haswell / Zen1 and later), scalar hardware
+#                            popcount + 256-bit bitwise ops    -> nemo<ver>-avx2
+#   make ARCH=avx2popcnt     AVX2 with the on-demand hand-rolled SIMD popcount (-DBITSTRING_AVX2_POPCNT);
+#                            only worth it for very large genomes on AVX2-only nodes
+#                                                              -> nemo<ver>-avx2-popcnt
+#   make ARCH=<gcc-arch>     any -march value (e.g. znver4, sapphirerapids, x86-64-v3, armv8-a);
+#                            -march implies the matching -mtune where there is one
+# Use `make archinfo` to see what a given node supports, then pick the matching binary.
+ifdef ARCH
+  ifeq ($(ARCH),native)
+    C_OPTS += -march=native -mtune=native
+  else ifeq ($(ARCH),avx512)
+    C_OPTS += -march=x86-64-v4 -mtune=generic -mprefer-vector-width=256
+    BIN_NAME := $(BIN_NAME)-avx512
+  else ifeq ($(ARCH),avx512vpopcnt)
+    C_OPTS += -march=x86-64-v4 -mavx512vpopcntdq -mavx512bitalg -mtune=icelake-server -mprefer-vector-width=512
+    BIN_NAME := $(BIN_NAME)-avx512vpopcnt
+  else ifeq ($(ARCH),avx2)
+    C_OPTS += -march=x86-64-v3 -mtune=generic
+    BIN_NAME := $(BIN_NAME)-avx2
+  else ifeq ($(ARCH),avx2popcnt)
+    C_OPTS += -march=x86-64-v3 -mtune=generic -DBITSTRING_AVX2_POPCNT
+    BIN_NAME := $(BIN_NAME)-avx2-popcnt
+  else
+    C_OPTS += -march=$(ARCH)
+    BIN_NAME := $(BIN_NAME)-$(ARCH)
+  endif
+else
+  C_OPTS += -march=native
 endif
 
 #Platform specific instructions
@@ -165,6 +203,44 @@ clean :
 
 cleaner: clean
 	rm -f $(BIN) *.bak *~
+
+# Report the CPU / compiler capabilities of the current host and recommend an ARCH preset.
+#
+# ON A CLUSTER, RUN THIS ON A COMPUTE NODE, not the login node:
+#     srun -p <partition> --pty make archinfo
+# Login and compute nodes routinely differ in CPU model. A binary built from the login
+# node's capabilities either loses features on the compute nodes, or dies with SIGILL if
+# the login node is the newer of the two. For cluster builds prefer an explicit
+# ARCH=<gcc-arch> over the default -march=native: it is deterministic and immune to drift.
+archinfo:
+	@echo "== host =="
+	@echo "  node    : $$(hostname)"
+	@echo "  cpu     : $$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
+	@echo "== compiler =="
+	@echo "  $(CC)   : $$($(CC) --version | head -1)"
+	@echo "  -march=native resolves to: $$($(CC) -march=native -Q --help=target 2>/dev/null | awk '$$1=="-march="{print $$2}')"
+	@echo "== AVX-512 features visible to '$(CC) -march=native' =="
+	@av=$$($(CC) -march=native -dM -E - </dev/null 2>/dev/null | grep -E "__AVX512" | sort); \
+	 if [ -n "$$av" ]; then echo "$$av"; else echo "  (none)"; fi
+	@echo "== recommended build =="
+	@nat=$$($(CC) -march=native -Q --help=target 2>/dev/null | awk '$$1=="-march="{print $$2}'); \
+	 defs=$$($(CC) -march=native -dM -E - </dev/null 2>/dev/null); \
+	 vpop=$$(echo "$$defs" | grep -c __AVX512VPOPCNTDQ__); \
+	 f512=$$(echo "$$defs" | grep -c __AVX512F__); \
+	 avx2=$$(echo "$$defs" | grep -c __AVX2__); \
+	 if [ -n "$$nat" ] && [ "$$nat" != "native" ] && [ "$$nat" != "x86-64" ]; then \
+	   echo "  make ARCH=$$nat  <- preferred: vendor-tuned (-march=$$nat)"; \
+	 fi; \
+	 if [ "$$vpop" -ge 1 ]; then \
+	   echo "  make ARCH=avx512vpopcnt  <- portable fallback; VPOPCNTDQ present, the bitstring"; \
+	   echo "                              popcount kernels vectorise to vpopcntq"; \
+	 elif [ "$$f512" -ge 1 ]; then \
+	   echo "  make ARCH=avx512  <- portable fallback; AVX-512 without VPOPCNTDQ"; \
+	 elif [ "$$avx2" -ge 1 ]; then \
+	   echo "  make ARCH=avx2  <- no AVX-512; use ARCH=avx2popcnt for very large genomes"; \
+	 else \
+	   echo "  make  <- baseline; no AVX2/AVX-512 detected"; \
+	 fi
 
 $(OBJ_PATH)%.o: $(SRC_PATH)%.cc
 	$(CC) $(CCFLAGS) -c $(SRC_PATH)$*.cc -o $(OBJ_PATH)$*.o $(CCINCL)

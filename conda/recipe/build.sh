@@ -15,17 +15,38 @@ fi
 # `bin/` is gitignored, so a fresh checkout does not carry it.
 mkdir -p bin/
 
-ARCH="$(uname -m)"
+HOST_ARCH="$(uname -m)"
 
-case "$ARCH" in
+case "$HOST_ARCH" in
     aarch64) MARCH="-march=armv8-a"    ;;
     arm64)   MARCH="-march=armv8.4-a"  ;;
     x86_64)  MARCH="-march=x86-64-v3"  ;;
     *)       MARCH=""                  ;;
 esac
 
-# The Makefile hard-codes `C_OPTS=-fPIC -march=native`, which no CI builder can
-# use, so rewrite that line in place.
+# conda-build exports ARCH (its host architecture, e.g. 64) into this script's
+# environment, and make imports environment variables: the Makefile would take
+# it for one of its ARCH= build presets and compile with -march=64. The package
+# is built for a fixed baseline (MARCH above), not for a preset.
+unset ARCH
+
+# Every Makefile patch below must match, or the package would silently be built
+# without conda's flags or with -march=native. Fail instead.
+patch_makefile() { # <sed expression> <description>
+    local before
+    before="$(cat Makefile)"
+    # -i.bak: BSD sed (macOS) requires a suffix argument to -i, GNU sed accepts it
+    sed -i.bak "$1" Makefile
+    rm -f Makefile.bak
+    if [ "$(cat Makefile)" = "$before" ]; then
+        echo "ERROR: Makefile patch did not apply: $2" >&2
+        echo "       The Makefile changed; update conda/recipe/build.sh." >&2
+        exit 1
+    fi
+}
+
+# Get conda's flags and the baseline -march into the build by rewriting the
+# Makefile's `C_OPTS=-fPIC` line in place.
 #
 # Note this is the only way to get conda's flags into the build. The obvious
 # `C_OPTS="$CPPFLAGS $CXXFLAGS" make ...` is an *environment* assignment, and
@@ -34,19 +55,25 @@ esac
 # (`make C_OPTS=...`, the argument form, would win, but it also overrides the
 # `C_OPTS += -DHAS_GSL` the GSL block appends, and the build then fails outright
 # in Uniform.h.) Patching the line keeps the `+=` accumulations intact.
-sed -i.bak \
-    "s|^C_OPTS=-fPIC -march=native\$|C_OPTS=-fPIC ${MARCH} -std=c++14 -Wno-narrowing ${CXXFLAGS} ${CPPFLAGS}|" \
-    Makefile
+patch_makefile \
+    "s|^C_OPTS=-fPIC\$|C_OPTS=-fPIC ${MARCH} -std=c++14 -Wno-narrowing ${CXXFLAGS} ${CPPFLAGS}|" \
+    "C_OPTS=-fPIC line"
+
+# Without an ARCH= preset the Makefile adds -march=native, which no CI builder
+# can use and which would override MARCH: drop it.
+patch_makefile \
+    "s|^\( *\)C_OPTS += -march=native\$|\1# -march=native removed by conda/recipe/build.sh|" \
+    "default -march=native"
 
 # Give the linker conda's flags (rpath into $PREFIX/lib above all). The MAC_ARM
 # and MAC_x86 blocks reset LD_OPTS outright, so patch those lines too.
-sed -i.bak "s|^LD_OPTS=-lstdc++\$|LD_OPTS=-lstdc++ ${LDFLAGS}|" Makefile
-sed -i.bak "s|^\( *LD_OPTS=-lstdc++ -L\$(GSL_PATH)lib .*\)\$|\1 ${LDFLAGS}|" Makefile
+patch_makefile "s|^LD_OPTS=-lstdc++\$|LD_OPTS=-lstdc++ ${LDFLAGS}|" "LD_OPTS line"
+patch_makefile "s|^\( *LD_OPTS=-lstdc++ -L\$(GSL_PATH)lib .*\)\$|\1 ${LDFLAGS}|" "macOS LD_OPTS lines"
 
 MAKE_ARGS=(GSL_PATH="${PREFIX}/" CC="${CXX}" SHELL="/bin/bash")
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    case "$ARCH" in
+    case "$HOST_ARCH" in
         arm64|aarch64) MAKE_ARGS+=(MAC_ARM=1) ;;
         *)             MAKE_ARGS+=(MAC_x86=1) ;;
     esac
