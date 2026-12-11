@@ -8,16 +8,20 @@ The easiest way to install Nemo is through Conda. It provides a precompiled
 binary and automatically installs all dependencies (including the GSL), so you
 do not need a compiler or any manual setup.
 
-Packages are built for three platforms:
+Packages are built for these platforms:
 
     linux-64        Linux on Intel/AMD
     linux-aarch64   Linux on ARM
     osx-arm64       macOS on Apple Silicon (M1 and later)
+    osx-64          macOS on Intel (from version 2.4.3)
 
-There is no package for Intel Macs (osx-64) or for Windows. On an Intel Mac,
-build from source following the instructions below. On Windows, use WSL2 (see
-"Compiling and using Nemo on Windows with WSL2") and install the Linux package
-or build from source.
+There is no package for Windows. On Windows, use WSL2 (see "Compiling and using
+Nemo on Windows with WSL2") and install the Linux package or build from source.
+
+The packages are built for a portable baseline of each platform, so that they
+run on any machine of that platform. A binary compiled on, and for, your own
+machine (see "Compiling Nemo" below) can be faster, in particular for the
+bitstring trait architectures (di-allelic loci) on recent Intel/AMD processors.
 
 If you do not already have Conda, install a Conda distribution first; Miniforge
 is recommended (https://github.com/conda-forge/miniforge).
@@ -126,8 +130,8 @@ We have:
 
 NOTE: precompiled binaries are no longer distributed as separate MacOS and
       Windows packages. Use the Conda package described above to get a
-      precompiled binary (Linux x86_64/aarch64, macOS arm64), or build from
-      source following the instructions below.
+      precompiled binary (Linux x86_64/aarch64, macOS arm64/x86_64), or build
+      from source following the instructions below.
 
 To expand the compressed archive, use the following command in a terminal:
     
@@ -265,9 +269,9 @@ Running Nemo:
 -------------
 
     On MacOS, install Nemo either from Conda (see the first section of this
-    file; the package covers Apple Silicon / arm64) or by compiling from source
-    following the sections below. Precompiled MacOS packages with a graphical
-    installer are not distributed anymore.
+    file; Apple Silicon / arm64 and Intel / x86_64) or by
+    compiling from source following the sections below. Precompiled MacOS
+    packages with a graphical installer are not distributed anymore.
 
     - Once Nemo is installed in a folder accessible from your PATH, open a new
       Terminal window and move to your working directory
@@ -367,7 +371,9 @@ Compiling Nemo:
       
         $ make clean && make install DEBUG=1
       
-      This will create a new version of Nemo, named `nemox.y.zD`.
+      This will create a new version of Nemo, named `nemox.y.zD`. On MacOS
+      (MAC_ARM / MAC_x86) the name stays `nemox.y.z-macARM' or
+      `nemox.y.z-macIntel' (see "Compiling options" below).
 
     - enjoy!
 
@@ -485,7 +491,10 @@ o The Makefile defines the following macros you can set to your convenience:
 
       On Linux, and on Windows through WSL2, no platform macro is needed: just
       type `make'. The MAC_ARM and MAC_x86 macros also stamp the architecture
-      onto the executable name ("nemox.y.z-macARM" / "nemox.y.z-macIntel").
+      onto the executable name ("nemox.y.z-macARM" / "nemox.y.z-macIntel"),
+      and MPI=1 names it "nemox.y.z_mpi". These three names are fixed: the
+      suffixes added by DEBUG, STATIC and ARCH below are not added to them.
+      On MacOS, the GSL is always linked statically (STATIC=1 is not needed).
 
     - to link with the GSL, define the following (set by default):
 
@@ -512,9 +521,9 @@ o The Makefile defines the following macros you can set to your convenience:
 
       this speeds up the bitwise neutral markers, deleterious mutations and
       di-allelic quantitative traits. The default `-march=native' flag already
-      enables it when the machine you compile on supports it; POPCNT=1 is
-      useful when you have replaced `-march=native' by a portable baseline
-      (see "Further options" below).
+      enables it when the machine you compile on supports it, and so do the
+      ARCH presets below; POPCNT=1 is only useful with an ARCH value that does
+      not include it, e.g. ARCH=x86-64 (see "Further options" below).
 
     - to build for a given processor family instead of the machine you
       compile on (x86-64), set ARCH to one of the following presets:
@@ -526,11 +535,14 @@ o The Makefile defines the following macros you can set to your convenience:
         ARCH=avx2           AVX2 (Intel Haswell, AMD Zen1 and later)
         ARCH=avx2popcnt     AVX2 with a vectorised popcount, only worth it
                             for very large genomes on machines without AVX-512
+        ARCH=native         the machine you compile on (same as the default)
 
       or to any value accepted by the compiler's `-march' option, e.g.
       ARCH=znver4 or ARCH=sapphirerapids. The preset is added to the name of
-      the executable, e.g. "nemox.y.z-avx2", so that several builds can be
-      kept side by side, e.g. on an HPC cluster with different node types.
+      the executable, e.g. "nemox.y.z-avx2" ("nemox.y.z-avx2-popcnt" for
+      ARCH=avx2popcnt, no suffix for ARCH=native), so that several builds can
+      be kept side by side, e.g. on an HPC cluster with different node types.
+      It comes after the DEBUG and STATIC suffixes, e.g. "nemox.y.zD-avx2".
       To find out which preset suits a machine, run on that machine (on a
       cluster: on a compute node, not on the login node):
 
@@ -566,15 +578,26 @@ o The Makefile defines the following macros you can set to your convenience:
        
      - to clean all compilation products in the `src' folder (all files ending in .o)
        use the `clean' target:
-       
+
         $ make clean
+
+       `make cleaner' also removes the executable in the `bin' folder (the one
+       named after the options given on the same command line).
+
+       Run `make clean' before building with different options (DEBUG, ARCH,
+       MAC_ARM, MPI, ...): the object files are shared between builds, and
+       `make' does not recompile them when only the options change.
     
 o Further options available in the makefile:
 
     - GSL_PATH = /usr/; the path to the GSL main directory, both for the library
       and the include files. This default works for Ubuntu (where `apt-get install
       libgsl-dev` places the GSL under /usr/). On other systems it may be
-      /usr/local/ or a custom path; edit the Makefile to match your installation.
+      /usr/local/ or a custom path; edit the Makefile to match your installation,
+      or set it on the command line, e.g. for the GSL installed with Homebrew
+      on MacOS: `make MAC_ARM=1 GSL_PATH=$(brew --prefix)/' (Apple Silicon;
+      use MAC_x86=1 on Intel). The MacOS builds link the GSL static libraries
+      (libgsl.a and libgslcblas.a), which must be present in GSL_PATH/lib.
 
     - SPRNG_PATH = ../sprng5/; the path to the SPRNG main directory, both for
       the library and the include files, set it to match your system settings.
