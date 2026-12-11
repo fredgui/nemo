@@ -1499,7 +1499,7 @@ The \textsf{regulation} LCE (\autoref{regulation}) also performs ``ceiling'' reg
 \textsf{LCE name}: \textbf{breed}\\
 \textsf{age flags}: \textbf{adults} (required) and \textbf{offspring} (added)\\
 \textsf{files}: NA\\
-\textsf{derived components}: \hyperref[breedwolb]{\textsf{breed\_wolbachia}}, \hyperref[breeddisp]{\textsf{breed\_disperse}}, \hyperref[breedsel]{\textsf{breed\_selection}}, \hyperref[breedseldisp]{\textsf{breed\_selection\_disperse}}
+\textsf{derived components}: \hyperref[breedwolb]{\textsf{breed\_wolbachia}}, \hyperref[breeddisp]{\textsf{breed\_disperse}}, \hyperref[breedsel]{\textsf{breed\_selection}}, \hyperref[breedseldisp]{\textsf{breed\_selection\_disperse}}, \hyperref[breedquanti]{\textsf{breed\_quanti}}
 
 Performs mating and breeding of the new offspring generation following the mating system chosen. Adults are not removed here (see \texttt{aging} above). The number of offspring per female depends on the mean fecundity set by \texttt{mean\_fecundity} below and may be a fixed number or a number drawn from different random distributions. The default distribution is Poisson. Wright-Fisher populations can also be modeled with the \verb|mating_isWrightFisher| option, in which case exactly $K$ offspring are produced in a patch by randomly drawing the parents of each offspring in the patch following the mating system chosen.
 
@@ -1524,7 +1524,7 @@ Performs mating and breeding of the new offspring generation following the matin
 \item [6~:~hermaphroditism] (or \textit{random mating with selfing}). Only females are used in that case. This also corresponds to what is expected in a ``true'' Wright-Fisher population, where individuals may self with probability 1/N (N = patch size). A solution to limit selfing of hermaphrodite females is to use the \textsf{selfing} mating system (4) and set \textsf{mating\_proportion} close or equal to zero.
 \end{description}
 
-\textbf{Note:}  It is best to set the patch capacity specifically for the females with \texttt{patch\_nbfem} and to zero for males (\texttt{patch\_nbmal 0}) when the mating system models hermaphroditic individuals, and in models 4, 5, and 6.
+\textbf{Note:}  It is best to set the patch capacity specifically for the females with \texttt{patch\_nbfem} and to zero for males (\texttt{patch\_nbmal 0}) when the mating system models hermaphroditic individuals, and in models 4, 5, and 6. In Wright-Fisher populations (see \verb|mating_isWrightFisher| below), these three mating systems produce females only: the patch size is the female carrying capacity, and males created at initialisation (e.g., when the patch size is set with \texttt{patch\_capacity}, which is split equally between the sexes) are removed after the first generation.
 
 \item[mean\_fecundity] \textbf{[integer] (opt)}
 
@@ -1536,7 +1536,7 @@ This parameter is used to set the proportion of random mating in the polygyny an
 
 \item[mating\_isWrightFisher] \textbf{[bool] (opt)}
 
-Option to set the population to breed as in a Wright-Fisher (WF) population. Breeding in WF populations produces exactly $K$ individuals, if $K$ is the carrying capacity (set with \verb|patch_capacity|). Mating in a truly WF population is at random, among hermaphroditic individuals capable of self-fertilization (i.e., with effective selfing rate of $1/K$). This can be obtained by choosing \verb|mating_system 6|. As the number of offspring produced does not depend on a female specific fecundity, the parameter \verb|mean_fecundity| is not required for WF mating. Note that \textsc{Nemo} allows individuals in WF populations to also mate according to the other mating systems offered with \verb|mating_system|. Demographic stochasticity is suppressed in WF breeding populations because exactly enough offspring are produced to fill the patches to their $ K $. This also makes simulations faster than when the mean fecundity is set to $>2$. Demographic stochasticity may still exist if \texttt{breed} is followed by \texttt{disperse} or \texttt{selection}. WF populations with dispersal are modeled with the \hyperref[breeddisp]{\texttt{breed\_disperse}} LCE. WF populations with dispersal and selection are modeled with the \hyperref[breedseldisp]{\texttt{breed\_selection\_disperse}} LCE.
+Option to set the population to breed as in a Wright-Fisher (WF) population. Breeding in WF populations produces exactly $K$ individuals, if $K$ is the carrying capacity (set with \verb|patch_capacity|, or \verb|patch_nbfem| and \verb|patch_nbmal|), and the offspring replace the adults (non-overlapping generations). With the hermaphroditic mating systems (4, 5, and 6), only females are produced and $K$ is the female carrying capacity (\verb|patch_nbfem|, or half of \verb|patch_capacity|). A patch where mating is not possible (e.g., without males under random mating) produces no offspring and its adults are removed: the patch goes extinct. Mating in a truly WF population is at random, among hermaphroditic individuals capable of self-fertilization (i.e., with effective selfing rate of $1/K$). This can be obtained by choosing \verb|mating_system 6|. As the number of offspring produced does not depend on a female specific fecundity, the parameter \verb|mean_fecundity| is not required for WF mating. Note that \textsc{Nemo} allows individuals in WF populations to also mate according to the other mating systems offered with \verb|mating_system|. Demographic stochasticity is suppressed in WF breeding populations because exactly enough offspring are produced to fill the patches to their $ K $. This also makes simulations faster than when the mean fecundity is set to $>2$. Demographic stochasticity may still exist if \texttt{breed} is followed by \texttt{disperse} or \texttt{selection}. WF populations with dispersal are modeled with the \hyperref[breeddisp]{\texttt{breed\_disperse}} LCE. WF populations with dispersal and selection are modeled with the \hyperref[breedseldisp]{\texttt{breed\_selection\_disperse}} LCE.
 
 \item[fecundity\_distribution] \textbf{[fixed, \ul{poisson}, normal, lognormal] (opt)}
 
@@ -1873,7 +1873,7 @@ where $\bm{\theta}$  is a vector of local optimal trait values, and $\bm{\omega}
 
 \item[{quadratic}~:~] A quadratic model of stabilizing selection on a \emph{\textbf{single}} quantitative trait. Individual fitness is given as:
 $$W(z_{i,k}) = 1- \frac{(z_{i,k}-\theta_k)^{2}}{\omega_k^2},$$
-where $z_{i,k}$ is the phenotypic value of individual $i$ in patch $k$, $\theta_k$ is the phenotypic optimum in patch $k$ and $\omega_k$ is the inverse of the strength of selection on the trait in patch $k$. Parameter \textsf{selection\_local\_optima} specifies the values for the $\theta_k$'s, and parameter \textsf{selection\_variance} the values for $\omega_k^2$.
+where $z_{i,k}$ is the phenotypic value of individual $i$ in patch $k$, $\theta_k$ is the phenotypic optimum in patch $k$ and $\omega_k$ is the inverse of the strength of selection on the trait in patch $k$. Parameter \textsf{selection\_local\_optima} specifies the values for the $\theta_k$'s, and parameter \textsf{selection\_variance} the values for $\omega_k^2$. Parameter \textsf{selection\_trait\_dimension} must then select a single trait, e.g., \verb|selection_trait_dimension 1| for the first trait or \verb|selection_trait_dimension {{3}}| for the third one. Selection on more than one trait must use the Gaussian model.
 
 \item[{linear}~:~] Directional selection on a set of quantitative traits following the model of \citet{CarterEtal05}. Individual fitness is given by:
 $$W = \prod_{t=1}^{n}\left[\alpha_t + \beta_t\left(z_t - \bar{z}_t\right)\right],$$
@@ -1973,6 +1973,8 @@ Sets how many or which dimensions, or phenotype, of the quantitative trait are u
 \item \textbf{Integer}: the number of traits under selection. The first \textit{n} traits are selected upon (identity mapping). The number of dimensions must be at most equal to the number of traits set with \verb|quanti_traits|.
 \item \textbf{Matrix}: an array of 1-based trait indices specifying \textit{which} quantitative traits are under selection. For example, \verb|selection_trait_dimension {{2, 4}}| selects on the 2nd and 4th quantitative traits. All indices must be in the range $[1, \mathtt{quanti\_traits}]$.
 \end{itemize}
+
+This parameter is required when the selection surface is set with \textsf{selection\_variance}. When \textsf{selection\_matrix} is used instead, it is optional: if it is not set, selection acts on the first $n$ traits, $n$ being the dimension of the selection matrix; if it is set, it must select as many traits as the dimension of the matrix.
 
 The number of dimensions can be smaller than the total number of quantitative traits if selection is not acting on all of them. This can be the case when modeling neutral traits or when some traits of the quantitative traits are used for other purposes. One example is when modeling plastic phenotypes with evolving plasticity and some of the traits code for the slope of the norm-of-reaction(s) (see the \hyperref[plastic]{Phenotype Expression LCE}). The matrix format is particularly useful when the traits under selection are not the first \textit{n} traits, e.g., when traits 1 and 3 code for plasticity parameters and traits 2 and 4 are under stabilizing selection.
 
@@ -2320,6 +2322,38 @@ This LCE uses the heritability ($h^2$) parameters of the \textsf{quant} trait to
     When set, this parameter changes the occurrence number provided with\\ \verb|quanti_modifier_at_generation| into a frequency at which the modifier is called during the simulation, in generation time (= one iteration of the life cycle). When set to 1, $V_e$ is re-calculated every generation to maintain $h^2$ constant.
 
 \end{description}
+
+\subsection{Breeding with constant heritability\label{breedquanti}}
+\textsf{LCE name}: \textbf{breed\_quanti}\\
+\textsf{trait}: \textbf{quant}\\
+\textsf{age flags}: \textbf{adults} (required) and \textbf{offspring} (added, unless the population is Wright-Fisher)\\
+\textsf{files}: NA\\
+\textsf{inherits from}: \hyperref[breed]{\textsf{breed}}
+
+This LCE replaces \textsf{breed} in the life cycle to maintain the heritability of the quantitative traits constant during a simulation. Mating and breeding are performed as with \textsf{breed}, using the same parameters (\verb|mating_system|, \verb|mean_fecundity|, \verb|mating_isWrightFisher|, etc.). After breeding, the additive genetic variance $V_a$ of each trait is computed in each patch among the new generation and the environmental variance is set to $V_e = V_a(1-h^2)/h^2$, so that $V_a/(V_a+V_e) = h^2$. The phenotypes of the new generation are then recomputed with that value of $V_e$. The new generation is the offspring age class in non-Wright-Fisher populations, and the adult age class in Wright-Fisher populations, where the offspring replace the adults at breeding (see \hyperref[breed]{\textsf{breed}}).
+
+The target heritability is set with the \textsf{quant} trait parameter \verb|quanti_heritability|, which must be set. By default, $V_e$ is recomputed every generation; parameter \verb|quanti_heritability_setTime| sets a different periodicity. With dominance, $V_a$ is estimated as explained in \autoref{quantiheritability}, or replaced by $V_g$ when \verb|quanti_heritability_isBroad| is set.
+
+\begin{description}
+\item[\underline{Parameters:}] {}
+
+\item[breed\_quanti] \textbf{[integer]}
+
+	The LCE name, which must be added to the ini file to use this LCE in the life cycle. The integer value is the rank in the life cycle.
+
+\end{description}
+
+Example of a Wright-Fisher population with a constant heritability of 0.5:
+\begin{fverbatim}
+breed_quanti           1
+save_stats             2
+
+mating_isWrightFisher
+mating_system          6
+
+quanti_traits          1
+quanti_heritability    0.5
+\end{fverbatim}
 
 \section{\label{pheno-expression}Phenotype expression}
 \textsf{LCE name}: \textbf{phenotype\_expression}\\
@@ -2802,7 +2836,7 @@ An optional set of numbers to specify which age class(es) must be sampled either
 
 The genotyper let's you write a single output genotype file for all the ``mappable'' traits in your simulation. Mappable traits are traits whose genetic elements can be jointly placed on the genetic map (i.e., the \textsf{delet}, \textsf{dmi}, \textsf{ntrl} and \textsf{quant} traits). If called, the genotyper will save either the allele values (option \textsf{genotype}) of any locus type, the allele code of di-allelic loci (0/1 identity with option \textsf{snp\_id}), the genotype code (0/1/2 with \textsf{snp\_genotype}), or allele values, pedigree and trait value with in PLINK format (\textsf{.ped} file, option \textsf{plink}). Furthermore, the genotyper can be instructed to only write the genotypes of the loci which minor allele frequency (maf) is above a given threshold (parameter \verb|files_genotyper_trim_maf|). The timing at which the genotypes are saved depends on the position of the LCE in the life cycle.
 
-The genotyper writes a companion file containing the chromosome and map position of each locus written in the genotype file. The file ends with \textsf{.map} and has four columns: \textsf{trait.locus}, \textsf{chromosome}, \textsf{position}, and \textsf{locus}.
+The genotyper writes a companion file containing the chromosome and map position of each locus written in the genotype file. The file ends with \textsf{.map} and has four columns: \textsf{trait.locus}, \textsf{chromosome}, \textsf{position}, and \textsf{locus}. The loci of a trait that is not placed on the genetic map (unlinked loci) are written on chromosome 1, 50 Morgans apart.
 
 \textbf{File structure:} for all options but ``\texttt{plink}'', the genotypes are ordered by trait identity and locus within the genotype file, with one individual per row and one locus per column. The trait identity, and order, are specified in input with parameter \verb|files_genotyper_traits|. Additional individual info is also saved to the file, before the allelic values. Five columns provide information about each individual, with column names: ``\textsf{pop}'' is the patch ID, ``\textsf{sex}'' is 0(= male) or 1(= female), ``\textsf{age}'' is the age in number of iterations of the life cycle (generations), ``\textsf{stage}'' is the age-class or stage (0=offspring, 2=adults), and ``\textsf{ID}'' is the unique individual identifier. The headers of the columns holding the locus info are formatted after the trait names and locus number in the trait order provided in input. The format is: ``\textit{trait}.\#[.x/.y]''. For instance, locus 23 of trait \textsf{ntrl} will be named \verb|ntrl.23| when one value for the diploid genotype is saved, or \verb|ntrl.23.x| and \verb*|ntrl.23.y| when the maternally and paternally inherited allele values are saved, respectively.
 
@@ -2861,17 +2895,17 @@ The order is not important except that it sets the order in which the trait locu
 
 \item[files\_genotyper\_format]  \textbf{[genotype, snp\_genotype, snp\_id, plink] {(opt)}}
 
-Three possible formatting of the genotypic and allelic values exist:
+Four possible formatting of the genotypic and allelic values exist:
 \begin{description}
     \item[genotype] -- the allelic values are recorded as real numbers. Except for the \textsf{ntrl} trait, other trait types define allelic values with effect on a phenotype, either fitness for \textsf{delet} and \textsf{dmi}, or phenotypic traits for \textsf{quant}.
     \item[snp\_genotype] -- a single genotypic value is saved per locus. Loci must be diallelic. Genotype values are 0/1/2 depending on whether the locus is homozygous ancestral (usually value `0'), heterozygous, or homozygous derived allele, respectively. Note that the phase information is lost with this encoding.
     \item[snp\_id] -- the di-allelic ID is saved, either 0 or 1, for each inherited allele. Thus, two columns per locus are written.
-    \item[plink] -- PLINK 1.9 format, where SNP (di-allelic) allele identity is \textsf{A} (0) or \textsf{G} (1). A phenotypic value per individual is also recorded if one of the trait is the \texttt{quant} trait. The order of the alleles follows the locus position order of each trait and the trait order is the same as for parameter \verb|files_genotyper_traits|. A PLINK-specific \textsf{.map} file is also written. See the PLINK file output options for the \texttt{ntrl} and \texttt{quant} traits for additional information.
+    \item[plink] -- PLINK 1.9 format, where SNP (di-allelic) allele identity is \textsf{A} (0) or \textsf{G} (1). The loci of all traits must be di-allelic. The sex is coded 1 for males and 2 for females. A phenotypic value per individual is also recorded if one of the trait is the \texttt{quant} trait (the value of the first quantitative trait), it is set to \texttt{-9} (missing) otherwise. The order of the alleles follows the locus position order of each trait and the trait order is the same as for parameter \verb|files_genotyper_traits|. A PLINK-specific \textsf{.map} file is also written. See the PLINK file output options for the \texttt{ntrl} and \texttt{quant} traits for additional information.
 \end{description}
 
 \item[files\_genotyper\_trim\_maf] \textbf{[decimal] {(opt)}}
 
-If set, this parameter defines the minimum allele frequency necessary to save the locus information to the output file. The maf trimming only applies to di-allelic loci. Loci with $ (p< \mathrm{maf})$ or $ (p>1-\mathrm{maf}) $ are trimmed.
+If set, this parameter defines the minimum allele frequency necessary to save the locus information to the output file. The maf trimming only applies to di-allelic loci, with the formats \textsf{snp\_genotype}, \textsf{snp\_id}, and \textsf{plink}; it is ignored, with a warning, when not all traits have di-allelic loci or with the format \textsf{genotype}. Loci with $ (p\leq \mathrm{maf})$ or $ (p\geq 1-\mathrm{maf}) $ are trimmed, the allele frequency $p$ being computed across all patches.
 
 \item[files\_genotyper\_logtime] \textbf{[integer/array] {(opt)}}
 
@@ -3027,7 +3061,7 @@ This parameter is used to set the number of individuals that will re-colonize an
 
 Specifies the sex of the dispersing gamete, used when only females (monoecious individuals) are present in demes as for hermaphroditic or self-fertilising mating systems (models 6 and 4, respectively). Should be set to \textsf{male} to model pollen dispersal (i.e. male gamete dispersal) to indicate which dispersal matrix must be used to select the right ``father'' (which, in this case, is another female hermaphrodite individual, possibly in another patch). If hermaphrodites are sessile individuals (plants) and the ovules do not disperse, then the \textsf{breed\_disperse\_matrix\_fem} must be set to the identity matrix (complete philopatry).
 
-\item[breed\_disperse\_growth\_model] \textbf{[1-7] (opt)}
+\item[breed\_disperse\_growth\_model] \textbf{[1-8] (opt)}
 
 \begin{itemize}
 
@@ -3046,13 +3080,13 @@ Specifies the sex of the dispersing gamete, used when only females (monoecious i
 \item [\textbf{7}]-- \textbf{stochastic fecundity}: as in 6 but with the total number of offspring drawn from a Poisson distribution of mean equal to $N_{t+1}$.
 
 \item [\textbf{8}]-- \textbf{exponential growth}: the number of offspring is calculated as $$N_{t}=N_0*exp[r*t],$$
-with $N_0$ the number of breeders at time 0 when the growth function is first called, $t$ the number of generations since time 0 and $r$ the growth rate. Importantly, \textit{time 0} refers to the generation when the function is first called (can be different from generation 0 if growth model is changed).
+with $N_0$ the number of breeders at time 0 when the growth function is first called, $t$ the number of generations since time 0 and $r$ the growth rate. Importantly, \textit{time 0} refers to the generation when the function is first called (can be different from generation 0 if growth model is changed). A patch grows until it reaches its carrying capacity, it is then kept at $K$. A growth rate of 0 turns growth off: the patch is filled to $K$ as in model 1.
 
 \end{itemize}
 
-\item[breed\_disperse\_growth\_rate] \textbf{[decimal] (opt)}
+\item[breed\_disperse\_growth\_rate] \textbf{[decimal/array] (opt)}
 
-The patch growth rate used in the logistic and exponential growth models.
+The patch growth rate used in the logistic and exponential growth models (models 2 to 5 and 8, where it is required). Patch-specific growth rates can be given in an array with at most as many values as patches; the values are recycled across patches if fewer values are given.
 
 \end{description}
 
@@ -3827,7 +3861,7 @@ quanti_environmental_variance {{0.2, 10, 650}}
 \end{description}
 
 \subsubsection{Modelling constant heritability}
-Simulations with a fixed value of heritability can be modeled if $V_e$ is set according to $V_g$ during a simulation. To set $V_e$ dynamically, you will need to add  \hyperref[quantimodifier]{\texttt{quanti\_modifier}} in your life cycle. This LCE uses the heritability parameters presented here.
+Simulations with a fixed value of heritability can be modeled if $V_e$ is set according to $V_g$ during a simulation. To set $V_e$ dynamically, you will need to add  \hyperref[quantimodifier]{\texttt{quanti\_modifier}} in your life cycle, or to replace \texttt{breed} with \hyperref[breedquanti]{\texttt{breed\_quanti}}. This LCE uses the heritability parameters presented here.
 
 Setting $V_e$ dynamically in a simulation can be tricky because $V_g$ changes over time with changes in allele frequencies until it might reach an equilibrium in stable populations. It is easy without dominance or epistasis because, at linkage equilibrium, $V_a$ can be computed directly as the within-population variance of the additive genotypic values. With dominance or epistasis, however, $V_a$ will depart from the purely additive-effects variance because dominance and epistatic effects also contribute to $V_a$, besides their contribution to the non-additive variance $V_i$. Computing $V_a$ with dominance or epistasis during a simulation is tricky in non-equilibrium population and with non-random mating. The state-of-the-art method is regression-based, a very inconvenient approach to implement in a simulation. Therefore, two approaches are proposed here. The first is to use a non-regression method based on theoretical expectations for a Wright-Fisher population. The second is to use the broad-sense heritability $H^2$ instead of the narrow-sense $h^2$ and thus directly compute $V_g$ from the genotypic values of the individuals in a population during the simulation. This last option is the easiest and can give appropriate results if $V_i$ is small compared to $V_a$.
 
@@ -3838,15 +3872,15 @@ This method works reasonably well in many cases but it should be tested for ever
 
 \begin{description}
 
-\item[quanti\_heritability] \textbf{[double] (opt)}
+\item[quanti\_heritability] \textbf{[double/array] (opt)}
 
-    A fixed heritability value can be set. This value will be used to then set the environmental variance of the trait(s) during a simulation as a function of $V_a$ and $V_i$. This is done with the \hyperref[quantimodifier]{\texttt{quanti\_modifier}} LCE. As above, narrow sense heritability is $h^2=\frac{V_a}{V_a+V_i+V_e}$. Therefore, when trait genotypes are affected by dominance, both $V_a$ and $V_i$ must be determined in order to set $V_e$ and reach the targeted $h^2$. Note that broad sense heritability can be targeted instead of narrow-sense $h^2$ with parameter \verb|quanti_heritability_isBroad| below. More details on how $V_a$ and $V_i$ are computed have been provided above.
+    A fixed heritability value can be set. This value will be used to then set the environmental variance of the trait(s) during a simulation as a function of $V_a$ and $V_i$. This is done with the \hyperref[quantimodifier]{\texttt{quanti\_modifier}} or the \hyperref[breedquanti]{\texttt{breed\_quanti}} LCE, which both require this parameter. Trait-specific values can be given in an array with one value per trait; a single value applies to all traits. As above, narrow sense heritability is $h^2=\frac{V_a}{V_a+V_i+V_e}$. Therefore, when trait genotypes are affected by dominance, both $V_a$ and $V_i$ must be determined in order to set $V_e$ and reach the targeted $h^2$. Note that broad sense heritability can be targeted instead of narrow-sense $h^2$ with parameter \verb|quanti_heritability_isBroad| below. More details on how $V_a$ and $V_i$ are computed have been provided above.
 
-%\item[quanti\_heritability\_setTime] \textbf{[double] (opt)}
-%
-%    This sets when during a simulation the environmental variance should be (re)set to reach the target $h^2$ (or $H^2$).
+\item[quanti\_heritability\_setTime] \textbf{[integer] (opt)}
 
-\item[quanti\_heritability\_isBroad] \textbf{[double] (opt)}
+    This sets how often the \hyperref[breedquanti]{\texttt{breed\_quanti}} LCE (re)sets the environmental variance to reach the target $h^2$ (or $H^2$), in generations. With a value of 10, for instance, $V_e$ is recomputed every 10 generations and kept constant in between. By default (or with a value of 0), $V_e$ is recomputed every generation. This parameter is not used by \texttt{quanti\_modifier}, whose timing is set with its own parameters.
+
+\item[quanti\_heritability\_isBroad] \textbf{[bool] (opt)}
 
     When present in the ini file, this parameter changes the target from narrow-sense heritability $h^2$ to the broad-sense heritability $H^2$. Using broad-sense heritability is easier and faster when additive alleles have dominance effects.
 
