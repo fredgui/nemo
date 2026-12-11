@@ -31,6 +31,7 @@
 #include <assert.h> //for CHAR_BIT
 #include <limits.h>
 #include <string.h>
+#include <stdlib.h> //for posix_memalign / free
 #include <iostream>
 
 #ifdef _GLIBCPP_BITSET_BITS_PER_WORD
@@ -116,21 +117,20 @@ public:
   
   bitstring () : _size(0), _words(0), _data(0) {}
 
-  bitstring (size_t length) 
+  bitstring (size_t length)
   : _size(length), _words( BITSET_WORDS(length) ), _data(0)
   {
-    _data = new _ul [_words];
-    memset(_data, 0, _words * sizeof(_ul));
+    _data = alloc_data(_words);
   }
-  
-  bitstring (const bitstring& b) 
+
+  bitstring (const bitstring& b)
   : _size(b._size), _words(b._words), _data(0)
   {
-    _data = new _ul [_words];
+    _data = alloc_data(_words);
     memcpy(_data, b._data, _words * sizeof(_ul));
   }
-  
-  ~bitstring () {if(_data != NULL) delete [] _data;}
+
+  ~bitstring () { free_data(_data); }
   
 
   void reset(size_t length)
@@ -139,10 +139,9 @@ public:
 
     _words = BITSET_WORDS(length);
 
-    if(_data) delete [] _data;
+    free_data(_data);
 
-    _data = new _ul [_words];
-    memset(_data, 0UL, _words * sizeof(_ul));
+    _data = alloc_data(_words);
   }
 
   /**Set all bits to 0.*/
@@ -175,39 +174,48 @@ public:
     _size = b._size;
     if (_words != b._words) {
       _words = b._words;
-      if(_data != NULL) delete [] _data;
-      _data = new _ul [_words];
+      free_data(_data);
+      _data = alloc_data(_words);
     }
     memcpy(_data, b._data, _words * sizeof(_ul));
     return *this;
   }
-  
+
   bitstring& operator&= (const bitstring& x)
   {
+    _ul* __restrict       a = (_ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(x._data, 64);
     for (size_t i = 0; i < _words; i++)
-      _data[i] &= x._data[i];
+      a[i] &= b[i];
     return *this;
   }
-  
+
   bitstring& operator|= (const bitstring& x)
   {
+    _ul* __restrict       a = (_ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(x._data, 64);
     for (size_t i = 0; i < _words; i++)
-      _data[i] |= x._data[i];
+      a[i] |= b[i];
     return *this;
   }
-  
+
   bitstring& operator^= (const bitstring& x)
   {
+    _ul* __restrict       a = (_ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(x._data, 64);
     for (size_t i = 0; i < _words; i++)
-      _data[i] ^= x._data[i];
+      a[i] ^= b[i];
     return *this;
   }
-  
-  bitstring operator~ (void)
+
+  /**Bitwise complement; returns a new bitstring and leaves *this unchanged.*/
+  bitstring operator~ (void) const
   {
+    bitstring result(*this);
+    _ul* __restrict d = (_ul*)__builtin_assume_aligned(result._data, 64);
     for (size_t i = 0; i < _words; i++)
-      _data[i] = ~(_data[i]);
-    return *this;
+      d[i] = ~d[i];
+    return result;
   }
   
   bitstring operator& (const bitstring& x)
@@ -251,14 +259,16 @@ public:
   }
 #endif
   
-  /**Count number of set bits.*/
-  unsigned int count ( ) 
+  /**Count number of set bits. Written as a plain popcount reduction so it auto-vectorizes
+     to vpopcntq when built with -mavx512vpopcntdq, and uses scalar hardware POPCNT otherwise.*/
+  unsigned int count ( )
   {
+    const _ul* __restrict d = (const _ul*)__builtin_assume_aligned(_data, 64);
     unsigned int cnt = 0;
-    
+
     for(size_t i = 0; i < _words; i++)
-      cnt += local_popcountl(_data[i]);
-    
+      cnt += (unsigned int)__builtin_popcountll((unsigned long long)d[i]);
+
     return cnt;
   }
   
@@ -292,39 +302,49 @@ public:
       return cnt;
   }
 
-  /**Masked popcount: count set bits in (this AND mask). */
+  /**Masked popcount: count set bits in (this AND mask). Vectorizes to vpandq + vpopcntq. */
   unsigned int count_and (const bitstring& mask) const
   {
+    const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
-      cnt += local_popcountl(_data[i] & mask._data[i]);
+      cnt += (unsigned int)__builtin_popcountll((unsigned long long)(a[i] & m[i]));
     return cnt;
   }
 
-  /**Fused XOR popcount: count set bits in (this XOR other). */
+  /**Fused XOR popcount: count set bits in (this XOR other). Vectorizes to vpxorq + vpopcntq. */
   unsigned int count_xor (const bitstring& other) const
   {
+    const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
-      cnt += local_popcountl(_data[i] ^ other._data[i]);
+      cnt += (unsigned int)__builtin_popcountll((unsigned long long)(a[i] ^ b[i]));
     return cnt;
   }
 
   /**Fused XOR + mask popcount: count set bits in ((this XOR other) AND mask). */
   unsigned int count_xor_and (const bitstring& other, const bitstring& mask) const
   {
+    const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
+    const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
-      cnt += local_popcountl((_data[i] ^ other._data[i]) & mask._data[i]);
+      cnt += (unsigned int)__builtin_popcountll((unsigned long long)((a[i] ^ b[i]) & m[i]));
     return cnt;
   }
 
   /**Fused AND + mask popcount: count set bits in ((this AND other) AND mask). */
   unsigned int count_and_and (const bitstring& other, const bitstring& mask) const
   {
+    const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
+    const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
+    const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
-      cnt += local_popcountl((_data[i] & other._data[i]) & mask._data[i]);
+      cnt += (unsigned int)__builtin_popcountll((unsigned long long)((a[i] & b[i]) & m[i]));
     return cnt;
   }
 
@@ -466,6 +486,37 @@ public:
   }
 
 private:
+
+  /**Allocate a 64-byte aligned buffer holding at least `words` _ul words, zero-initialised.
+     The 64-byte alignment lets the word loops above use aligned AVX-512 loads/stores; the byte
+     size is rounded up to a multiple of 64 (and never 0) so a vectorized tail never touches
+     unallocated memory and a zero-word copy still yields a valid, freeable pointer.*/
+  static _ul* alloc_data (size_t words)
+  {
+    size_t bytes = ((words * sizeof(_ul)) + 63) & ~size_t(63);
+    if(bytes == 0) bytes = 64;
+    void* p = NULL;
+#ifdef _WINDOSE_
+    p = _aligned_malloc(bytes, 64);
+    if(p == NULL) { std::cerr << "bitstring: aligned allocation failed\n"; abort(); }
+#else
+    if(posix_memalign(&p, 64, bytes) != 0) { std::cerr << "bitstring: aligned allocation failed\n"; abort(); }
+#endif
+    memset(p, 0, bytes);
+    return (_ul*)p;
+  }
+
+  /**Free a buffer returned by alloc_data().*/
+  static void free_data (_ul* p)
+  {
+    if(p == NULL) return;
+#ifdef _WINDOSE_
+    _aligned_free(p);
+#else
+    free(p);
+#endif
+  }
+
   /**Number of bits in the sequence*/
   size_t _size;
   
