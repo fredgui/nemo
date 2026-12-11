@@ -59,13 +59,13 @@ any environment will search these channels. The dedicated-environment form above
 is the safer default.
 
 The executable is installed with a version-stamped name, `nemoX.Y.Z' -- for
-example `nemo2.4.2', not plain `nemo'. Check which version you got, and which
+example `nemo2.4.3', not plain `nemo'. Check which version you got, and which
 channel it came from, with:
 
     $ conda list nemo
 
     # Name                     Version          Build            Channel
-    nemo                       2.4.2            h80b0018_0       ecoevo
+    nemo                       2.4.3            h80b0018_0       ecoevo
 
 The Channel column is worth a glance: if it says `bioconda' when you asked for
 `ecoevo', you picked up the older build and are not on the current release.
@@ -75,7 +75,7 @@ differently named command, and scripts referring to the old name have to be
 updated. The upside is that several versions can coexist. If you would rather
 type one stable command, make a symbolic link inside the environment:
 
-    $ ln -s $(command -v nemo2.4.2) "${CONDA_PREFIX}/bin/nemo"
+    $ ln -s $(command -v nemo2.4.3) "${CONDA_PREFIX}/bin/nemo"
 
 !! Note !! on Linux, `nemo' is also the Cinnamon desktop file manager, usually
 at /usr/bin/nemo. Because the link above is created inside the environment, it
@@ -95,7 +95,7 @@ exits with a non-zero status:
     ***ERROR*** "Nemo2.ini": No such file or directory
     ***ERROR*** Nemo couldn't find an input file (default is `Nemo2.ini')
 
-      N E M O 2.4.2 [03 Aug 2026]
+      N E M O 2.4.3 [11 Dec 2026]
       ...
 
 That is expected, and is a perfectly good way to confirm the install works: if
@@ -116,7 +116,7 @@ Nemo software comes as a set of compressed and archived packages containing the
 source code and the documentation.
 
 The packages will be named Nemo-x.y.z-_____.tgz, where x.y.z corresponds to
-the version numbers (e.g. 2.4.2) and _____ corresponds to an indication of the
+the version numbers (e.g. 2.4.3) and _____ corresponds to an indication of the
 content.
 
 We have:
@@ -135,7 +135,7 @@ To expand the compressed archive, use the following command in a terminal:
 
 This will uncompress and expand the archive into a folder named `Nemo-x.y.z`.
 (in the command above, ignore the starting '$', it is the prompt, and replace
- 'Nemo-x.y.z-_____.tgz' with your package name, eg: Nemo-2.4.2-src.tgz)
+ 'Nemo-x.y.z-_____.tgz' with your package name, eg: Nemo-2.4.3-src.tgz)
 
 
 Dependencies: install the GSL on your system
