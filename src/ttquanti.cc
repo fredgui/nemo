@@ -3098,14 +3098,14 @@ void TProtoQuanti::loadStatServices  (StatServices* loader)
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti::mutate()
+void TTQuanti::mutate()
 {
   _myProto->mutate(this);
 }
 // ----------------------------------------------------------------------------------------
 // inherit
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
+void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
 {
   _myProto->inherit(MAL, this, (const TTQuanti*)father);
 
@@ -3114,7 +3114,7 @@ inline void TTQuanti::inherit (const TTrait* mother, const TTrait* father)
 // ----------------------------------------------------------------------------------------
 // set_value
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti::set_value ()
+void TTQuanti::set_value ()
 {
   for (unsigned int i = 0; i < _myProto->get_num_traits(); ++i) {
     _phenotypes[i] = _myProto->get_phenotypic_value(this, i);
@@ -3204,7 +3204,7 @@ bool TTQuanti_continuous::operator!= (const TTrait& T)
 // ----------------------------------------------------------------------------------------
 // get_allele
 // ----------------------------------------------------------------------------------------
-inline unsigned int TTQuanti_continuous::get_allele (int loc, int all) const
+unsigned int TTQuanti_continuous::get_allele (int loc, int all) const
 {
   // no catalog of alleles, we return 0 instead
   return 0; //_sequence[all][loc];
@@ -3212,7 +3212,7 @@ inline unsigned int TTQuanti_continuous::get_allele (int loc, int all) const
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous::get_allele_value (int loc, int all) const
+double TTQuanti_continuous::get_allele_value (int loc, int all) const
 {
   assert(loc < (int)_myProto->get_seq_length() && all < 2);
   return _sequence[all][loc];
@@ -3220,7 +3220,7 @@ inline double TTQuanti_continuous::get_allele_value (int loc, int all) const
 // ----------------------------------------------------------------------------------------
 // set_allele_value
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous::set_allele_value (unsigned int locus, unsigned int allele, double value)
+void TTQuanti_continuous::set_allele_value (unsigned int locus, unsigned int allele, double value)
 {
   assert(locus < _myProto->get_seq_length() && allele < 2);
   _sequence[allele][locus] = value;
@@ -3228,7 +3228,7 @@ inline void TTQuanti_continuous::set_allele_value (unsigned int locus, unsigned 
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous::init ()
+void TTQuanti_continuous::init ()
 {
   reset();
 
@@ -3248,7 +3248,7 @@ inline void TTQuanti_continuous::init ()
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous::reset ()
+void TTQuanti_continuous::reset ()
 {
 
   if(_sequence) {
@@ -3272,7 +3272,7 @@ double TTQuanti_continuous::get_full_genotype (unsigned int trait)
 // ----------------------------------------------------------------------------------------
 // store_data
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous::store_data ( BinaryStorageBuffer* saver )
+void TTQuanti_continuous::store_data ( BinaryStorageBuffer* saver )
 {
   saver->store(_sequence[0],_myProto->get_seq_length()*sizeof(double));
   saver->store(_sequence[1],_myProto->get_seq_length()*sizeof(double));
@@ -3280,7 +3280,7 @@ inline void TTQuanti_continuous::store_data ( BinaryStorageBuffer* saver )
 // ----------------------------------------------------------------------------------------
 // retrieve_data
 // ----------------------------------------------------------------------------------------
-inline bool TTQuanti_continuous::retrieve_data ( BinaryStorageBuffer* reader )
+bool TTQuanti_continuous::retrieve_data ( BinaryStorageBuffer* reader )
 {
   reader->read(_sequence[0],_myProto->get_seq_length()*sizeof(double));
   reader->read(_sequence[1],_myProto->get_seq_length()*sizeof(double));
@@ -3303,7 +3303,7 @@ void TTQuanti_continuous::set_sequence(void** seq)
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_full_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int loc = trait;  // initial position in the sequence, in the first locus
   double genotype = 0;
@@ -3335,7 +3335,7 @@ double TTQuanti_continuous_full_pleio::get_dominant_genotype (const unsigned int
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[strand];
@@ -3352,7 +3352,7 @@ inline void TTQuanti_continuous_full_pleio::copy_sequence_block   (sex_t SEX, un
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[strand];
@@ -3364,7 +3364,7 @@ inline void TTQuanti_continuous_full_pleio::copy_sequence_1locus (sex_t SEX, uns
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio::init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio::init_sequence ()
+void TTQuanti_continuous_full_pleio::init_sequence ()
 {
 //  cout<<" TTQuanti_continuous_full_pleio::init_sequence\n";
 
@@ -3480,7 +3480,7 @@ void TTQuanti_continuous_full_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_var_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_var_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait), pos;
@@ -3497,7 +3497,7 @@ inline double TTQuanti_continuous_var_pleio::get_additive_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_var_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_continuous_var_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait), pos, locID;
@@ -3523,7 +3523,7 @@ inline unsigned int TTQuanti_continuous_var_pleio::get_sequence_block_size (unsi
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[strand];
@@ -3538,7 +3538,7 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_block   (sex_t SEX, uns
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[strand];
@@ -3551,7 +3551,7 @@ inline void TTQuanti_continuous_var_pleio::copy_sequence_1locus (sex_t SEX, unsi
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_var_pleio::init_sequence ()
+void TTQuanti_continuous_var_pleio::init_sequence ()
 {
 //  cout << "TTQuanti_var_pleio::init_sequence\n";
 
@@ -3655,7 +3655,7 @@ void TTQuanti_continuous_var_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -3672,7 +3672,7 @@ inline double TTQuanti_continuous_no_pleio::get_additive_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0, k, a1, a2;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -3715,7 +3715,7 @@ inline double TTQuanti_continuous_no_pleio::get_dominant_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
@@ -3731,7 +3731,7 @@ inline void TTQuanti_continuous_no_pleio::copy_sequence_block (sex_t SEX, unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[strand];
@@ -3741,7 +3741,7 @@ inline void TTQuanti_continuous_no_pleio::copy_sequence_1locus (sex_t SEX, unsig
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio::init_sequence ()
+void TTQuanti_continuous_no_pleio::init_sequence ()
 {
   //  cout << "\nStart of TTQuanti_var_pleio::init_sequence!\t\n";
 
@@ -3840,7 +3840,7 @@ void TTQuanti_continuous_no_pleio::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_single::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_single::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
 
@@ -3870,7 +3870,7 @@ double TTQuanti_continuous_single::get_dominant_genotype (const unsigned int tra
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::init ()
+void TTQuanti_diallelic::init ()
 {
   reset();
 
@@ -3890,7 +3890,7 @@ inline void TTQuanti_diallelic::init ()
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::reset ()
+void TTQuanti_diallelic::reset ()
 {
   if(_sequence) {
     delete [] _sequence[0]; _sequence[0] = NULL;
@@ -3975,7 +3975,7 @@ void TTQuanti_diallelic::set_allele_bit (unsigned int position, unsigned int all
 // ----------------------------------------------------------------------------------------
 // get_allele
 // ----------------------------------------------------------------------------------------
-inline unsigned int TTQuanti_diallelic::get_allele (int position, int all) const
+unsigned int TTQuanti_diallelic::get_allele (int position, int all) const
 {
   assert(position < (int)_myProto->get_seq_length() && all < 2);
 
@@ -3984,7 +3984,7 @@ inline unsigned int TTQuanti_diallelic::get_allele (int position, int all) const
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic::get_allele_value (int position, int all) const
+double TTQuanti_diallelic::get_allele_value (int position, int all) const
 {
   // beware that get_diallele_value() expects a locus ID, not a sequence position!!!
 
@@ -3995,7 +3995,7 @@ inline double TTQuanti_diallelic::get_allele_value (int position, int all) const
 // ----------------------------------------------------------------------------------------
 // set_allele_value
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::set_allele_value (unsigned int position, unsigned int allele, double value)
+void TTQuanti_diallelic::set_allele_value (unsigned int position, unsigned int allele, double value)
 {
 //  assert(position);
   bool a = _sequence[allele][position];
@@ -4019,7 +4019,7 @@ double TTQuanti_diallelic::get_full_genotype (unsigned int trait)
 // ----------------------------------------------------------------------------------------
 // store_data
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic::store_data ( BinaryStorageBuffer* saver )
+void TTQuanti_diallelic::store_data ( BinaryStorageBuffer* saver )
 {
   saver->store(_sequence[0],_myProto->get_seq_length()*sizeof(unsigned char));
   saver->store(_sequence[1],_myProto->get_seq_length()*sizeof(unsigned char));
@@ -4027,7 +4027,7 @@ inline void TTQuanti_diallelic::store_data ( BinaryStorageBuffer* saver )
 // ----------------------------------------------------------------------------------------
 // retrieve_data
 // ----------------------------------------------------------------------------------------
-inline bool TTQuanti_diallelic::retrieve_data ( BinaryStorageBuffer* reader )
+bool TTQuanti_diallelic::retrieve_data ( BinaryStorageBuffer* reader )
 {
   reader->read(_sequence[0],_myProto->get_seq_length()*sizeof(unsigned char));
   reader->read(_sequence[1],_myProto->get_seq_length()*sizeof(unsigned char));
@@ -4049,7 +4049,7 @@ void TTQuanti_diallelic::set_sequence(void** seq)
 //                             TTQuanti_diallelic_no_pleio
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_no_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -4077,7 +4077,7 @@ inline double TTQuanti_diallelic_no_pleio::get_additive_genotype (const unsigned
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -4098,7 +4098,7 @@ inline double TTQuanti_diallelic_no_pleio::get_dominant_genotype (const unsigned
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
+void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)(parent->get_sequence()[strand]);
@@ -4114,7 +4114,7 @@ inline void TTQuanti_diallelic_no_pleio::copy_sequence_block (sex_t SEX, unsigne
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
@@ -4124,7 +4124,7 @@ inline void TTQuanti_diallelic_no_pleio::copy_sequence_1locus (sex_t SEX, unsign
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio::init_sequence ()
+void TTQuanti_diallelic_no_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all allele are set to allele 0
@@ -4212,7 +4212,7 @@ void TTQuanti_diallelic_no_pleio::show_up  ()
 //                             TTQuanti_diallelic_full_pleio
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_full_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();          //number of loci
@@ -4230,7 +4230,7 @@ inline double TTQuanti_diallelic_full_pleio::get_additive_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();                //number of loci
@@ -4251,7 +4251,7 @@ inline double TTQuanti_diallelic_full_pleio::get_dominant_genotype (const unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
+void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsigned int strand,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
@@ -4267,7 +4267,7 @@ inline void TTQuanti_diallelic_full_pleio::copy_sequence_block (sex_t SEX, unsig
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
@@ -4279,7 +4279,7 @@ inline void TTQuanti_diallelic_full_pleio::copy_sequence_1locus (sex_t SEX, unsi
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio::init_sequence ()
+void TTQuanti_diallelic_full_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0
@@ -4362,7 +4362,7 @@ void TTQuanti_diallelic_full_pleio::show_up  ()
 //                             TTQuanti_diallelic_var_pleio
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_var_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_var_pleio::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -4380,7 +4380,7 @@ inline double TTQuanti_diallelic_var_pleio::get_additive_genotype (const unsigne
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_var_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_var_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -4410,7 +4410,7 @@ inline unsigned int TTQuanti_diallelic_var_pleio::get_sequence_block_size (unsig
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
+void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsigned int strand, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
@@ -4427,7 +4427,7 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_block (sex_t SEX, unsign
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
+void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int strand,
     unsigned int at, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)parent->get_sequence()[strand];
@@ -4441,7 +4441,7 @@ inline void TTQuanti_diallelic_var_pleio::copy_sequence_1locus (sex_t SEX, unsig
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_var_pleio::init_sequence ()
+void TTQuanti_diallelic_var_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all alleles are set to 0

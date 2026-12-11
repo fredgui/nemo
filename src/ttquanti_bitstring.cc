@@ -110,7 +110,7 @@ unsigned int TTQuanti_diallelic_bitstring::get_allele (int position, int allele)
 // ----------------------------------------------------------------------------------------
 // get_allele_value
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring::get_allele_value (int position, int all) const
+double TTQuanti_diallelic_bitstring::get_allele_value (int position, int all) const
 {
   // beware that get_diallele_value() expects a locus ID, not a sequence position!!!
 
@@ -121,7 +121,7 @@ inline double TTQuanti_diallelic_bitstring::get_allele_value (int position, int 
 // ----------------------------------------------------------------------------------------
 // set_allele_value
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring::set_allele_value (unsigned int position, unsigned int allele, double value)
+void TTQuanti_diallelic_bitstring::set_allele_value (unsigned int position, unsigned int allele, double value)
 {
 //  assert(position);
   bool a = _sequence[allele][position];
@@ -138,7 +138,7 @@ inline void TTQuanti_diallelic_bitstring::set_allele_value (unsigned int positio
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring::init ()
+void TTQuanti_diallelic_bitstring::init ()
 {
   reset();
 
@@ -155,7 +155,7 @@ inline void TTQuanti_diallelic_bitstring::init ()
 // ----------------------------------------------------------------------------------------
 // reset
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring::reset ()
+void TTQuanti_diallelic_bitstring::reset ()
 {
   if(_sequence) {
     delete [] _sequence;
@@ -178,7 +178,7 @@ double TTQuanti_diallelic_bitstring::get_full_genotype (unsigned int trait)
 // ----------------------------------------------------------------------------------------
 // store_data
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring::store_data ( BinaryStorageBuffer* saver )
+void TTQuanti_diallelic_bitstring::store_data ( BinaryStorageBuffer* saver )
 {
   size_t wnb = _sequence[0].nb_words();
   size_t bytes = sizeof(bitstring::_ul);
@@ -192,7 +192,7 @@ inline void TTQuanti_diallelic_bitstring::store_data ( BinaryStorageBuffer* save
 // ----------------------------------------------------------------------------------------
 // retrieve_data
 // ----------------------------------------------------------------------------------------
-inline bool TTQuanti_diallelic_bitstring::retrieve_data ( BinaryStorageBuffer* reader )
+bool TTQuanti_diallelic_bitstring::retrieve_data ( BinaryStorageBuffer* reader )
 {
   size_t wnb = _sequence[0].nb_words();
   size_t bytes = wnb * sizeof(bitstring::_ul);
@@ -231,12 +231,12 @@ void TTQuanti_diallelic_bitstring::set_bit_sequence (const bitstring* inseq)
 // ----------------------------------------------------------------------------------------
 // init
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio::init ()
+void TTQuanti_diallelic_bitstring_no_pleio::init ()
 {
   TTQuanti_diallelic_bitstring::init();
 }
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int L   = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
@@ -273,7 +273,7 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_additive_genotype_equal
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position, all loci contiguous on the map
@@ -340,7 +340,7 @@ inline double TTQuanti_diallelic_bitstring_no_pleio::get_dominant_genotype (cons
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
@@ -353,7 +353,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_block (sex_t SE
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
@@ -363,7 +363,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio::copy_sequence_1locus (sex_t S
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
+void TTQuanti_diallelic_bitstring_no_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0
@@ -444,7 +444,7 @@ void TTQuanti_diallelic_bitstring_no_pleio::show_up  ()
 //                             TTQuanti_diallelic_bitstring_full_pleio
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int L = _myProto->get_num_locus();          //number of loci
 
@@ -472,7 +472,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio::get_additive_genotype (co
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   unsigned int L = _myProto->get_num_locus();                //number of loci
   unsigned int pos = _myProto->get_locus_seq_pos(0, trait); //starting position
@@ -508,7 +508,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio::get_dominant_genotype (co
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
@@ -525,7 +525,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_block (sex_t 
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
@@ -540,7 +540,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio::copy_sequence_1locus (sex_t
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
+void TTQuanti_diallelic_bitstring_full_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0
@@ -618,7 +618,7 @@ void TTQuanti_diallelic_bitstring_full_pleio::show_up  ()
 //                             TTQuanti_diallelic_bitstring_var_pleio
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_var_pleio::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_var_pleio::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
 
@@ -646,7 +646,7 @@ inline double TTQuanti_diallelic_bitstring_var_pleio::get_additive_genotype (con
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_var_pleio::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_var_pleio::get_dominant_genotype (const unsigned int trait) const
 {
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
 
@@ -692,7 +692,7 @@ inline unsigned int TTQuanti_diallelic_bitstring_var_pleio::get_sequence_block_s
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
@@ -709,7 +709,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_block (sex_t S
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
@@ -725,7 +725,7 @@ inline void TTQuanti_diallelic_bitstring_var_pleio::copy_sequence_1locus (sex_t 
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
+void TTQuanti_diallelic_bitstring_var_pleio::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0

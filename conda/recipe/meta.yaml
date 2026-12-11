@@ -17,10 +17,6 @@ source:
 build:
   number: 0
   skip: true  # [win]
-  # osx x86_64 previously failed to link ("Undefined symbols: vtable for
-  # TTQuanti_diallelic_bitstring_no_pleio"). The release matrix does not
-  # target it; the skip keeps an accidental local build from shipping.
-  skip: true  # [osx and x86_64]
 
 requirements:
   build:

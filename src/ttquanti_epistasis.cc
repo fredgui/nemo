@@ -40,7 +40,7 @@
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio_epistasis::get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   unsigned int loc = trait;  // initial position in the sequence, in the first locus
   unsigned int L = _myProto->get_num_locus(); // same for all traits
@@ -106,7 +106,7 @@ inline double TTQuanti_continuous_full_pleio_epistasis::get_epistatic_genotype (
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio_epistasis::copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
+void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_block   (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[chromosome];
@@ -123,7 +123,7 @@ inline void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_block   (sex
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[chromosome];
@@ -135,7 +135,7 @@ inline void TTQuanti_continuous_full_pleio_epistasis::copy_sequence_1locus (sex_
 // ----------------------------------------------------------------------------------------
 // TTQuanti_continuous_full_pleio_epistasis::init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_full_pleio_epistasis::init_sequence ()
+void TTQuanti_continuous_full_pleio_epistasis::init_sequence ()
 {
 //  cout<<" TTQuanti_continuous_full_pleio_epistasis::init_sequence\n";
 
@@ -249,7 +249,7 @@ void TTQuanti_continuous_full_pleio_epistasis::show_up  ()
 //                             TTQuanti_diallelic_full_pleio_epistasis
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();          //number of loci
@@ -268,7 +268,7 @@ inline double TTQuanti_diallelic_full_pleio_epistasis::get_additive_genotype (co
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_full_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_full_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();                //number of loci
@@ -319,7 +319,7 @@ inline double TTQuanti_diallelic_full_pleio_epistasis::get_epistatic_genotype (c
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
@@ -335,7 +335,7 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_block (sex_t 
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
@@ -347,7 +347,7 @@ inline void TTQuanti_diallelic_full_pleio_epistasis::copy_sequence_1locus (sex_t
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
+void TTQuanti_diallelic_full_pleio_epistasis::init_sequence ()
 {
   //options:
   //0: no variation, init value = one of each allele, mean value is average genotype
@@ -431,7 +431,7 @@ void TTQuanti_diallelic_full_pleio_epistasis::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_continuous_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -448,7 +448,7 @@ inline double TTQuanti_continuous_no_pleio_epistasis::get_additive_genotype (con
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_continuous_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_continuous_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -496,7 +496,7 @@ inline double TTQuanti_continuous_no_pleio_epistasis::get_epistatic_genotype (co
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus >= from_locus);
@@ -512,7 +512,7 @@ inline void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_block (sex_t S
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const double *orig = (const double*)parent->get_sequence()[chromosome];
@@ -522,7 +522,7 @@ inline void TTQuanti_continuous_no_pleio_epistasis::copy_sequence_1locus (sex_t 
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_continuous_no_pleio_epistasis::init_sequence ()
+void TTQuanti_continuous_no_pleio_epistasis::init_sequence ()
 {
   //  cout << "\nStart of TTQuanti_var_pleio::init_sequence!\t\n";
 
@@ -616,7 +616,7 @@ void TTQuanti_continuous_no_pleio_epistasis::show_up  ()
 //                         TTQuanti_diallelic_no_pleio_epistasis
 
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -635,7 +635,7 @@ inline double TTQuanti_diallelic_no_pleio_epistasis::get_additive_genotype (cons
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -682,7 +682,7 @@ inline double TTQuanti_diallelic_no_pleio_epistasis::get_epistatic_genotype (con
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)(parent->get_sequence()[chromosome]);
@@ -698,7 +698,7 @@ inline void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_block (sex_t SE
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const unsigned char *orig = (const unsigned char*)parent->get_sequence()[chromosome];
@@ -708,7 +708,7 @@ inline void TTQuanti_diallelic_no_pleio_epistasis::copy_sequence_1locus (sex_t S
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_no_pleio_epistasis::init_sequence ()
+void TTQuanti_diallelic_no_pleio_epistasis::init_sequence ()
 {
   //options:
   //0: no variation, all allele are set to allele 0
@@ -796,7 +796,7 @@ void TTQuanti_diallelic_no_pleio_epistasis::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -814,7 +814,7 @@ inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_additive_geno
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus(trait);          //number of loci affecting this trait
@@ -860,7 +860,7 @@ inline double TTQuanti_diallelic_bitstring_no_pleio_epistasis::get_epistatic_gen
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
+void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome, unsigned int from_locus,
     unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
@@ -872,7 +872,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_block
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
@@ -882,7 +882,7 @@ inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::copy_sequence_1locu
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_no_pleio_epistasis::init_sequence ()
+void TTQuanti_diallelic_bitstring_no_pleio_epistasis::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0
@@ -960,7 +960,7 @@ void TTQuanti_diallelic_bitstring_no_pleio_epistasis::show_up  ()
 // ----------------------------------------------------------------------------------------
 // get_additive_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_additive_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();          //number of loci
@@ -978,7 +978,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_additive_ge
 // ----------------------------------------------------------------------------------------
 // get_dominant_genotype
 // ----------------------------------------------------------------------------------------
-inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
+double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_dominant_genotype (const unsigned int trait) const
 {
   double genotype = 0;
   unsigned int L = _myProto->get_num_locus();                //number of loci
@@ -1023,7 +1023,7 @@ inline double TTQuanti_diallelic_bitstring_full_pleio_epistasis::get_epistatic_g
 // ----------------------------------------------------------------------------------------
 // copy_sequence_block
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_block (sex_t SEX, unsigned int chromosome,
     unsigned int from_locus, unsigned int to_locus, const TTQuanti *parent)
 {
   assert(to_locus > from_locus);
@@ -1039,7 +1039,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_blo
 // ----------------------------------------------------------------------------------------
 // copy_sequence_1locus
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
+void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_1locus (sex_t SEX, unsigned int chromosome,
     unsigned int at, const TTQuanti *parent)
 {
   const bitstring& orig = dynamic_cast<const TTQuanti_diallelic_bitstring*>(parent)->get_bit_sequence((bool)chromosome);
@@ -1054,7 +1054,7 @@ inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::copy_sequence_1lo
 // ----------------------------------------------------------------------------------------
 // init_sequence
 // ----------------------------------------------------------------------------------------
-inline void TTQuanti_diallelic_bitstring_full_pleio_epistasis::init_sequence ()
+void TTQuanti_diallelic_bitstring_full_pleio_epistasis::init_sequence ()
 {
   //options:
   //0: no variation, all alleles set to 0

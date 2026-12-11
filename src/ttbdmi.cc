@@ -573,7 +573,7 @@ void TT_BDMI::inherit_haplo (const TTrait* mother, const TTrait* father)
 // ----------------------------------------------------------------------------------------
 // mutate
 // ----------------------------------------------------------------------------------------
-inline void TT_BDMI::mutate()
+void TT_BDMI::mutate()
 {
   (this->*_myProto->_mutation_func_ptr)();
 }
@@ -612,7 +612,7 @@ inline void TT_BDMI::mutate_diplo ()
 // ----------------------------------------------------------------------------------------
 // set_value
 // ----------------------------------------------------------------------------------------
-inline void TT_BDMI::set_value ()
+void TT_BDMI::set_value ()
 {
   _phenotype = (this->*_myProto->_viability_func_ptr)();
 }
