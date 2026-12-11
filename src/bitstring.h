@@ -34,6 +34,10 @@
 #include <stdlib.h> //for posix_memalign / free
 #include <iostream>
 
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+#include <immintrin.h>  // hand-rolled AVX2 vector popcount (ARCH=avx2popcnt build only)
+#endif
+
 #ifdef _GLIBCPP_BITSET_BITS_PER_WORD
 #define BITS_PER_WORD _GLIBCPP_BITSET_BITS_PER_WORD
 #else
@@ -259,17 +263,67 @@ public:
   }
 #endif
   
-  /**Count number of set bits. Written as a plain popcount reduction so it auto-vectorizes
-     to vpopcntq when built with -mavx512vpopcntdq, and uses scalar hardware POPCNT otherwise.*/
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+  // On-demand hand-rolled AVX2 (Muła pshufb) vector popcount, enabled with -DBITSTRING_AVX2_POPCNT
+  // (the ARCH=avx2popcnt build). AVX2 has no hardware vector popcount, so for very large bitstrings
+  // this nibble-lookup approach is ~1.5-2x faster than the scalar POPCNT loop. It is deliberately
+  // NOT used on AVX-512+VPOPCNTDQ builds (vpopcntq is better) nor in the default build.
+
+  /**Per-256-bit popcount, returned as 4 x 64-bit partial sums (via SAD against zero).*/
+  static inline __m256i _bs_popcnt256 (__m256i v)
+  {
+    const __m256i lut = _mm256_setr_epi8(0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,
+                                         0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4);
+    const __m256i low_mask = _mm256_set1_epi8(0x0f);
+    __m256i lo  = _mm256_and_si256(v, low_mask);
+    __m256i hi  = _mm256_and_si256(_mm256_srli_epi16(v, 4), low_mask);
+    __m256i cnt = _mm256_add_epi8(_mm256_shuffle_epi8(lut, lo),
+                                  _mm256_shuffle_epi8(lut, hi));
+    return _mm256_sad_epu8(cnt, _mm256_setzero_si256());
+  }
+
+  /**Horizontal sum of four 64-bit lanes.*/
+  static inline unsigned long _bs_hsum256 (__m256i v)
+  {
+    __m128i lo = _mm256_castsi256_si128(v);
+    __m128i hi = _mm256_extracti128_si256(v, 1);
+    __m128i s  = _mm_add_epi64(lo, hi);
+    return (unsigned long)(_mm_cvtsi128_si64(s) + _mm_extract_epi64(s, 1));
+  }
+
+  /**Popcount of a per-word combination of up to three 64-byte-aligned word arrays: vop combines
+     four-word (256-bit) vectors, sop the scalar tail. Unused operands are passed as p0 and ignored.*/
+  template <class VOp, class SOp>
+  static inline unsigned int _bs_count_avx2 (const _ul* p0, const _ul* p1, const _ul* p2,
+                                             size_t words, VOp vop, SOp sop)
+  {
+    __m256i acc = _mm256_setzero_si256();
+    size_t i = 0, n4 = words & ~size_t(3);
+    for (; i < n4; i += 4)
+      acc = _mm256_add_epi64(acc, _bs_popcnt256(vop(p0 + i, p1 + i, p2 + i)));
+    unsigned long cnt = _bs_hsum256(acc);
+    for (; i < words; ++i)
+      cnt += (unsigned long)__builtin_popcountll((unsigned long long)sop(p0[i], p1[i], p2[i]));
+    return (unsigned int)cnt;
+  }
+#endif
+
+  /**Count number of set bits. Plain popcount reduction: auto-vectorizes to vpopcntq with
+     -mavx512vpopcntdq, uses the hand-rolled AVX2 path with -DBITSTRING_AVX2_POPCNT, else scalar
+     hardware POPCNT.*/
   unsigned int count ( )
   {
     const _ul* __restrict d = (const _ul*)__builtin_assume_aligned(_data, 64);
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+    return _bs_count_avx2(d, d, d, _words,
+      [](const _ul* x, const _ul*, const _ul*){ return _mm256_load_si256((const __m256i*)x); },
+      [](_ul x, _ul, _ul){ return x; });
+#else
     unsigned int cnt = 0;
-
     for(size_t i = 0; i < _words; i++)
       cnt += (unsigned int)__builtin_popcountll((unsigned long long)d[i]);
-
     return cnt;
+#endif
   }
   
   /**Count set bits in the range [from, to). */
@@ -307,10 +361,16 @@ public:
   {
     const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
     const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+    return _bs_count_avx2(a, m, a, _words,
+      [](const _ul* x, const _ul* y, const _ul*){ return _mm256_and_si256(_mm256_load_si256((const __m256i*)x), _mm256_load_si256((const __m256i*)y)); },
+      [](_ul x, _ul y, _ul){ return (_ul)(x & y); });
+#else
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
       cnt += (unsigned int)__builtin_popcountll((unsigned long long)(a[i] & m[i]));
     return cnt;
+#endif
   }
 
   /**Fused XOR popcount: count set bits in (this XOR other). Vectorizes to vpxorq + vpopcntq. */
@@ -318,10 +378,16 @@ public:
   {
     const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
     const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+    return _bs_count_avx2(a, b, a, _words,
+      [](const _ul* x, const _ul* y, const _ul*){ return _mm256_xor_si256(_mm256_load_si256((const __m256i*)x), _mm256_load_si256((const __m256i*)y)); },
+      [](_ul x, _ul y, _ul){ return (_ul)(x ^ y); });
+#else
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
       cnt += (unsigned int)__builtin_popcountll((unsigned long long)(a[i] ^ b[i]));
     return cnt;
+#endif
   }
 
   /**Fused XOR + mask popcount: count set bits in ((this XOR other) AND mask). */
@@ -330,10 +396,16 @@ public:
     const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
     const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
     const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+    return _bs_count_avx2(a, b, m, _words,
+      [](const _ul* x, const _ul* y, const _ul* z){ return _mm256_and_si256(_mm256_xor_si256(_mm256_load_si256((const __m256i*)x), _mm256_load_si256((const __m256i*)y)), _mm256_load_si256((const __m256i*)z)); },
+      [](_ul x, _ul y, _ul z){ return (_ul)((x ^ y) & z); });
+#else
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
       cnt += (unsigned int)__builtin_popcountll((unsigned long long)((a[i] ^ b[i]) & m[i]));
     return cnt;
+#endif
   }
 
   /**Fused AND + mask popcount: count set bits in ((this AND other) AND mask). */
@@ -342,10 +414,16 @@ public:
     const _ul* __restrict a = (const _ul*)__builtin_assume_aligned(_data, 64);
     const _ul* __restrict b = (const _ul*)__builtin_assume_aligned(other._data, 64);
     const _ul* __restrict m = (const _ul*)__builtin_assume_aligned(mask._data, 64);
+#if defined(BITSTRING_AVX2_POPCNT) && defined(__AVX2__) && !defined(__AVX512VPOPCNTDQ__)
+    return _bs_count_avx2(a, b, m, _words,
+      [](const _ul* x, const _ul* y, const _ul* z){ return _mm256_and_si256(_mm256_and_si256(_mm256_load_si256((const __m256i*)x), _mm256_load_si256((const __m256i*)y)), _mm256_load_si256((const __m256i*)z)); },
+      [](_ul x, _ul y, _ul z){ return (_ul)((x & y) & z); });
+#else
     unsigned int cnt = 0;
     for (size_t i = 0; i < _words; ++i)
       cnt += (unsigned int)__builtin_popcountll((unsigned long long)((a[i] & b[i]) & m[i]));
     return cnt;
+#endif
   }
 
   /**Set a bit to 1.*/
