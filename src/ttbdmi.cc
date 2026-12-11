@@ -290,8 +290,16 @@ inline void TProtoBDMI::gamete_recombination (sex_t SEX, bitstring& seq, const b
 // ----------------------------------------------------------------------------------------
 inline void TProtoBDMI::inherit_free (sex_t SEX, bitstring& seq, const bitstring* parent)
 {
-  for(unsigned int i = 0; i < _num_locus; ++i) {
-   seq[i] = parent[RAND::RandBool()][i];
+  // Word-level free recombination: each locus is independently inherited from one of the two
+  // parental chromosomes with probability 1/2, using a random 64-bit mask (RandULong now fills
+  // all 64 bits). offspring = (parent0 & mask) | (parent1 & ~mask). Statistically identical to
+  // the former per-locus loop but processes 64 loci per iteration.
+  size_t nwords = seq.nb_words();
+
+  for (size_t w = 0; w < nwords; ++w) {
+    bitstring::_ul mask = RAND::RandULong();
+    *seq.getword_atIdx(w) = (*parent[0].getword_atIdx(w) & mask)
+                          | (*parent[1].getword_atIdx(w) & ~mask);
   }
 }
 // ----------------------------------------------------------------------------------------
