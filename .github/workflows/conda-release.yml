@@ -49,6 +49,9 @@ jobs:
             subdir: linux-aarch64
           - os: macos-14
             subdir: osx-arm64
+          # GitHub's last Intel macOS image, available until August 2027
+          - os: macos-15-intel
+            subdir: osx-64
 
     steps:
       - uses: actions/checkout@v4
