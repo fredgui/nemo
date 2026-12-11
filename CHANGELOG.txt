@@ -1,6 +1,53 @@
 CHANGELOG
 
 -=========================================================================-
+N E M O v2.4.3 [11 Dec 2026]
+
+ADD: architecture-specific builds, `make ARCH=<preset>', with the presets
+     avx512, avx512vpopcnt, avx2 and avx2popcnt, or any value of the compiler
+     option -march; the preset is added to the executable name (e.g.
+     nemo2.4.3-avx2) so that several builds can coexist, e.g. on HPC clusters
+     with different node types. `make archinfo' reports the CPU features of
+     the host and the recommended preset (see INSTALL)
+ADD: optional AVX2 vector popcount for the bitstring trait architectures
+     (ARCH=avx2popcnt), for very large genomes on machines without AVX-512
+
+MOD: bitstrings are stored 64-byte aligned and their word loops vectorise on
+     AVX-512 (ARCH=avx512vpopcnt); results and binary files are unchanged
+MOD: dmi trait: free recombination draws one random 64-bit mask per 64 loci
+     instead of one random number per locus (faster); results obtained with a
+     given random seed differ from previous versions
+MOD: Wright-Fisher breeding with the hermaphroditic mating systems (4, 5, 6)
+     produces females only; males created at initialisation are removed
+     after the first generation
+
+FIX: compilation with clang on macOS Intel (and Linux) failed at link time
+     with missing vtables of the quant trait classes; the conda package can
+     be built for macOS Intel (osx-64)
+FIX: exponential growth model of breed_disperse (growth model 8) never
+     recorded the initial patch sizes: populations below carrying capacity
+     went extinct instead of growing
+FIX: breed_quanti in Wright-Fisher populations never replaced the adults by
+     the offspring
+FIX: breed_quanti crashed (division by zero) when quanti_heritability_setTime
+     was not set; a missing quanti_heritability is now reported as an error
+FIX: Wright-Fisher breeding: the adults of a patch where no mating is
+     possible (e.g. no males) survived into the next generation
+FIX: selection_matrix rejected an array of trait indices in
+     selection_trait_dimension, and crashed when selection_trait_dimension
+     was not set
+FIX: quadratic selection on more than one trait crashed; it is now an error,
+     the quadratic model applies to a single trait
+FIX: genotyper: PLINK .ped files coded all individuals as females; the MAF
+     filter applies to di-allelic loci only; the plink format requires
+     di-allelic loci in all traits; unmapped traits are placed on chromosome 1
+     in the .map file
+FIX: parameter arguments starting with white space were erased instead of
+     trimmed
+FIX: error messages of the dispersal matrix checks reported 0-based or
+     swapped row and column indices
+
+-=========================================================================-
 N E M O v2.4.2 [03 Aug 2026]
 
 MAJOR BUG FIX: affects free recombination in the bitstring trait architectures

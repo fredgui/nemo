@@ -23,9 +23,9 @@
 */ 
 #define MAIN_VERSION 2
 #define MINOR_VERSION 4
-#define REVISION 2
+#define REVISION 3
 #define RELEASE ""
-#define VERSION_DATE "[03 Aug 2026]"
+#define VERSION_DATE "[11 Dec 2026]"
 #define VERSION_YEAR "2026"
 
 inline void START_MESSAGE ()
